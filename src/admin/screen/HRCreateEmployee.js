@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo, useContext} from "react";
+import React, { useState, useEffect, useCallback, useMemo, useContext } from "react";
 import Select from "react-select";
 import DepartmentsApi from "../api/DepartmentsApi";
 import AuthApi from "../api/AuthApi";
@@ -34,21 +34,20 @@ const HRCreateEmployee = () => {
     maritalStatus: "single",
     marriageAnniversary: "",
     spouseDetails: { name: "", email: "", phone: "" },
-    address: { line1: "", city: "", state: "", zip: "" },
+    address: { street: "", city: "", state: "", country: "India", postalCode: "" },
     emergencyContact: { name: "", relation: "", phone: "" },
     bankDetails: { bankName: "", accountNumber: "", ifscCode: "" },
     panNumber: "",
     pfNumber: "",
     uanNumber: "",
     bloodGroup: "",
-    profilePicture: null,
-    documents: []
   });
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [managersLoading, setManagersLoading] = useState(true);
   const [error, setError] = useState(null);
   const [success, setSuccess] = useState(null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [formSubmitting, setFormSubmitting] = useState(false);
 
   // Dark mode ready React-Select styles
   const selectStyles = {
@@ -60,7 +59,7 @@ const HRCreateEmployee = () => {
         ? "0 0 0 3px color-mix(in srgb, var(--ring) 15%, transparent 85%)"
         : "none",
       paddingLeft: 4,
-      minHeight: 46,
+      minHeight: 44,
       backgroundColor: "var(--card)",
       color: "var(--text)",
       "&:hover": { borderColor: "var(--ring)" }
@@ -84,7 +83,7 @@ const HRCreateEmployee = () => {
           : "var(--card)",
       color: "var(--text)",
       cursor: "pointer",
-      fontSize: "14px",
+      fontSize: "13.5px",
       "&:hover": {
         backgroundColor: "color-mix(in srgb, var(--ring) 5%, var(--card) 95%)"
       }
@@ -115,9 +114,7 @@ const HRCreateEmployee = () => {
     })
   };
 
-  // Load theme and fetch data on mount
   useEffect(() => {
-
     const fetchData = async () => {
       setLoading(true);
       setManagersLoading(true);
@@ -151,7 +148,6 @@ const HRCreateEmployee = () => {
     fetchData();
   }, []);
 
-  // Handlers
   const handleMenuToggle = useCallback(() => {
     setSidebarCollapsed(prev => !prev);
   }, []);
@@ -205,21 +201,6 @@ const HRCreateEmployee = () => {
     }));
   }, []);
 
-  const handleFileChange = useCallback((e) => {
-    const { name, files } = e.target;
-    if (name === "profilePicture") {
-      setForm(prev => ({
-        ...prev,
-        profilePicture: files[0] ? files[0] : null
-      }));
-    } else if (name === "documents") {
-      setForm(prev => ({
-        ...prev,
-        documents: files ? Array.from(files) : []
-      }));
-    }
-  }, []);
-
   const validateForm = useCallback(() => {
     const requiredFields = {
       employeeId: "Employee ID",
@@ -251,32 +232,6 @@ const HRCreateEmployee = () => {
     return null;
   }, [form]);
 
-  const buildFormData = useCallback(() => {
-    const formData = new FormData();
-    const appendData = (obj, prefix = "") => {
-      for (let key in obj) {
-        const value = obj[key];
-        if (value === null || value === undefined || (Array.isArray(value) && value.length === 0)) continue;
-
-        if (typeof value === "object" && !(value instanceof File) && !Array.isArray(value)) {
-          appendData(value, prefix ? `${prefix}.${key}` : key);
-        } else if (Array.isArray(value)) {
-          value.forEach((file, idx) => {
-            if (file instanceof File) {
-              formData.append(`${prefix}${key}${idx}`, file);
-            }
-          });
-        } else if (value instanceof File) {
-          formData.append(prefix || key, value);
-        } else {
-          formData.append(prefix || key, value.toString());
-        }
-      }
-    };
-    appendData(form);
-    return formData;
-  }, [form]);
-
   const handleSubmit = useCallback(async (e) => {
     e.preventDefault();
     const validationError = validateForm();
@@ -286,29 +241,17 @@ const HRCreateEmployee = () => {
       return;
     }
 
-    setLoading(true);
+    setFormSubmitting(true);
     setError(null);
     setSuccess(null);
 
     try {
-      const hasFiles = form.profilePicture || form.documents.length > 0;
-      let response;
-
       const formDataToSubmit = {
         ...form,
         reportingManager: form.reportingManager || "NA"
       };
 
-      if (hasFiles) {
-        const formData = buildFormData();
-        if (!form.reportingManager) {
-          formData.set('reportingManager', 'NA');
-        }
-        response = await AuthApi.registerEmployee(formData);
-      } else {
-        const { profilePicture, documents, ...jsonData } = formDataToSubmit;
-        response = await AuthApi.registerEmployee(jsonData);
-      }
+      const response = await AuthApi.registerEmployee(formDataToSubmit);
 
       if (response.success) {
         setSuccess("Employee created successfully! 🎉");
@@ -320,9 +263,9 @@ const HRCreateEmployee = () => {
       console.error("❌ Submit error:", error);
       setError(error.message || "An unexpected error occurred");
     } finally {
-      setLoading(false);
+      setFormSubmitting(false);
     }
-  }, [form, validateForm, buildFormData]);
+  }, [form, validateForm]);
 
   const resetForm = useCallback(() => {
     setForm({
@@ -345,21 +288,18 @@ const HRCreateEmployee = () => {
       maritalStatus: "single",
       marriageAnniversary: "",
       spouseDetails: { name: "", email: "", phone: "" },
-      address: { line1: "", city: "", state: "", zip: "" },
+      address: { street: "", city: "", state: "", country: "India", postalCode: "" },
       emergencyContact: { name: "", relation: "", phone: "" },
       bankDetails: { bankName: "", accountNumber: "", ifscCode: "" },
       panNumber: "",
       pfNumber: "",
       uanNumber: "",
       bloodGroup: "",
-      profilePicture: null,
-      documents: []
     });
     setError(null);
     setSuccess(null);
   }, []);
 
-  // Memoized computed values
   const managerOptions = useMemo(() => [
     { value: "NA", label: "No Reporting Manager" },
     ...(Array.isArray(managers) && managers.length > 0
@@ -384,13 +324,14 @@ const HRCreateEmployee = () => {
     return sum.toLocaleString('en-IN');
   }, [form.salary]);
 
-  // Loading state
   if (loading && !managersLoading) {
     return (
-      <div className="loading-container" data-theme={isDarkMode ? 'dark' : 'light'}>
-        <div className="loading-spinner">
-          <div className="spinner"></div>
-          <p>Loading employee creation form...</p>
+      <div className="app-container" data-theme={isDarkMode ? 'dark' : 'light'}>
+        <div className="loading-container">
+          <div className="loading-spinner">
+            <div className="spinner"></div>
+            <p>Loading form data...</p>
+          </div>
         </div>
       </div>
     );
@@ -435,9 +376,19 @@ const HRCreateEmployee = () => {
             flex: 1,
             overflow: 'auto',
             paddingTop: '94px',
-            backgroundColor: 'var(--bg)'
+            backgroundColor: 'var(--bg)',
+            position: 'relative'
           }}
         >
+          {formSubmitting && (
+            <div className="form-submitting-overlay">
+              <div className="form-submitting-spinner">
+                <div className="spinner"></div>
+                <p>Creating employee...</p>
+              </div>
+            </div>
+          )}
+
           <div className="hr-page">
             <div className="hr-card">
               <div className="hr-card-header">
@@ -452,7 +403,6 @@ const HRCreateEmployee = () => {
                 </div>
               </div>
 
-              {/* Alerts */}
               {error && (
                 <div className="hr-alert hr-alert-error">
                   <span className="alert-icon">⚠️</span>
@@ -467,10 +417,13 @@ const HRCreateEmployee = () => {
                 </div>
               )}
 
-              <form onSubmit={handleSubmit} encType="multipart/form-data" className="hr-form">
+              <form onSubmit={handleSubmit} className="hr-form">
                 {/* Basic Information */}
                 <div className="hr-section">
-                  <h3>Basic Information</h3>
+                  <div className="hr-section-head">
+                    <span className="hr-section-badge" />
+                    <h3>🧾 Basic Information</h3>
+                  </div>
                   <div className="hr-grid-2">
                     <div className="hr-field">
                       <label>Employee ID <span className="required">*</span></label>
@@ -481,7 +434,7 @@ const HRCreateEmployee = () => {
                         onChange={handleChange}
                         placeholder="E.g. SCAIPLE001"
                         required
-                        disabled={loading}
+                        disabled={formSubmitting}
                       />
                       <small className="field-help">Unique ID e.g., COMPANY001</small>
                     </div>
@@ -492,7 +445,7 @@ const HRCreateEmployee = () => {
                         value={form.role}
                         onChange={handleRoleChange}
                         required
-                        disabled={loading}
+                        disabled={formSubmitting}
                       >
                         <option value="employee">Employee</option>
                         <option value="manager">Manager</option>
@@ -509,7 +462,7 @@ const HRCreateEmployee = () => {
                         onChange={handleChange}
                         placeholder="E.g. Software Engineer"
                         required
-                        disabled={loading}
+                        disabled={formSubmitting}
                       />
                     </div>
                     <div className="hr-field">
@@ -521,7 +474,7 @@ const HRCreateEmployee = () => {
                         onChange={handleChange}
                         placeholder="First name"
                         required
-                        disabled={loading}
+                        disabled={formSubmitting}
                       />
                     </div>
                   </div>
@@ -535,7 +488,7 @@ const HRCreateEmployee = () => {
                         onChange={handleChange}
                         placeholder="Last name"
                         required
-                        disabled={loading}
+                        disabled={formSubmitting}
                       />
                     </div>
                     <div className="hr-field">
@@ -547,7 +500,7 @@ const HRCreateEmployee = () => {
                         onChange={handleChange}
                         placeholder="name@company.com"
                         required
-                        disabled={loading}
+                        disabled={formSubmitting}
                       />
                     </div>
                   </div>
@@ -561,7 +514,7 @@ const HRCreateEmployee = () => {
                         onChange={handleChange}
                         placeholder="Set temporary password"
                         required
-                        disabled={loading}
+                        disabled={formSubmitting}
                       />
                       <small className="field-help">Employee will reset on first login</small>
                     </div>
@@ -572,12 +525,11 @@ const HRCreateEmployee = () => {
                         name="dateOfJoining"
                         value={form.dateOfJoining}
                         onChange={handleChange}
-                        disabled={loading}
+                        disabled={formSubmitting}
                       />
                     </div>
                   </div>
 
-                  {/* Department & Employment Type */}
                   <div className="hr-grid-2">
                     <div className="hr-field">
                       <label>Department <span className="required">*</span></label>
@@ -588,7 +540,7 @@ const HRCreateEmployee = () => {
                         placeholder={departments.length === 0 ? "No departments available" : "Select department"}
                         value={departments.find(d => d.name === form.department) ? { value: form.department, label: form.department } : null}
                         styles={selectStyles}
-                        isDisabled={departments.length === 0 || loading}
+                        isDisabled={departments.length === 0 || formSubmitting}
                         isClearable={departments.length > 0}
                       />
                       {departments.length === 0 && (
@@ -601,7 +553,7 @@ const HRCreateEmployee = () => {
                         name="employmentType"
                         value={form.employmentType}
                         onChange={handleChange}
-                        disabled={loading}
+                        disabled={formSubmitting}
                       >
                         <option value="full-time">Full Time</option>
                         <option value="part-time">Part Time</option>
@@ -611,7 +563,6 @@ const HRCreateEmployee = () => {
                     </div>
                   </div>
 
-                  {/* Reporting Manager - Only for Employees */}
                   {form.role === "employee" && (
                     <div className="hr-grid-1">
                       <div className="hr-field">
@@ -629,7 +580,7 @@ const HRCreateEmployee = () => {
                             placeholder={managers.length === 0 ? "No managers available" : "Select reporting manager"}
                             value={selectedManagerOption}
                             styles={selectStyles}
-                            isDisabled={managers.length === 0 || loading}
+                            isDisabled={managers.length === 0 || formSubmitting}
                             isClearable={managers.length > 0}
                           />
                         )}
@@ -642,7 +593,6 @@ const HRCreateEmployee = () => {
                     </div>
                   )}
 
-                  {/* Weekend Type - Only for Employees */}
                   {form.role === "employee" && (
                     <div className="hr-grid-1">
                       <div className="hr-field">
@@ -652,10 +602,10 @@ const HRCreateEmployee = () => {
                           value={form.weekendType}
                           onChange={handleChange}
                           required
-                          disabled={loading}
+                          disabled={formSubmitting}
                         >
                           <option value="sunday">Sunday Only</option>
-                          <option value="saturday-sunday">Saturday Sunday</option>
+                          <option value="saturday_sunday">Saturday Sunday</option>
                         </select>
                         <small className="field-help">Select weekly off days for this employee</small>
                       </div>
@@ -665,7 +615,10 @@ const HRCreateEmployee = () => {
 
                 {/* Personal Information */}
                 <div className="hr-section">
-                  <h3>Personal Information</h3>
+                  <div className="hr-section-head">
+                    <span className="hr-section-badge" />
+                    <h3>🙂 Personal Information</h3>
+                  </div>
                   <div className="hr-grid-3">
                     <div className="hr-field">
                       <label>Phone</label>
@@ -675,7 +628,7 @@ const HRCreateEmployee = () => {
                         value={form.phone}
                         onChange={handleChange}
                         placeholder="+91 98765 43210"
-                        disabled={loading}
+                        disabled={formSubmitting}
                       />
                     </div>
                     <div className="hr-field">
@@ -684,7 +637,7 @@ const HRCreateEmployee = () => {
                         name="gender"
                         value={form.gender}
                         onChange={handleChange}
-                        disabled={loading}
+                        disabled={formSubmitting}
                       >
                         <option value="male">Male</option>
                         <option value="female">Female</option>
@@ -698,7 +651,7 @@ const HRCreateEmployee = () => {
                         name="dateOfBirth"
                         value={form.dateOfBirth}
                         onChange={handleChange}
-                        disabled={loading}
+                        disabled={formSubmitting}
                       />
                     </div>
                   </div>
@@ -709,7 +662,7 @@ const HRCreateEmployee = () => {
                         name="maritalStatus"
                         value={form.maritalStatus}
                         onChange={handleMaritalStatusChange}
-                        disabled={loading}
+                        disabled={formSubmitting}
                       >
                         <option value="single">Single</option>
                         <option value="married">Married</option>
@@ -724,7 +677,7 @@ const HRCreateEmployee = () => {
                           name="marriageAnniversary"
                           value={form.marriageAnniversary}
                           onChange={handleChange}
-                          disabled={loading}
+                          disabled={formSubmitting}
                         />
                       </div>
                     )}
@@ -734,7 +687,7 @@ const HRCreateEmployee = () => {
                         name="bloodGroup"
                         value={form.bloodGroup}
                         onChange={handleChange}
-                        disabled={loading}
+                        disabled={formSubmitting}
                       >
                         <option value="">Select Blood Group</option>
                         {["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"].map(bg => (
@@ -753,7 +706,7 @@ const HRCreateEmployee = () => {
                           value={form.spouseDetails.name}
                           onChange={handleChange}
                           placeholder="Spouse full name"
-                          disabled={loading}
+                          disabled={formSubmitting}
                         />
                       </div>
                       <div className="hr-field">
@@ -764,7 +717,7 @@ const HRCreateEmployee = () => {
                           value={form.spouseDetails.email}
                           onChange={handleChange}
                           placeholder="spouse@company.com"
-                          disabled={loading}
+                          disabled={formSubmitting}
                         />
                       </div>
                       <div className="hr-field">
@@ -775,7 +728,7 @@ const HRCreateEmployee = () => {
                           value={form.spouseDetails.phone}
                           onChange={handleChange}
                           placeholder="+91 98765 43210"
-                          disabled={loading}
+                          disabled={formSubmitting}
                         />
                       </div>
                     </div>
@@ -784,7 +737,10 @@ const HRCreateEmployee = () => {
 
                 {/* Salary Information */}
                 <div className="hr-section">
-                  <h3>Salary Information</h3>
+                  <div className="hr-section-head">
+                    <span className="hr-section-badge" />
+                    <h3>💰 Salary Information</h3>
+                  </div>
                   <div className="hr-grid-5">
                     <div className="hr-field">
                       <label>Basic</label>
@@ -796,7 +752,7 @@ const HRCreateEmployee = () => {
                         placeholder="0.00"
                         min="0"
                         step="0.01"
-                        disabled={loading}
+                        disabled={formSubmitting}
                       />
                     </div>
                     <div className="hr-field">
@@ -809,7 +765,7 @@ const HRCreateEmployee = () => {
                         placeholder="0.00"
                         min="0"
                         step="0.01"
-                        disabled={loading}
+                        disabled={formSubmitting}
                       />
                     </div>
                     <div className="hr-field">
@@ -822,7 +778,7 @@ const HRCreateEmployee = () => {
                         placeholder="0.00"
                         min="0"
                         step="0.01"
-                        disabled={loading}
+                        disabled={formSubmitting}
                       />
                     </div>
                     <div className="hr-field">
@@ -835,7 +791,7 @@ const HRCreateEmployee = () => {
                         placeholder="0.00"
                         min="0"
                         step="0.01"
-                        disabled={loading}
+                        disabled={formSubmitting}
                       />
                     </div>
                     <div className="hr-field">
@@ -848,35 +804,32 @@ const HRCreateEmployee = () => {
                         placeholder="0.00"
                         min="0"
                         step="0.01"
-                        disabled={loading}
+                        disabled={formSubmitting}
                       />
                     </div>
                   </div>
-                  <div className="salary-total" style={{
-                    marginTop: "12px",
-                    padding: "12px",
-                    background: "color-mix(in srgb, var(--card) 95%, var(--ring) 5%)",
-                    borderRadius: "8px",
-                    fontSize: "14px",
-                    fontWeight: "600"
-                  }}>
-                    Total CTC: ₹{totalCTC}
+                  <div className="salary-total">
+                    <span className="salary-total-label">Total CTC</span>
+                    <span className="salary-total-value">₹{totalCTC}</span>
                   </div>
                 </div>
 
                 {/* Address */}
                 <div className="hr-section">
-                  <h3>Address</h3>
+                  <div className="hr-section-head">
+                    <span className="hr-section-badge" />
+                    <h3>🏠 Address</h3>
+                  </div>
                   <div className="hr-grid-4">
                     <div className="hr-field">
-                      <label>Address Line 1</label>
+                      <label>Street</label>
                       <input
                         type="text"
-                        name="address.line1"
-                        value={form.address.line1}
+                        name="address.street"
+                        value={form.address.street}
                         onChange={handleChange}
                         placeholder="Street address"
-                        disabled={loading}
+                        disabled={formSubmitting}
                       />
                     </div>
                     <div className="hr-field">
@@ -887,7 +840,7 @@ const HRCreateEmployee = () => {
                         value={form.address.city}
                         onChange={handleChange}
                         placeholder="City"
-                        disabled={loading}
+                        disabled={formSubmitting}
                       />
                     </div>
                     <div className="hr-field">
@@ -898,18 +851,29 @@ const HRCreateEmployee = () => {
                         value={form.address.state}
                         onChange={handleChange}
                         placeholder="State"
-                        disabled={loading}
+                        disabled={formSubmitting}
                       />
                     </div>
                     <div className="hr-field">
-                      <label>ZIP Code</label>
+                      <label>Postal Code</label>
                       <input
                         type="text"
-                        name="address.zip"
-                        value={form.address.zip}
+                        name="address.postalCode"
+                        value={form.address.postalCode}
                         onChange={handleChange}
                         placeholder="123456"
-                        disabled={loading}
+                        disabled={formSubmitting}
+                      />
+                    </div>
+                    <div className="hr-field">
+                      <label>Country</label>
+                      <input
+                        type="text"
+                        name="address.country"
+                        value={form.address.country}
+                        onChange={handleChange}
+                        placeholder="India"
+                        disabled={formSubmitting}
                       />
                     </div>
                   </div>
@@ -917,7 +881,10 @@ const HRCreateEmployee = () => {
 
                 {/* Emergency Contact */}
                 <div className="hr-section">
-                  <h3>Emergency Contact</h3>
+                  <div className="hr-section-head">
+                    <span className="hr-section-badge" />
+                    <h3>🚨 Emergency Contact</h3>
+                  </div>
                   <div className="hr-grid-3">
                     <div className="hr-field">
                       <label>Name</label>
@@ -927,7 +894,7 @@ const HRCreateEmployee = () => {
                         value={form.emergencyContact.name}
                         onChange={handleChange}
                         placeholder="Emergency contact name"
-                        disabled={loading}
+                        disabled={formSubmitting}
                       />
                     </div>
                     <div className="hr-field">
@@ -938,7 +905,7 @@ const HRCreateEmployee = () => {
                         value={form.emergencyContact.relation}
                         onChange={handleChange}
                         placeholder="e.g., Spouse, Parent"
-                        disabled={loading}
+                        disabled={formSubmitting}
                       />
                     </div>
                     <div className="hr-field">
@@ -950,7 +917,7 @@ const HRCreateEmployee = () => {
                         onChange={handleChange}
                         placeholder="+91 98765 43210"
                         required
-                        disabled={loading}
+                        disabled={formSubmitting}
                       />
                     </div>
                   </div>
@@ -958,7 +925,10 @@ const HRCreateEmployee = () => {
 
                 {/* Bank Details */}
                 <div className="hr-section">
-                  <h3>Bank Details</h3>
+                  <div className="hr-section-head">
+                    <span className="hr-section-badge" />
+                    <h3>🏦 Bank Details</h3>
+                  </div>
                   <div className="hr-grid-3">
                     <div className="hr-field">
                       <label>Bank Name</label>
@@ -968,7 +938,7 @@ const HRCreateEmployee = () => {
                         value={form.bankDetails.bankName}
                         onChange={handleChange}
                         placeholder="Bank name"
-                        disabled={loading}
+                        disabled={formSubmitting}
                       />
                     </div>
                     <div className="hr-field">
@@ -979,7 +949,7 @@ const HRCreateEmployee = () => {
                         value={form.bankDetails.accountNumber}
                         onChange={handleChange}
                         placeholder="Account number"
-                        disabled={loading}
+                        disabled={formSubmitting}
                       />
                     </div>
                     <div className="hr-field">
@@ -990,7 +960,7 @@ const HRCreateEmployee = () => {
                         value={form.bankDetails.ifscCode}
                         onChange={handleChange}
                         placeholder="IFSC code"
-                        disabled={loading}
+                        disabled={formSubmitting}
                       />
                     </div>
                   </div>
@@ -998,7 +968,10 @@ const HRCreateEmployee = () => {
 
                 {/* Government IDs */}
                 <div className="hr-section">
-                  <h3>Government IDs</h3>
+                  <div className="hr-section-head">
+                    <span className="hr-section-badge" />
+                    <h3>🪪 Government IDs</h3>
+                  </div>
                   <div className="hr-grid-3">
                     <div className="hr-field">
                       <label>PAN Number</label>
@@ -1009,7 +982,7 @@ const HRCreateEmployee = () => {
                         onChange={handleChange}
                         placeholder="ABCDE1234F"
                         maxLength="10"
-                        disabled={loading}
+                        disabled={formSubmitting}
                       />
                     </div>
                     <div className="hr-field">
@@ -1020,7 +993,7 @@ const HRCreateEmployee = () => {
                         value={form.pfNumber}
                         onChange={handleChange}
                         placeholder="PF number"
-                        disabled={loading}
+                        disabled={formSubmitting}
                       />
                     </div>
                     <div className="hr-field">
@@ -1031,46 +1004,8 @@ const HRCreateEmployee = () => {
                         value={form.uanNumber}
                         onChange={handleChange}
                         placeholder="UAN number"
-                        disabled={loading}
+                        disabled={formSubmitting}
                       />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Attachments */}
-                <div className="hr-section">
-                  <h3>Attachments</h3>
-                  <div className="hr-grid-2">
-                    <div className="hr-field">
-                      <label>Profile Picture</label>
-                      <input
-                        type="file"
-                        name="profilePicture"
-                        onChange={handleFileChange}
-                        accept="image/*"
-                        disabled={loading}
-                      />
-                      {form.profilePicture && (
-                        <p className="hr-file-note">
-                          {form.profilePicture.name} ({(form.profilePicture.size / 1024).toFixed(1)} KB)
-                        </p>
-                      )}
-                      <small className="field-help">JPG, PNG Max 2MB</small>
-                    </div>
-                    <div className="hr-field">
-                      <label>Documents</label>
-                      <input
-                        type="file"
-                        name="documents"
-                        onChange={handleFileChange}
-                        accept=".pdf,.doc,.docx,.jpg,.png"
-                        multiple
-                        disabled={loading}
-                      />
-                      {form.documents.length > 0 && (
-                        <p className="hr-file-note">{form.documents.length} files selected</p>
-                      )}
-                      <small className="field-help">PDF, DOC, Images Max 5MB each</small>
                     </div>
                   </div>
                 </div>
@@ -1081,15 +1016,23 @@ const HRCreateEmployee = () => {
                     type="button"
                     className="hr-btn hr-btn-secondary"
                     onClick={resetForm}
-                    disabled={loading}
+                    disabled={formSubmitting}
                   >
                     Reset Form
                   </button>
-                  <button type="submit" className="hr-btn" disabled={loading}>
-                    {loading ? (
-                      <div className="spinner-small"></div>
-                    ) : null}
-                    Creating Employee...
+                  <button
+                    type="submit"
+                    className="hr-btn"
+                    disabled={formSubmitting}
+                  >
+                    {formSubmitting ? (
+                      <>
+                        <div className="spinner-small"></div>
+                        Creating...
+                      </>
+                    ) : (
+                      "Create Employee"
+                    )}
                   </button>
                 </div>
               </form>

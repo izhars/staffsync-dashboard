@@ -29,7 +29,55 @@ class EmployeesApi extends ApiBase {
     }
   }
 
-  async getEmployeeById(id) {
+  // ✅ NEW: Get availability status for an employee
+  async getAvailability(employeeId) {
+    if (!employeeId) return { success: false, message: "Employee ID is required" };
+
+    try {
+      const result = await this.fetchWithErrorHandling(`${this.endpoint}/${employeeId}/availability`);
+      return result;
+    } catch (error) {
+      console.error('Error fetching availability:', error);
+      return { success: false, message: error.message };
+    }
+  }
+
+  // ✅ NEW: Update availability status for an employee
+  async updateAvailability(employeeId, availabilityData) {
+    if (!employeeId) return { success: false, message: "Employee ID is required" };
+
+    try {
+      const result = await this.fetchWithErrorHandling(
+        `${this.endpoint}/${employeeId}/availability`,
+        {
+          method: "PUT",
+          body: JSON.stringify(availabilityData)
+        }
+      );
+      return result;
+    } catch (error) {
+      console.error('Error updating availability:', error);
+      return { success: false, message: error.message };
+    }
+  }
+
+  // ✅ NEW: Get availability STATUS (isAvailable, message, nextAvailableAt)
+  async getAvailabilityStatus(employeeId) {
+    if (!employeeId) return { success: false, message: "Employee ID is required" };
+
+    try {
+      const result = await this.fetchWithErrorHandling(
+        `${this.endpoint}/${employeeId}/availability-status`
+      );
+      return result;
+    } catch (error) {
+      console.error('Error fetching availability status:', error);
+      return { success: false, message: error.message };
+    }
+  }
+
+
+  async getEmployeeInfo(id) {
     if (!id) return { success: false, message: "Employee ID is required" };
     return this.fetchWithErrorHandling(`${this.endpoint}/${id}`);
   }

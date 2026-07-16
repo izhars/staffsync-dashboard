@@ -457,23 +457,45 @@ const AttendancePage = () => {
   }
 
   // Loading or unauthorized state
-  if (adminLoading || loading) {
-    return (
+  {
+    (adminLoading || loading) && (
       <Box
+        position="fixed"
+        top={0}
+        left={0}
+        right={0}
+        bottom={0}
         display="flex"
         flexDirection="column"
         justifyContent="center"
         alignItems="center"
-        minHeight="100vh"
-        sx={{ bgcolor: themeColors.background }}
+        sx={{
+          bgcolor: "rgba(0,0,0,0.45)",
+          zIndex: 9999,
+        }}
       >
-        <CircularProgress size={60} thickness={4} />
-        <Typography variant="h6" sx={{ mt: 2, color: themeColors.textSecondary }}>
-          Loading attendance data...
-        </Typography>
+        <Box
+          sx={{
+            bgcolor: themeColors.background,
+            px: 4,
+            py: 3,
+            borderRadius: 3,
+            boxShadow: "0 15px 40px rgba(0,0,0,0.35)",
+            textAlign: "center",
+          }}
+        >
+          <CircularProgress size={60} thickness={4} />
+          <Typography
+            variant="h6"
+            sx={{ mt: 2, color: themeColors.textSecondary }}
+          >
+            Loading attendance data…
+          </Typography>
+        </Box>
       </Box>
-    );
+    )
   }
+
 
   if (!admin) {
     return (

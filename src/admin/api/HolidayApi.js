@@ -11,7 +11,7 @@ class HolidayApi extends ApiBase {
   async getHolidays(filters = {}) {
     try {
       const params = new URLSearchParams();
-      
+
       if (filters.year) params.append('year', filters.year);
       if (filters.month) params.append('month', filters.month);
       if (filters.type) params.append('type', filters.type);
@@ -22,7 +22,7 @@ class HolidayApi extends ApiBase {
 
       const queryString = params.toString();
       const url = queryString ? `${this.endpoint}?${queryString}` : this.endpoint;
-      
+
       const result = await this.fetchWithErrorHandling(url);
       return {
         success: result.success,
@@ -32,10 +32,10 @@ class HolidayApi extends ApiBase {
         ...result.data
       };
     } catch (error) {
-      return { 
-        success: false, 
-        message: error.message, 
-        holidays: [] 
+      return {
+        success: false,
+        message: error.message,
+        holidays: []
       };
     }
   }
@@ -46,16 +46,16 @@ class HolidayApi extends ApiBase {
       if (!year) {
         return { success: false, message: "Year is required" };
       }
-      
+
       const params = new URLSearchParams();
       if (queryParams.type) params.append('type', queryParams.type);
       if (queryParams.month) params.append('month', queryParams.month);
-      
+
       const queryString = params.toString();
-      const url = queryString 
-        ? `${this.endpoint}/year/${year}?${queryString}` 
+      const url = queryString
+        ? `${this.endpoint}/year/${year}?${queryString}`
         : `${this.endpoint}/year/${year}`;
-      
+
       const result = await this.fetchWithErrorHandling(url);
       return {
         success: result.success,
@@ -81,10 +81,10 @@ class HolidayApi extends ApiBase {
         ...result.data
       };
     } catch (error) {
-      return { 
-        success: false, 
-        message: error.message, 
-        holidays: [] 
+      return {
+        success: false,
+        message: error.message,
+        holidays: []
       };
     }
   }
@@ -95,7 +95,7 @@ class HolidayApi extends ApiBase {
       if (!type) {
         return { success: false, message: "Type is required" };
       }
-      
+
       const result = await this.fetchWithErrorHandling(`${this.endpoint}/type/${type}`);
       return {
         success: result.success,
@@ -150,15 +150,16 @@ class HolidayApi extends ApiBase {
   async bulkImportHolidays(file) {
     const formData = new FormData();
     formData.append('file', file);
-    
+
+    console.log("🚀 Sending file to API:", file.name);
+
     return this.fetchWithErrorHandling(`${this.endpoint}/bulk-import`, {
       method: "POST",
       body: formData,
-      headers: {
-        // Don't set Content-Type header for FormData - let browser set it with boundary
-      }
+      // DO NOT set Content-Type, let browser handle it
     });
   }
+
 
   // Export holidays (Superadmin access only)
   async exportHolidays(params = {}) {
@@ -166,11 +167,11 @@ class HolidayApi extends ApiBase {
       const queryParams = new URLSearchParams();
       if (params.format) queryParams.append('format', params.format);
       if (params.year) queryParams.append('year', params.year);
-      
-      const url = queryParams.toString() 
-        ? `${this.endpoint}/export?${queryParams.toString()}` 
+
+      const url = queryParams.toString()
+        ? `${this.endpoint}/export?${queryParams.toString()}`
         : `${this.endpoint}/export`;
-      
+
       // For file downloads, you might need to handle response differently
       const response = await fetch(url, {
         method: 'GET',
@@ -178,11 +179,11 @@ class HolidayApi extends ApiBase {
           'Authorization': `Bearer ${this.getAuthToken()}`, // Assuming token handling in ApiBase
         }
       });
-      
+
       if (!response.ok) {
         throw new Error(`Export failed: ${response.statusText}`);
       }
-      
+
       const blob = await response.blob();
       const urlObj = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -190,7 +191,7 @@ class HolidayApi extends ApiBase {
       link.download = `holidays_export_${params.year || 'all'}.${params.format || 'csv'}`;
       link.click();
       window.URL.revokeObjectURL(urlObj);
-      
+
       return { success: true, message: 'Export initiated' };
     } catch (error) {
       return { success: false, message: error.message };
@@ -202,11 +203,11 @@ class HolidayApi extends ApiBase {
     try {
       const params = new URLSearchParams();
       if (filters.year) params.append('year', filters.year);
-      
-      const url = params.toString() 
-        ? `${this.endpoint}/stats?${params.toString()}` 
+
+      const url = params.toString()
+        ? `${this.endpoint}/stats?${params.toString()}`
         : `${this.endpoint}/stats`;
-      
+
       const result = await this.fetchWithErrorHandling(url);
       return {
         success: result.success,
@@ -233,10 +234,10 @@ class HolidayApi extends ApiBase {
   async getDashboardHolidays() {
     try {
       const result = await this.fetchWithErrorHandling(`${BASE_URL}/dashboard/holidays`);
-      return { 
-        success: result.success, 
-        holidays: result.data?.holidays || [], 
-        ...result.data 
+      return {
+        success: result.success,
+        holidays: result.data?.holidays || [],
+        ...result.data
       };
     } catch (error) {
       return { success: false, message: error.message, holidays: [] };

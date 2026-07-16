@@ -44,24 +44,34 @@ class AttendanceApi extends ApiBase {
   // ✅ Get attendance records (optionally by employeeId or filters)
   async getAttendanceRecords(employeeId, params = {}) {
     try {
-      const query = new URLSearchParams(params).toString();
-      const url = employeeId ? `${this.endpoint}/${employeeId}` : this.endpoint;
-      const fullUrl = query ? `${url}?${query}` : url;
+        // Build query string from params
+        const queryParams = new URLSearchParams();
+        if (params.month) queryParams.append('month', params.month);
+        if (params.year) queryParams.append('year', params.year);
+        if (params.startDate) queryParams.append('startDate', params.startDate);
+        if (params.endDate) queryParams.append('endDate', params.endDate);
+        
+        const queryString = queryParams.toString();
+        const baseUrl = employeeId ? `${this.endpoint}/${employeeId}` : this.endpoint;
+        const fullUrl = queryString ? `${baseUrl}?${queryString}` : baseUrl;
 
-      const response = await this.fetchWithErrorHandling(fullUrl, {
-        method: "GET",
-        headers: {
-          Authorization: `Bearer ${this.getAuthToken()}`,
-          "Content-Type": "application/json",
-        },
-      });
-      return response;
+        console.log("Fetching URL:", fullUrl);
+
+        const response = await this.fetchWithErrorHandling(fullUrl, {
+            method: "GET",
+            headers: {
+                Authorization: `Bearer ${this.getAuthToken()}`,
+                "Content-Type": "application/json",
+            },
+        });
+        return response;
 
     } catch (error) {
-      console.error("❌ [getAttendanceRecords] Error:", error);
-      throw error;
+        console.error("❌ [getAttendanceRecords] Error:", error);
+        throw error;
     }
-  }
+}
+
 
 
   // ✅ Mark attendance (check-in / check-out)

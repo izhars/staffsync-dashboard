@@ -1,3 +1,2 @@
 // src/api/config.js
-export const BASE_URL = "http://localhost:5000/api";
-
+export const BASE_URL = "https://hrm-backend-nt28.onrender.com/api";

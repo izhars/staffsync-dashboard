@@ -1,6 +1,8 @@
+// In AdminContext.js
 import React, { createContext, useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { AuthApi } from '../api';
+import LoadingSpinner from '../component/LoadingSpinner'; // We'll create this
 
 export const AdminContext = createContext();
 
@@ -52,11 +54,10 @@ export const AdminProvider = ({ children }) => {
     }
   };
 
-  // Add forgotPassword function
   const handleForgotPassword = async (email) => {
     try {
       const data = await AuthApi.forgotPassword(email);
-      return data; // This returns { success: boolean, message: string }
+      return data;
     } catch (err) {
       console.error("Forgot password error:", err);
       return { 
@@ -82,10 +83,10 @@ export const AdminProvider = ({ children }) => {
         loading, 
         login: handleLogin, 
         logout: handleLogout,
-        forgotPassword: handleForgotPassword // Add this
+        forgotPassword: handleForgotPassword
       }}
     >
-      {loading ? <div>Loading...</div> : children}
+      {loading ? <LoadingSpinner /> : children}
     </AdminContext.Provider>
   );
 };

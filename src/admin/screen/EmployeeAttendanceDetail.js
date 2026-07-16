@@ -16,7 +16,8 @@ import {
     subMonths,
     getMonth,
     getYear,
-    isToday
+    isToday,
+    getDay
 } from "date-fns";
 import LocationCell from "../component/LocationCell";
 import { Line } from 'react-chartjs-2';
@@ -94,26 +95,51 @@ const EmployeeAttendanceDetail = () => {
 
     const handleMenuToggle = () => setSidebarCollapsed((p) => !p);
 
-    // API Call to fetch employee attendance
-    const fetchEmployeeAttendance = async () => {
+    // Fetch attendance data with month/year parameters
+    // Fetch attendance data with month/year parameters
+    const fetchEmployeeAttendance = async (month = null, year = null) => {
         if (!employeeId) return;
 
         setLoading(true);
         try {
-            const result = await AttendanceApi.getAttendanceRecords(`employee/${employeeId}`);
+            // Get month and year for API parameters
+            const targetMonth = month || getMonth(currentMonth) + 1; // JavaScript months are 0-indexed
+            const targetYear = year || getYear(currentMonth);
+
+            // Call API with month and year parameters
+            const result = await AttendanceApi.getAttendanceRecords(`employee/${employeeId}`, {
+                month: targetMonth,
+                year: targetYear
+            });
 
             const responseData = result.data || result;
             if (result.success) {
                 const attendanceArray = responseData.attendance || [];
                 setAttendanceData(attendanceArray);
 
-                // Set employee info from first record
-                if (attendanceArray.length > 0) {
+                // Set employee info from response
+                if (responseData.employee) {
+                    setEmployee(responseData.employee);
+                } else if (attendanceArray.length > 0 && attendanceArray[0].employee) {
+                    // Fallback to first record if employee data is nested
                     setEmployee(attendanceArray[0].employee);
                 }
 
-                // Calculate monthly stats
-                calculateMonthlyStats(attendanceArray);
+                // Calculate monthly stats from the stats object returned by API
+                if (responseData.stats) {
+                    setMonthlyStats({
+                        totalDays: responseData.stats.totalDays || 0,
+                        presentDays: responseData.stats.present || 0,
+                        absentDays: responseData.stats.absent || 0,
+                        lateDays: responseData.stats.lateCount || 0,
+                        averageWorkHours: attendanceArray.length > 0
+                            ? responseData.stats.totalWorkHours / (responseData.stats.present || 1)
+                            : 0,
+                        totalWorkHours: responseData.stats.totalWorkHours || 0
+                    });
+                } else {
+                    calculateMonthlyStats(attendanceArray);
+                }
             } else {
                 console.error("Failed to fetch attendance:", result.message);
                 setAttendanceData([]);
@@ -154,11 +180,16 @@ const EmployeeAttendanceDetail = () => {
         });
     };
 
-    // Memoized attendance data by date
+    // Memoized attendance data by date with proper date handling
     const attendanceByDate = useMemo(() => {
         return attendanceData.reduce((map, record) => {
-            const dateKey = format(new Date(record.date), 'yyyy-MM-dd');
-            map[dateKey] = record;
+            if (record.date) {
+                // Create date in local timezone for proper comparison
+                const dateObj = new Date(record.date);
+                const normalizedDate = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
+                const dateKey = format(normalizedDate, 'yyyy-MM-dd');
+                map[dateKey] = record;
+            }
             return map;
         }, {});
     }, [attendanceData]);
@@ -173,7 +204,7 @@ const EmployeeAttendanceDetail = () => {
 
     useEffect(() => {
         fetchEmployeeAttendance();
-    }, [employeeId]);
+    }, [employeeId, currentMonth]); // Refetch when month changes
 
     // Calendar Navigation
     const goToPreviousMonth = () => {
@@ -245,7 +276,7 @@ const EmployeeAttendanceDetail = () => {
             text: "Half Day",
             icon: "🕒",
         },
-        "public-holiday": {
+        holiday: {
             bg: isDarkMode ? "linear-gradient(135deg, #1e3a8a, #3730a3)" : "linear-gradient(135deg, #bfdbfe, #93c5fd)",
             color: isDarkMode ? "#60a5fa" : "#2563eb",
             text: "Public Holiday",
@@ -257,6 +288,12 @@ const EmployeeAttendanceDetail = () => {
             text: "Combo Off",
             icon: "🛑",
         },
+        "weekly-off": {
+            bg: isDarkMode ? "linear-gradient(135deg, #374151, #4b5563)" : "linear-gradient(135deg, #f3f4f6, #e5e7eb)",
+            color: isDarkMode ? "#9ca3af" : "#6b7280",
+            text: "Weekly Off",
+            icon: "🗓️",
+        },
         "non-working-day": {
             bg: isDarkMode ? "linear-gradient(135deg, #374151, #4b5563)" : "linear-gradient(135deg, #f3f4f6, #e5e7eb)",
             color: isDarkMode ? "#9ca3af" : "#6b7280",
@@ -267,10 +304,19 @@ const EmployeeAttendanceDetail = () => {
 
     // Prepare chart data
     const prepareChartData = () => {
-        const last30Days = attendanceData.slice(0, 30).reverse();
+        const last30Days = attendanceData
+            .filter(record => record.status === 'present')
+            .slice(0, 30)
+            .reverse();
 
         return {
-            labels: last30Days.map(record => format(new Date(record.date), 'MM/dd')),
+            labels: last30Days.map(record => {
+                try {
+                    return format(new Date(record.date), 'MM/dd');
+                } catch {
+                    return 'N/A';
+                }
+            }),
             datasets: [
                 {
                     label: 'Work Hours',
@@ -304,14 +350,47 @@ const EmployeeAttendanceDetail = () => {
     // Calendar day click handler
     const onDayClick = (day) => {
         const dayKey = format(day, 'yyyy-MM-dd');
-        if (attendanceByDate[dayKey]) {
-            setSelectedDay(attendanceByDate[dayKey]);
+
+        // Find matching record
+        const record = Object.values(attendanceByDate).find(att => {
+            if (!att.date) return false;
+            const attDate = new Date(att.date);
+            const normalizedAttDate = new Date(attDate.getFullYear(), attDate.getMonth(), attDate.getDate());
+            const normalizedDay = new Date(day.getFullYear(), day.getMonth(), day.getDate());
+            return normalizedAttDate.getTime() === normalizedDay.getTime();
+        });
+
+        if (record) {
+            setSelectedDay(record);
         } else {
-            setSelectedDay({
-                date: dayKey,
-                status: 'non-working-day',
-                noRecord: true
+            // Check if it's in attendance data but maybe with different date format
+            const foundRecord = attendanceData.find(att => {
+                if (!att.date) return false;
+                try {
+                    const attDate = new Date(att.date);
+                    return format(attDate, 'yyyy-MM-dd') === dayKey;
+                } catch {
+                    return false;
+                }
             });
+
+            if (foundRecord) {
+                setSelectedDay(foundRecord);
+            } else {
+                // No record found
+                const dayOfWeek = getDay(day);
+                const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
+
+                setSelectedDay({
+                    date: day.toISOString(),
+                    status: isWeekend ? 'weekly-off' : 'absent',
+                    noRecord: true,
+                    workHours: 0,
+                    checkIn: { time: null },
+                    checkOut: { time: null },
+                    isLate: false
+                });
+            }
         }
     };
 
@@ -460,6 +539,9 @@ const EmployeeAttendanceDetail = () => {
                                     <span style={{ display: "flex", alignItems: "center", gap: "6px" }}>
                                         📧 {employee.email}
                                     </span>
+                                    <span style={{ display: "flex", alignItems: "center", gap: "6px" }}>
+                                        📅 Viewing: {format(currentMonth, 'MMMM yyyy')}
+                                    </span>
                                 </div>
                             </div>
                         )}
@@ -474,32 +556,32 @@ const EmployeeAttendanceDetail = () => {
                     }}>
                         {[
                             {
-                                label: "Total Records",
+                                label: "Total Days",
                                 value: monthlyStats.totalDays,
                                 icon: "📋",
                                 color: themeColors.primary,
-                                trend: "+12%",
+                                trend: "Current Month",
                             },
                             {
                                 label: "Present Days",
                                 value: monthlyStats.presentDays,
                                 icon: "✅",
                                 color: themeColors.success,
-                                trend: "+5%",
+                                trend: `${Math.round((monthlyStats.presentDays / monthlyStats.totalDays) * 100) || 0}%`,
                             },
                             {
                                 label: "Late Days",
                                 value: monthlyStats.lateDays,
                                 icon: "⏰",
                                 color: themeColors.warning,
-                                trend: "-2%",
+                                trend: `${Math.round((monthlyStats.lateDays / monthlyStats.presentDays) * 100) || 0}% of presents`,
                             },
                             {
                                 label: "Total Work Hours",
                                 value: formatWorkHours(monthlyStats.totalWorkHours),
                                 icon: "⏱️",
                                 color: themeColors.accent,
-                                trend: "+8%",
+                                trend: `${formatWorkHours(monthlyStats.averageWorkHours)} avg/day`,
                             },
                         ].map((stat, idx) => (
                             <div key={idx} style={{
@@ -587,7 +669,7 @@ const EmployeeAttendanceDetail = () => {
                         {/* Left Column - Chart & Calendar */}
                         <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
                             {/* Chart Section */}
-                            {attendanceData.length > 0 && (
+                            {attendanceData.filter(record => record.status === 'present').length > 0 && (
                                 <div style={{
                                     background: themeColors.cardBg,
                                     borderRadius: "20px",
@@ -609,7 +691,7 @@ const EmployeeAttendanceDetail = () => {
                                             fontSize: "18px",
                                             fontWeight: "700",
                                         }}>
-                                            📈 Attendance Trend (Last 30 Days)
+                                            📈 Attendance Trend (Present Days)
                                         </h3>
                                         <div style={{
                                             display: "flex",
@@ -721,7 +803,7 @@ const EmployeeAttendanceDetail = () => {
                                         fontSize: "18px",
                                         fontWeight: "700",
                                     }}>
-                                        📅 Attendance Calendar
+                                        📅 Attendance Calendar - {format(currentMonth, 'MMMM yyyy')}
                                     </h3>
                                     <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
                                         <button
@@ -823,10 +905,43 @@ const EmployeeAttendanceDetail = () => {
                                         {/* Calendar Days */}
                                         {calendarDays.map((day) => {
                                             const dayKey = format(day, 'yyyy-MM-dd');
-                                            const record = attendanceByDate[dayKey];
-                                            const status = record?.status || 'non-working-day';
-                                            const isSelected = selectedDay && isSameDay(new Date(selectedDay.date || selectedDay.date), day);
-                                            const config = statusConfig[status];
+                                            const dayOfWeek = getDay(day);
+                                            const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
+
+                                            // Find matching attendance record
+                                            let record = null;
+                                            let status = isWeekend ? 'weekly-off' : 'non-working-day';
+
+                                            // Try to find exact match
+                                            for (const att of attendanceData) {
+                                                if (att.date) {
+                                                    try {
+                                                        const attDate = new Date(att.date);
+                                                        const normalizedAttDate = new Date(
+                                                            attDate.getFullYear(),
+                                                            attDate.getMonth(),
+                                                            attDate.getDate()
+                                                        );
+                                                        const normalizedDay = new Date(
+                                                            day.getFullYear(),
+                                                            day.getMonth(),
+                                                            day.getDate()
+                                                        );
+
+                                                        if (normalizedAttDate.getTime() === normalizedDay.getTime()) {
+                                                            record = att;
+                                                            status = att.status || status;
+                                                            break;
+                                                        }
+                                                    } catch (e) {
+                                                        // Skip invalid dates
+                                                    }
+                                                }
+                                            }
+
+                                            const config = statusConfig[status] || statusConfig['non-working-day'];
+                                            const isSelected = selectedDay && selectedDay.date &&
+                                                format(new Date(selectedDay.date), 'yyyy-MM-dd') === dayKey;
                                             const isCurrentMonth = getMonth(day) === getMonth(currentMonth);
                                             const isTodayDate = isToday(day);
 
@@ -855,7 +970,9 @@ const EmployeeAttendanceDetail = () => {
                                                         boxShadow: isSelected ? `0 4px 12px ${themeColors.accent}40` : 'none',
                                                         transform: isSelected ? 'scale(1.05)' : 'scale(1)'
                                                     }}
-                                                    title={record ? `${config?.text || status} - ${formatTime(record.checkIn?.time)}` : 'No record'}
+                                                    title={record ?
+                                                        `${config.text}${record.isLate ? ' (Late)' : ''}` :
+                                                        `${config.text}`}
                                                     onMouseOver={(e) => {
                                                         if (!isSelected) {
                                                             e.currentTarget.style.transform = 'scale(1.05)';
@@ -884,10 +1001,11 @@ const EmployeeAttendanceDetail = () => {
                                                             position: 'absolute',
                                                             top: '4px',
                                                             right: '4px',
-                                                            width: '6px',
-                                                            height: '6px',
+                                                            width: '8px',
+                                                            height: '8px',
                                                             backgroundColor: themeColors.warning,
                                                             borderRadius: '50%',
+                                                            border: `1px solid ${themeColors.cardBg}`
                                                         }} />
                                                     )}
                                                     {isTodayDate && !isSelected && (
@@ -1022,14 +1140,14 @@ const EmployeeAttendanceDetail = () => {
                                             color: themeColors.textSecondary,
                                             marginBottom: "4px"
                                         }}>
-                                            {format(new Date(selectedDay.date), 'EEEE')}
+                                            {selectedDay.date ? format(new Date(selectedDay.date), 'EEEE') : 'Unknown Day'}
                                         </div>
                                         <div style={{
                                             fontSize: "18px",
                                             fontWeight: "700",
                                             color: themeColors.textPrimary
                                         }}>
-                                            {format(new Date(selectedDay.date), 'MMM dd, yyyy')}
+                                            {selectedDay.date ? format(new Date(selectedDay.date), 'MMM dd, yyyy') : 'Unknown Date'}
                                         </div>
                                     </div>
 
@@ -1044,14 +1162,29 @@ const EmployeeAttendanceDetail = () => {
                                                 marginBottom: '16px',
                                                 opacity: 0.5
                                             }}>
-                                                🚫
+                                                {statusConfig[selectedDay.status]?.icon || '📄'}
+                                            </div>
+                                            <div style={{
+                                                display: 'inline-flex',
+                                                alignItems: 'center',
+                                                gap: '10px',
+                                                padding: '12px 20px',
+                                                background: statusConfig[selectedDay.status]?.bg || themeColors.cardBgSecondary,
+                                                color: statusConfig[selectedDay.status]?.color || themeColors.textSecondary,
+                                                borderRadius: '12px',
+                                                fontWeight: '700',
+                                                fontSize: '15px',
+                                                marginBottom: '16px'
+                                            }}>
+                                                {statusConfig[selectedDay.status]?.icon}
+                                                {statusConfig[selectedDay.status]?.text || selectedDay.status}
                                             </div>
                                             <p style={{
                                                 margin: 0,
                                                 fontSize: "15px",
                                                 fontWeight: "500"
                                             }}>
-                                                No attendance record for this day
+                                                No detailed attendance record for this day
                                             </p>
                                         </div>
                                     ) : (
@@ -1099,7 +1232,9 @@ const EmployeeAttendanceDetail = () => {
                                                 />
                                                 <DetailCard
                                                     label="Late By"
-                                                    value={selectedDay.isLate ? `⚠️ ${selectedDay.lateBy ? `${selectedDay.lateBy}m` : 'Yes'}` : '✅ On Time'}
+                                                    value={selectedDay.isLate ?
+                                                        `⚠️ ${selectedDay.lateBy ? `${selectedDay.lateBy}m` : 'Yes'}` :
+                                                        '✅ On Time'}
                                                     themeColors={themeColors}
                                                     warning={selectedDay.isLate}
                                                 />
@@ -1109,6 +1244,21 @@ const EmployeeAttendanceDetail = () => {
                                                         value={`⚠️ Short by ${selectedDay.shortByMinutes} min`}
                                                         themeColors={themeColors}
                                                         warning
+                                                    />
+                                                )}
+                                                {selectedDay.holidayName && (
+                                                    <DetailCard
+                                                        label="Holiday"
+                                                        value={selectedDay.holidayName}
+                                                        themeColors={themeColors}
+                                                        highlight
+                                                    />
+                                                )}
+                                                {selectedDay.comboOffStatus && (
+                                                    <DetailCard
+                                                        label="Combo Off Status"
+                                                        value={selectedDay.comboOffStatus}
+                                                        themeColors={themeColors}
                                                     />
                                                 )}
                                             </div>

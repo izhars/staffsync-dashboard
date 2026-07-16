@@ -6,51 +6,29 @@ class BadgeApi extends ApiBase {
     super(`${BASE_URL}/badges`);
   }
 
-  // Create a new badge (supports FormData uploads)
   async createBadge(formData) {
-    try {
-      const response = await fetch(this.endpoint, {
-        method: "POST",
-        body: formData,
-        // Do not set Content-Type for FormData (browser adds boundary automatically)
-      });
-
-      return await this.handleResponse(response);
-    } catch (error) {
-      console.error("Error creating badge:", error);
-      throw new Error("Failed to create badge");
-    }
+    return this.fetchWithErrorHandling(this.endpoint, {
+      method: "POST",
+      body: formData,
+      // Don't set Content-Type header for FormData
+    });
   }
 
-  // Fetch all badges
   async getBadges() {
-    try {
-      const response = await fetch(this.endpoint);
-      return await this.handleResponse(response);
-    } catch (error) {
-      console.error("Error fetching badges:", error);
-      throw new Error("Failed to fetch badges");
-    }
+    return this.fetchWithErrorHandling(this.endpoint);
   }
 
-  // Delete a badge by ID
+  async getBadge(badgeId) {
+    return this.fetchWithErrorHandling(
+      `${this.endpoint}/${badgeId}`
+    );
+  }
+
   async deleteBadge(badgeId) {
-    try {
-      const response = await fetch(`${this.endpoint}/${badgeId}`, {
-        method: "DELETE",
-      });
-      return await this.handleResponse(response);
-    } catch (error) {
-      console.error("Error deleting badge:", error);
-      throw new Error("Failed to delete badge");
-    }
-  }
-
-  // Helper for consistent response handling
-  async handleResponse(response) {
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.message || "API error");
-    return data;
+    return this.fetchWithErrorHandling(
+      `${this.endpoint}/${badgeId}`,
+      { method: "DELETE" }
+    );
   }
 }
 

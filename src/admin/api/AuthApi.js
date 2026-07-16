@@ -74,7 +74,7 @@ class AuthApi extends ApiBase {
   async getManagers() {
     try {
 
-      const url = `${this.endpoint}/manager`;
+      const url = `${this.endpoint}/managers`;
       const result = await this.fetchWithErrorHandling(url, {
         method: "GET",
         headers: {

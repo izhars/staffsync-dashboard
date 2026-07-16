@@ -166,7 +166,7 @@ const HolidayScreen = () => {
     border: isDarkMode ? "#334155" : "#e2e8f0",
     accent: isDarkMode ? "#3b82f6" : "#2563eb",
     hoverBg: isDarkMode ? "rgba(255, 255, 255, 0.08)" : "rgba(0, 0, 0, 0.04)",
-    gradient: isDarkMode 
+    gradient: isDarkMode
       ? "linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #334155 100%)"
       : "linear-gradient(135deg, #f8fafc 0%, #ffffff 50%, #f1f5f9 100%)",
   };
@@ -181,12 +181,12 @@ const HolidayScreen = () => {
       if (result.success) {
         setHolidays(result.holidays || []);
         setPagination(result.pagination || {});
-        
+
         // Calculate statistics
         const now = new Date();
         const upcoming = result.holidays.filter(h => isAfter(new Date(h.date), now)).length;
         const past = result.holidays.filter(h => isBefore(new Date(h.date), now)).length;
-        
+
         setStats({
           total: result.holidays.length,
           upcoming,
@@ -322,7 +322,7 @@ const HolidayScreen = () => {
   const getStatusColor = (date) => {
     const today = new Date();
     const holidayDate = new Date(date);
-    
+
     if (isAfter(holidayDate, today)) {
       return 'info';
     } else {
@@ -391,16 +391,16 @@ const HolidayScreen = () => {
             <Fade in timeout={800}>
               <Box sx={{ mb: 4 }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-                  <EventIcon sx={{ 
-                    fontSize: 32, 
-                    color: themeColors.accent, 
+                  <EventIcon sx={{
+                    fontSize: 32,
+                    color: themeColors.accent,
                     mr: 2,
                     background: `linear-gradient(135deg, ${themeColors.accent}, #8b5cf6)`,
                     borderRadius: '12px',
                     p: 1
                   }} />
                   <Box>
-                    <Typography variant="h4" sx={{ 
+                    <Typography variant="h4" sx={{
                       fontWeight: 800,
                       background: `linear-gradient(135deg, ${themeColors.textPrimary}, ${themeColors.accent})`,
                       backgroundClip: 'text',
@@ -410,7 +410,7 @@ const HolidayScreen = () => {
                     }}>
                       Holiday Management
                     </Typography>
-                    <Typography variant="h6" sx={{ 
+                    <Typography variant="h6" sx={{
                       color: themeColors.textSecondary,
                       fontWeight: 400
                     }}>
@@ -433,8 +433,8 @@ const HolidayScreen = () => {
                               Total Holidays
                             </Typography>
                           </Box>
-                          <CalendarIcon sx={{ 
-                            fontSize: 40, 
+                          <CalendarIcon sx={{
+                            fontSize: 40,
                             color: 'primary.main',
                             opacity: 0.8
                           }} />
@@ -452,8 +452,8 @@ const HolidayScreen = () => {
                               Upcoming
                             </Typography>
                           </Box>
-                          <EventIcon sx={{ 
-                            fontSize: 40, 
+                          <EventIcon sx={{
+                            fontSize: 40,
                             color: 'success.main',
                             opacity: 0.8
                           }} />
@@ -471,8 +471,8 @@ const HolidayScreen = () => {
                               Past Holidays
                             </Typography>
                           </Box>
-                          <DownloadIcon sx={{ 
-                            fontSize: 40, 
+                          <DownloadIcon sx={{
+                            fontSize: 40,
                             color: 'info.main',
                             opacity: 0.8
                           }} />
@@ -488,7 +488,7 @@ const HolidayScreen = () => {
             <GradientCard sx={{ mb: 3 }}>
               <CardContent>
                 <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
-                  <Typography variant="h6" sx={{ 
+                  <Typography variant="h6" sx={{
                     fontWeight: 600,
                     color: themeColors.textPrimary,
                     display: 'flex',
@@ -497,7 +497,7 @@ const HolidayScreen = () => {
                     <FilterIcon sx={{ mr: 1 }} />
                     Quick Actions
                   </Typography>
-                  
+
                   <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
                     <ActionButton
                       variant="contained"
@@ -507,7 +507,7 @@ const HolidayScreen = () => {
                     >
                       Add Holiday
                     </ActionButton>
-                    
+
                     <ActionButton
                       variant="outlined"
                       color="primary"
@@ -516,7 +516,7 @@ const HolidayScreen = () => {
                     >
                       Import Holidays
                     </ActionButton>
-                    
+
                     <ActionButton
                       variant="outlined"
                       startIcon={<RefreshIcon />}
@@ -532,8 +532,8 @@ const HolidayScreen = () => {
             {/* Enhanced Filters */}
             <GradientCard sx={{ mb: 3 }}>
               <CardContent>
-                <Typography variant="h6" sx={{ 
-                  mb: 3, 
+                <Typography variant="h6" sx={{
+                  mb: 3,
                   fontWeight: 600,
                   color: themeColors.textPrimary,
                   display: 'flex',
@@ -542,7 +542,7 @@ const HolidayScreen = () => {
                   <FilterIcon sx={{ mr: 1 }} />
                   Filter Holidays
                 </Typography>
-                
+
                 <Grid container spacing={2} alignItems="center">
                   <Grid item xs={12} md={2}>
                     <FormControl fullWidth size="small">
@@ -664,14 +664,14 @@ const HolidayScreen = () => {
             </GradientCard>
 
             {/* Import Modal */}
-            <Dialog 
-              open={openImportModal} 
-              onClose={() => setOpenImportModal(false)} 
-              maxWidth="sm" 
+            <Dialog
+              open={openImportModal}
+              onClose={() => setOpenImportModal(false)}
+              maxWidth="sm"
               fullWidth
               TransitionComponent={Zoom}
             >
-              <DialogTitle sx={{ 
+              <DialogTitle sx={{
                 fontWeight: 700,
                 textAlign: 'center',
                 borderBottom: `1px solid ${themeColors.border}`,
@@ -686,12 +686,12 @@ const HolidayScreen = () => {
                     Upload Holiday CSV File
                   </Typography>
                 </Box>
-                
+
                 <input
                   type="file"
                   accept=".csv"
                   onChange={(e) => setImportFile(e.target.files[0])}
-                  style={{ 
+                  style={{
                     width: '100%',
                     padding: '12px',
                     border: `2px dashed ${themeColors.border}`,
@@ -699,7 +699,7 @@ const HolidayScreen = () => {
                     margin: '16px 0'
                   }}
                 />
-                
+
                 <Alert severity="info" sx={{ borderRadius: '8px', mb: 2 }}>
                   <Typography variant="body2" sx={{ fontWeight: 600 }}>
                     CSV Format Requirements:
@@ -711,9 +711,9 @@ const HolidayScreen = () => {
                   </Typography>
                 </Alert>
 
-                <Box sx={{ 
-                  p: 2, 
-                  backgroundColor: themeColors.hoverBg, 
+                <Box sx={{
+                  p: 2,
+                  backgroundColor: themeColors.hoverBg,
                   borderRadius: '8px',
                   border: `1px solid ${themeColors.border}`
                 }}>
@@ -730,7 +730,7 @@ const HolidayScreen = () => {
                     setOpenImportModal(false);
                     setImportFile(null);
                   }}
-                  sx={{ 
+                  sx={{
                     color: themeColors.textSecondary,
                     borderRadius: '8px',
                     px: 3
@@ -741,12 +741,17 @@ const HolidayScreen = () => {
                 <ActionButton
                   disabled={!importFile || importLoading}
                   onClick={async () => {
+                    console.log("🟢 Import button clicked");
+                    console.log("📁 File:", importFile);
+
                     setImportLoading(true);
                     try {
                       const response = await holidayApi.bulkImportHolidays(importFile);
+                      console.log("📤 API response:", response);
+
                       if (response.success) {
                         enqueueSnackbar(
-                          `Successfully imported ${response.imported} holidays${response.errors > 0 ? ` with ${response.errors} errors` : ''}`, 
+                          `Successfully imported ${response.imported} holidays${response.errors > 0 ? ` with ${response.errors} errors` : ''}`,
                           { variant: 'success' }
                         );
                         fetchHolidays();
@@ -756,6 +761,7 @@ const HolidayScreen = () => {
                         enqueueSnackbar(response.message || 'Import failed', { variant: 'error' });
                       }
                     } catch (error) {
+                      console.log("❌ API call error:", error);
                       enqueueSnackbar(error.message, { variant: 'error' });
                     } finally {
                       setImportLoading(false);
@@ -788,38 +794,38 @@ const HolidayScreen = () => {
                           <Table>
                             <TableHead>
                               <TableRow>
-                                <TableCell sx={{ 
-                                  color: themeColors.textPrimary, 
+                                <TableCell sx={{
+                                  color: themeColors.textPrimary,
                                   fontWeight: 'bold',
                                   fontSize: '0.95rem',
                                   py: 2
                                 }}>Holiday Name</TableCell>
-                                <TableCell sx={{ 
-                                  color: themeColors.textPrimary, 
+                                <TableCell sx={{
+                                  color: themeColors.textPrimary,
                                   fontWeight: 'bold',
                                   fontSize: '0.95rem',
                                   py: 2
                                 }}>Date</TableCell>
-                                <TableCell sx={{ 
-                                  color: themeColors.textPrimary, 
+                                <TableCell sx={{
+                                  color: themeColors.textPrimary,
                                   fontWeight: 'bold',
                                   fontSize: '0.95rem',
                                   py: 2
                                 }}>Type</TableCell>
-                                <TableCell sx={{ 
-                                  color: themeColors.textPrimary, 
+                                <TableCell sx={{
+                                  color: themeColors.textPrimary,
                                   fontWeight: 'bold',
                                   fontSize: '0.95rem',
                                   py: 2
                                 }}>Description</TableCell>
-                                <TableCell sx={{ 
-                                  color: themeColors.textPrimary, 
+                                <TableCell sx={{
+                                  color: themeColors.textPrimary,
                                   fontWeight: 'bold',
                                   fontSize: '0.95rem',
                                   py: 2
                                 }}>Status</TableCell>
-                                <TableCell align="right" sx={{ 
-                                  color: themeColors.textPrimary, 
+                                <TableCell align="right" sx={{
+                                  color: themeColors.textPrimary,
                                   fontWeight: 'bold',
                                   fontSize: '0.95rem',
                                   py: 2
@@ -843,13 +849,13 @@ const HolidayScreen = () => {
                                       }
                                     }}
                                   >
-                                    <TableCell sx={{ 
+                                    <TableCell sx={{
                                       color: themeColors.textPrimary,
                                       fontWeight: 500
                                     }}>
                                       <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                                        <EventIcon sx={{ 
-                                          mr: 1, 
+                                        <EventIcon sx={{
+                                          mr: 1,
                                           fontSize: 20,
                                           color: themeColors.accent
                                         }} />
@@ -870,7 +876,7 @@ const HolidayScreen = () => {
                                         label={holiday.type}
                                         color={getTypeColor(holiday.type)}
                                         size="small"
-                                        sx={{ 
+                                        sx={{
                                           borderRadius: '6px',
                                           fontWeight: 600
                                         }}
@@ -886,7 +892,7 @@ const HolidayScreen = () => {
                                         label={getStatusColor(holiday.date) === 'info' ? 'Upcoming' : 'Past'}
                                         color={getStatusColor(holiday.date)}
                                         size="small"
-                                        sx={{ 
+                                        sx={{
                                           borderRadius: '6px',
                                           fontWeight: 600
                                         }}
@@ -981,7 +987,7 @@ const HolidayScreen = () => {
                 }
               }}
             >
-              <DialogTitle sx={{ 
+              <DialogTitle sx={{
                 color: themeColors.textPrimary,
                 fontWeight: 700,
                 fontSize: '1.25rem',
@@ -1079,7 +1085,7 @@ const HolidayScreen = () => {
               <DialogActions sx={{ p: 3, borderTop: `1px solid ${themeColors.border}` }}>
                 <Button
                   onClick={() => setOpenModal(false)}
-                  sx={{ 
+                  sx={{
                     color: themeColors.textSecondary,
                     borderRadius: '8px',
                     px: 3
@@ -1107,7 +1113,7 @@ const HolidayScreen = () => {
                 }
               }}
             >
-              <DialogTitle sx={{ 
+              <DialogTitle sx={{
                 color: themeColors.textPrimary,
                 fontWeight: 700,
                 textAlign: 'center'
@@ -1115,12 +1121,12 @@ const HolidayScreen = () => {
                 🗑️ Confirm Delete
               </DialogTitle>
               <DialogContent>
-                <DialogContentText sx={{ 
+                <DialogContentText sx={{
                   color: themeColors.textSecondary,
                   textAlign: 'center',
                   fontSize: '1rem'
                 }}>
-                  Are you sure you want to delete 
+                  Are you sure you want to delete
                   <strong style={{ color: themeColors.textPrimary, display: 'block', margin: '8px 0' }}>
                     "{selectedHoliday?.name}"
                   </strong>
@@ -1130,7 +1136,7 @@ const HolidayScreen = () => {
               <DialogActions sx={{ justifyContent: 'center', pb: 3 }}>
                 <Button
                   onClick={() => setOpenConfirm(false)}
-                  sx={{ 
+                  sx={{
                     color: themeColors.textSecondary,
                     borderRadius: '8px',
                     px: 4
@@ -1138,9 +1144,9 @@ const HolidayScreen = () => {
                 >
                   Cancel
                 </Button>
-                <Button 
-                  onClick={() => handleDelete(selectedHoliday?._id)} 
-                  color="error" 
+                <Button
+                  onClick={() => handleDelete(selectedHoliday?._id)}
+                  color="error"
                   variant="contained"
                   sx={{ borderRadius: '8px', px: 4 }}
                 >

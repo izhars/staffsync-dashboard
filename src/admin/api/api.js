@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 const API = axios.create({
-  baseURL: 'http://localhost:5000/api', // Change to your backend
+  baseURL: 'https://hrm-backend-nt28.onrender.com/api', // Change to your backend
 });
 
 API.interceptors.request.use((config) => {

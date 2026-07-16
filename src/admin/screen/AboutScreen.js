@@ -1,271 +1,132 @@
-// src/admin/screen/AboutScreen.js
-import React, { useState, useEffect, useContext } from 'react';
 import { AdminContext } from "../context/AdminContext";
+import React, { useState, useEffect, useContext } from 'react';
 import AboutApi from '../api/AboutApi';
 import Sidebar from '../component/Sidebar';
 import Navbar from '../component/Navbar';
 import { useTheme } from '../context/ThemeContext';
 import {
-    Box,
-    Container,
-    Grid,
-    Typography,
-    Avatar,
-    IconButton,
-    Button,
-    CircularProgress,
-    Snackbar,
-    Dialog,
-    DialogTitle,
-    DialogContent,
-    DialogActions,
-    TextField,
-    Chip,
-    Paper,
-    Tooltip,
-    Stack,
-    Divider,
-    List,
-    ListItem,
-    ListItemText,
-    Collapse,
-    Alert,
-    Card,
-    CardContent,
-    useMediaQuery,
+    Box, Container, Grid, Typography, Avatar, IconButton, Button,
+    CircularProgress, Snackbar, Dialog, DialogTitle, DialogContent,
+    DialogActions, TextField, Chip, Paper, Tooltip, Stack, Divider,
+    Alert, useMediaQuery, List, ListItem, ListItemText, ListItemSecondaryAction,
+    FormControl, InputLabel, Select, MenuItem, Tabs, Tab
 } from '@mui/material';
 import {
-    RocketLaunch as RocketIcon,
-    Visibility as VisionIcon,
-    Refresh as RefreshIcon,
-    Add as AddIcon,
-    Edit as EditIcon,
-    Delete as DeleteIcon,
-    Email as EmailIcon,
-    Instagram as InstagramIcon,
-    Facebook as FacebookIcon,
-    Twitter as TwitterIcon,
-    LinkedIn as LinkedInIcon,
-    Groups as TeamIcon,
-    Star as StarIcon,
-    ExpandMore as ExpandMoreIcon,
-    Timeline as TimelineIcon,
-    TrendingUp as TrendingUpIcon,
-    EmojiEvents as AchievementIcon,
-    Business as BusinessIcon,
-    Diversity3 as DiversityIcon,
-    History as HistoryIcon,
-    Favorite as FavoriteIcon,
+    RocketLaunch, Visibility, Refresh, Add, Edit, Delete,
+    LinkedIn, Business, TrendingUp, Timeline as TimelineIcon,
+    EmojiEvents, Favorite, Diversity3, People,
+    Check, Clear, Upload, Image, Numbers, AccessTime,
+    Star, History, BarChart, Description
 } from '@mui/icons-material';
-import { styled, alpha } from '@mui/material/styles';
-import { motion } from 'framer-motion';
+import { useDropzone } from 'react-dropzone';
 
-// ---------------------- Styled Components ----------------------
-const GlassCard = styled(motion(Paper))(({ theme }) => ({
-    backdropFilter: 'blur(20px) saturate(180%)',
-    background: `linear-gradient(135deg, 
-    ${alpha(theme.palette.background.paper, 0.85)} 0%, 
-    ${alpha(theme.palette.background.paper, 0.65)} 100%)`,
-    border: `1px solid ${alpha(theme.palette.divider, 0.15)}`,
-    borderRadius: '24px',
-    padding: theme.spacing(3),
-    boxShadow: `0 20px 60px ${alpha(theme.palette.common.black, 0.08)}`,
-    transition: 'all 0.4s cubic-bezier(0.4, 0, 0.2, 1)',
-    position: 'relative',
-    overflow: 'hidden',
-    '&::before': {
-        content: '""',
-        position: 'absolute',
-        top: 0,
-        left: 0,
-        right: 0,
-        height: '4px',
-        background: `linear-gradient(90deg, 
-      ${theme.palette.primary.main}, 
-      ${theme.palette.secondary.main})`,
-        borderRadius: '24px 24px 0 0',
-    },
-    '&:hover': {
-        transform: 'translateY(-8px) scale(1.01)',
-        boxShadow: `0 30px 80px ${alpha(theme.palette.common.black, 0.15)}`,
-        borderColor: alpha(theme.palette.primary.main, 0.3),
-    },
-}));
-
-const TeamMemberCard = styled(GlassCard)(({ theme }) => ({
-    width: 280,
-    display: 'flex',
-    flexDirection: 'column',
-    alignItems: 'center',
-    gap: theme.spacing(2),
-    padding: theme.spacing(2.5),
-    textAlign: 'center',
-}));
-
-const StatCard = styled(GlassCard)(({ theme }) => ({
-    textAlign: 'center',
-    padding: theme.spacing(3),
-    minHeight: 140,
-    display: 'flex',
-    flexDirection: 'column',
-    justifyContent: 'center',
-    alignItems: 'center',
-}));
-
-const SectionTitle = ({ children, subtitle, icon: Icon }) => {
-    const { isDarkMode } = useTheme();
-
-    return (
-        <Box sx={{ mb: 3, position: 'relative' }}>
-            <Stack direction="row" alignItems="center" spacing={1.5} sx={{ mb: 1 }}>
-                {Icon && (
-                    <Box
-                        sx={{
-                            width: 40,
-                            height: 40,
-                            borderRadius: '12px',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            background: `linear-gradient(135deg, 
-                ${isDarkMode ? alpha('#3b82f6', 0.2) : alpha('#3b82f6', 0.1)}, 
-                ${isDarkMode ? alpha('#8b5cf6', 0.2) : alpha('#8b5cf6', 0.1)})`,
-                            color: isDarkMode ? '#60a5fa' : '#3b82f6',
-                        }}
-                    >
-                        <Icon fontSize="small" />
-                    </Box>
-                )}
-                <Typography
-                    variant="h4"
-                    sx={{
-                        fontWeight: 800,
-                        background: isDarkMode
-                            ? 'linear-gradient(45deg, #60a5fa, #a78bfa)'
-                            : 'linear-gradient(45deg, #1e40af, #7c3aed)',
-                        WebkitBackgroundClip: 'text',
-                        WebkitTextFillColor: 'transparent',
-                        backgroundClip: 'text',
-                        letterSpacing: '-0.5px',
-                    }}
-                >
-                    {children}
-                </Typography>
-            </Stack>
-            {subtitle && (
-                <Typography
-                    variant="body1"
-                    color="text.secondary"
-                    sx={{
-                        mt: 0.5,
-                        ml: Icon ? 6 : 0,
-                        maxWidth: '600px',
-                        lineHeight: 1.6,
-                    }}
-                >
-                    {subtitle}
-                </Typography>
-            )}
-            <Divider
-                sx={{
-                    mt: 2,
-                    background: `linear-gradient(90deg, 
-            ${isDarkMode ? alpha('#3b82f6', 0.3) : alpha('#3b82f6', 0.2)}, 
-            ${isDarkMode ? alpha('#8b5cf6', 0.3) : alpha('#8b5cf6', 0.2)}, 
-            transparent)`
-                }}
-            />
-        </Box>
-    );
-};
-
-// ---------------------- Component ----------------------
 const AboutScreen = () => {
-    // Core state
     const [aboutData, setAboutData] = useState(null);
     const [loading, setLoading] = useState(true);
     const { admin } = useContext(AdminContext) || {};
     const { isDarkMode } = useTheme();
     const isMobile = useMediaQuery('(max-width: 600px)');
 
-    // UI state
     const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
     const [snackbar, setSnackbar] = useState({ open: false, message: '', severity: 'success' });
-    const [editDialogOpen, setEditDialogOpen] = useState(false);
-    const [addMemberDialogOpen, setAddMemberDialogOpen] = useState(false);
-    const [expandedSections, setExpandedSections] = useState({
-        values: false,
-        stats: false,
-        timeline: false,
-        achievements: false,
-    });
 
-    // Form state
-    const [formData, setFormData] = useState({
+    // Separate dialogs for each section
+    const [basicDialogOpen, setBasicDialogOpen] = useState(false);
+    const [valuesDialogOpen, setValuesDialogOpen] = useState(false);
+    const [statsDialogOpen, setStatsDialogOpen] = useState(false);
+    const [timelineDialogOpen, setTimelineDialogOpen] = useState(false);
+    const [achievementsDialogOpen, setAchievementsDialogOpen] = useState(false);
+
+    const [addMemberDialogOpen, setAddMemberDialogOpen] = useState(false);
+    const [editMemberDialogOpen, setEditMemberDialogOpen] = useState(false);
+    const [selectedMember, setSelectedMember] = useState(null);
+
+    // Main Form States - Basic Info only
+    const [basicFormData, setBasicFormData] = useState({
         companyName: '',
         slogan: '',
         description: '',
         mission: '',
         vision: '',
-        values: [],
-        stats: [],
-        timeline: [],
-        achievements: [],
     });
 
-    const [memberData, setMemberData] = useState({
-        name: '',
-        role: '',
-        bio: '',
-        email: '',
-        linkedin: '',
-        order: 1,
-        imageUrl: '',
-    });
-
-    // Temporary arrays for editing
+    // Separate states for each section
     const [tempValues, setTempValues] = useState([]);
     const [tempStats, setTempStats] = useState([]);
     const [tempTimeline, setTempTimeline] = useState([]);
     const [tempAchievements, setTempAchievements] = useState([]);
+
+    // Individual section inputs
     const [newValue, setNewValue] = useState('');
     const [newStat, setNewStat] = useState({ label: '', value: '', suffix: '' });
     const [newTimeline, setNewTimeline] = useState({ year: '', title: '', description: '' });
     const [newAchievement, setNewAchievement] = useState('');
+
+    // Editing states
+    const [editingValue, setEditingValue] = useState(null);
+    const [editingStat, setEditingStat] = useState(null);
+    const [editingTimeline, setEditingTimeline] = useState(null);
+    const [editingAchievement, setEditingAchievement] = useState(null);
+
+    // Team Member Form
+    const [memberData, setMemberData] = useState({
+        name: '',
+        role: '',
+        bio: '',
+        linkedin: '',
+        order: 1,
+        isActive: true
+    });
+    const [memberImage, setMemberImage] = useState(null);
+    const [memberImagePreview, setMemberImagePreview] = useState('');
+
     const sidebarWidth = sidebarCollapsed ? "80px" : "280px";
 
-    // Fetch data
+    // Fetch Data
     const fetchAboutData = async () => {
         try {
+            console.log("📡 Fetching About Info...");
             setLoading(true);
-            const response = await AboutApi.getAboutInfo();
-            const mainData = response?.data?.data || response?.data || null;
 
-            if (response?.success && mainData) {
-                setAboutData(mainData);
-                const aboutSection = mainData.about || mainData;
+            const res = await AboutApi.getAboutInfo();
+            console.log("✅ Raw API Response:", res);
 
-                setFormData({
-                    companyName: aboutSection.companyName || '',
-                    slogan: aboutSection.slogan || '',
-                    description: aboutSection.description || '',
-                    mission: aboutSection.mission || '',
-                    vision: aboutSection.vision || '',
-                    values: aboutSection.values || [],
-                    stats: aboutSection.stats || [],
-                    timeline: aboutSection.timeline || [],
-                    achievements: aboutSection.achievements || [],
+            // 🔥 Fix: unwrap double data
+            const actualData = res?.data?.data;
+
+            if (res.success && actualData) {
+                console.log("📦 Parsed Actual Data:", actualData);
+
+                setAboutData(actualData);
+
+                setBasicFormData({
+                    companyName: actualData.companyName || '',
+                    slogan: actualData.slogan || '',
+                    description: actualData.description || '',
+                    mission: actualData.mission || '',
+                    vision: actualData.vision || '',
                 });
 
-                setTempValues(aboutSection.values || []);
-                setTempStats(aboutSection.stats || []);
-                setTempTimeline(aboutSection.timeline || []);
-                setTempAchievements(aboutSection.achievements || []);
+                setTempValues(actualData.values || []);
+                setTempStats(actualData.stats || []);
+                setTempTimeline(actualData.timeline || []);
+                setTempAchievements(actualData.achievements || []);
+
+                console.log("👥 Team:", actualData.team);
+
+            } else {
+                console.warn("⚠️ API unsuccessful:", res);
+                showSnack('Failed to load data: ' + (res.message || 'Unknown error'), 'error');
             }
         } catch (err) {
-            console.error('Fetch error:', err);
-            setSnackbar({ open: true, message: `Error: ${err.message || err}`, severity: 'error' });
+            console.error("💥 Fetch error:", err);
+            setSnackbar({
+                open: true,
+                message: 'Failed to load data: ' + err.message,
+                severity: 'error',
+            });
         } finally {
+            console.log("⏳ Done. Loading -> false");
             setLoading(false);
         }
     };
@@ -274,1602 +135,1411 @@ const AboutScreen = () => {
         fetchAboutData();
     }, []);
 
-    // Handlers
-    const handleMenuToggle = () => setSidebarCollapsed(prev => !prev);
-    const onRefresh = () => fetchAboutData();
-    const handleCloseSnackbar = () => setSnackbar(prev => ({ ...prev, open: false }));
-
-    const handleFormChange = (e) => {
-        const { name, value } = e.target;
-        setFormData(prev => ({ ...prev, [name]: value }));
-    };
-
-    const handleMemberFormChange = (e) => {
-        const { name, value } = e.target;
-        setMemberData(prev => ({ ...prev, [name]: value }));
-    };
-
-    // Array item handlers
-    const handleAddValue = () => {
-        if (newValue.trim()) {
-            setTempValues([...tempValues, newValue.trim()]);
+    // Reset form states when dialogs close
+    useEffect(() => {
+        if (!valuesDialogOpen) {
             setNewValue('');
+            setEditingValue(null);
         }
-    };
+    }, [valuesDialogOpen]);
 
-    const handleRemoveValue = (index) => {
-        setTempValues(tempValues.filter((_, i) => i !== index));
-    };
-
-    const handleAddStat = () => {
-        if (newStat.label.trim() && newStat.value.trim()) {
-            setTempStats([...tempStats, { ...newStat }]);
+    useEffect(() => {
+        if (!statsDialogOpen) {
             setNewStat({ label: '', value: '', suffix: '' });
+            setEditingStat(null);
         }
-    };
+    }, [statsDialogOpen]);
 
-    const handleRemoveStat = (index) => {
-        setTempStats(tempStats.filter((_, i) => i !== index));
-    };
-
-    const handleAddTimeline = () => {
-        if (newTimeline.year && newTimeline.title.trim() && newTimeline.description.trim()) {
-            setTempTimeline([...tempTimeline, { ...newTimeline }]);
+    useEffect(() => {
+        if (!timelineDialogOpen) {
             setNewTimeline({ year: '', title: '', description: '' });
+            setEditingTimeline(null);
         }
-    };
+    }, [timelineDialogOpen]);
 
-    const handleRemoveTimeline = (index) => {
-        setTempTimeline(tempTimeline.filter((_, i) => i !== index));
-    };
-
-    const handleAddAchievement = () => {
-        if (newAchievement.trim()) {
-            setTempAchievements([...tempAchievements, newAchievement.trim()]);
+    useEffect(() => {
+        if (!achievementsDialogOpen) {
             setNewAchievement('');
+            setEditingAchievement(null);
         }
+    }, [achievementsDialogOpen]);
+
+    useEffect(() => {
+        if (!addMemberDialogOpen && !editMemberDialogOpen) {
+            resetMemberForm();
+        }
+    }, [addMemberDialogOpen, editMemberDialogOpen]);
+
+    const showSnack = (msg, sev = 'success') => {
+        setSnackbar({ open: true, message: msg, severity: sev });
     };
 
-    const handleRemoveAchievement = (index) => {
-        setTempAchievements(tempAchievements.filter((_, i) => i !== index));
-    };
+    const handleCloseSnackbar = () => setSnackbar({ ...snackbar, open: false });
 
-    const handleAddTeamMember = async () => {
+    // ==================== BASIC INFO UPDATE ====================
+    const handleUpdateBasicInfo = async () => {
         try {
-            const payload = { ...memberData };
-            const response = await AboutApi.addTeamMember(payload, null);
-            if (response?.success) {
-                setSnackbar({ open: true, message: 'Team member added successfully! 🎉', severity: 'success' });
-                setAddMemberDialogOpen(false);
-                setMemberData({ name: '', role: '', bio: '', email: '', linkedin: '', order: 1, imageUrl: '' });
+            const payload = { ...basicFormData };
+            const res = await AboutApi.updateAboutContent(payload);
+            if (res.success) {
+                showSnack('Basic information updated successfully!');
+                setBasicDialogOpen(false);
                 fetchAboutData();
             } else {
-                throw new Error(response?.message || 'Add failed');
+                showSnack('Update failed: ' + res.message, 'error');
             }
         } catch (err) {
-            setSnackbar({ open: true, message: `Error: ${err.message}`, severity: 'error' });
+            showSnack('Update failed: ' + err.message, 'error');
+        }
+    };
+
+    // ==================== VALUES CRUD ====================
+    const handleAddValue = () => {
+        if (!newValue.trim()) return;
+        const updatedValues = [...tempValues, newValue.trim()];
+        setTempValues(updatedValues);
+        setNewValue('');
+        showSnack('Value added (save to persist)');
+    };
+
+    const handleEditValue = (index) => {
+        setEditingValue(index);
+        setNewValue(tempValues[index]);
+    };
+
+    const handleSaveValueEdit = () => {
+        if (!newValue.trim() || editingValue === null) return;
+        const updatedValues = [...tempValues];
+        updatedValues[editingValue] = newValue.trim();
+        setTempValues(updatedValues);
+        setNewValue('');
+        setEditingValue(null);
+        showSnack('Value updated (save to persist)');
+    };
+
+    const handleDeleteValue = (index) => {
+        const updatedValues = tempValues.filter((_, i) => i !== index);
+        setTempValues(updatedValues);
+        showSnack('Value removed (save to persist)');
+    };
+
+    const handleSaveValues = async () => {
+        try {
+            const payload = { values: tempValues };
+            const res = await AboutApi.updateAboutContent(payload);
+            if (res.success) {
+                showSnack('Core values updated successfully!');
+                setValuesDialogOpen(false);
+                fetchAboutData();
+            } else {
+                showSnack('Update failed: ' + res.message, 'error');
+            }
+        } catch (err) {
+            showSnack('Update failed: ' + err.message, 'error');
+        }
+    };
+
+    // ==================== STATS CRUD ====================
+    const handleSaveStat = async () => {
+        if (!newStat.label || !newStat.value) {
+            showSnack('Label and Value are required', 'error');
+            return;
+        }
+        try {
+            let res;
+            if (editingStat) {
+                res = await AboutApi.updateStatItem(editingStat._id, newStat);
+                if (res.success) {
+                    showSnack('Stat updated successfully');
+                    setNewStat({ label: '', value: '', suffix: '' });
+                    setEditingStat(null);
+                    fetchAboutData();
+                } else {
+                    showSnack(res.message || 'Update failed', 'error');
+                }
+            } else {
+                res = await AboutApi.addStatItem(newStat);
+                if (res.success) {
+                    showSnack('Stat added successfully');
+                    setNewStat({ label: '', value: '', suffix: '' });
+                    fetchAboutData();
+                } else {
+                    showSnack(res.message || 'Add failed', 'error');
+                }
+            }
+        } catch (err) {
+            showSnack('Operation failed: ' + err.message, 'error');
+        }
+    };
+
+    const handleEditStat = (stat) => {
+        setEditingStat(stat);
+        setNewStat({
+            label: stat.label,
+            value: stat.value,
+            suffix: stat.suffix || ''
+        });
+    };
+
+    const handleDeleteStat = async (id) => {
+        if (!window.confirm('Are you sure you want to delete this stat?')) return;
+        try {
+            const res = await AboutApi.deleteStatItem(id);
+            if (res.success) {
+                showSnack('Stat deleted');
+                fetchAboutData();
+            } else {
+                showSnack(res.message || 'Delete failed', 'error');
+            }
+        } catch (err) {
+            showSnack('Delete failed: ' + err.message, 'error');
+        }
+    };
+
+    // ==================== TIMELINE CRUD ====================
+    const handleSaveTimeline = async () => {
+        if (!newTimeline.year || !newTimeline.title) {
+            showSnack('Year and Title are required', 'error');
+            return;
+        }
+        try {
+            let res;
+            if (editingTimeline) {
+                res = await AboutApi.updateTimelineItem(editingTimeline._id, newTimeline);
+                if (res.success) {
+                    showSnack('Timeline item updated successfully');
+                    setTimelineDialogOpen(false);
+                    setNewTimeline({ year: '', title: '', description: '' });
+                    setEditingTimeline(null);
+                    fetchAboutData();
+                } else {
+                    showSnack(res.message || 'Update failed', 'error');
+                }
+            } else {
+                res = await AboutApi.addTimelineItem(newTimeline);
+                if (res.success) {
+                    showSnack('Timeline item added successfully');
+                    setTimelineDialogOpen(false);
+                    setNewTimeline({ year: '', title: '', description: '' });
+                    fetchAboutData();
+                } else {
+                    showSnack(res.message || 'Add failed', 'error');
+                }
+            }
+        } catch (err) {
+            showSnack('Operation failed: ' + err.message, 'error');
+        }
+    };
+
+    const handleEditTimeline = (item) => {
+        setEditingTimeline(item);
+        setNewTimeline({
+            year: item.year,
+            title: item.title,
+            description: item.description || ''
+        });
+    };
+
+    const handleDeleteTimeline = async (id) => {
+        if (!window.confirm('Are you sure you want to delete this timeline item?')) return;
+        try {
+            const res = await AboutApi.deleteTimelineItem(id);
+            if (res.success) {
+                showSnack('Timeline item deleted');
+                fetchAboutData();
+            } else {
+                showSnack(res.message || 'Delete failed', 'error');
+            }
+        } catch (err) {
+            showSnack('Delete failed: ' + err.message, 'error');
+        }
+    };
+
+    // ==================== ACHIEVEMENTS CRUD ====================
+    const handleAddAchievement = () => {
+        if (!newAchievement.trim()) return;
+        const updatedAchievements = [...tempAchievements, newAchievement.trim()];
+        setTempAchievements(updatedAchievements);
+        setNewAchievement('');
+        showSnack('Achievement added (save to persist)');
+    };
+
+    const handleEditAchievement = (index) => {
+        setEditingAchievement(index);
+        setNewAchievement(tempAchievements[index]);
+    };
+
+    const handleSaveAchievementEdit = () => {
+        if (!newAchievement.trim() || editingAchievement === null) return;
+        const updatedAchievements = [...tempAchievements];
+        updatedAchievements[editingAchievement] = newAchievement.trim();
+        setTempAchievements(updatedAchievements);
+        setNewAchievement('');
+        setEditingAchievement(null);
+        showSnack('Achievement updated (save to persist)');
+    };
+
+    const handleDeleteAchievement = (index) => {
+        const updatedAchievements = tempAchievements.filter((_, i) => i !== index);
+        setTempAchievements(updatedAchievements);
+        showSnack('Achievement removed (save to persist)');
+    };
+
+    const handleSaveAchievements = async () => {
+        try {
+            const payload = { achievements: tempAchievements };
+            const res = await AboutApi.updateAboutContent(payload);
+            if (res.success) {
+                showSnack('Achievements updated successfully!');
+                setAchievementsDialogOpen(false);
+                fetchAboutData();
+            } else {
+                showSnack('Update failed: ' + res.message, 'error');
+            }
+        } catch (err) {
+            showSnack('Update failed: ' + err.message, 'error');
+        }
+    };
+
+    // ==================== TEAM MEMBER CRUD ====================
+    const handleAddTeamMember = async () => {
+        if (!memberData.name || !memberData.role) {
+            showSnack('Name and Role are required', 'error');
+            return;
+        }
+        try {
+            const res = await AboutApi.addTeamMember(memberData, memberImage);
+            if (res.success) {
+                showSnack('Team member added successfully!');
+                setAddMemberDialogOpen(false);
+                resetMemberForm();
+                fetchAboutData();
+            } else {
+                showSnack(res.message || 'Failed to add member', 'error');
+            }
+        } catch (err) {
+            showSnack('Failed to add member: ' + err.message, 'error');
+        }
+    };
+
+    const handleEditTeamMember = async () => {
+        if (!selectedMember || !memberData.name || !memberData.role) {
+            showSnack('Name and Role are required', 'error');
+            return;
+        }
+        try {
+            const res = await AboutApi.updateTeamMember(selectedMember._id, memberData, memberImage);
+            if (res.success) {
+                showSnack('Team member updated successfully!');
+                setEditMemberDialogOpen(false);
+                resetMemberForm();
+                fetchAboutData();
+            } else {
+                showSnack(res.message || 'Failed to update member', 'error');
+            }
+        } catch (err) {
+            showSnack('Failed to update member: ' + err.message, 'error');
         }
     };
 
     const handleDeleteTeamMember = async (id) => {
         if (!window.confirm('Are you sure you want to delete this team member?')) return;
         try {
-            const response = await AboutApi.deleteTeamMember(id);
-            if (response?.success) {
-                setSnackbar({ open: true, message: 'Team member removed', severity: 'success' });
+            const res = await AboutApi.deleteTeamMember(id);
+            if (res.success) {
+                showSnack('Team member removed successfully');
                 fetchAboutData();
             } else {
-                throw new Error(response?.message || 'Delete failed');
+                showSnack(res.message || 'Delete failed', 'error');
             }
         } catch (err) {
-            setSnackbar({ open: true, message: `Error: ${err.message}`, severity: 'error' });
+            showSnack('Delete failed: ' + err.message, 'error');
         }
     };
 
-    const handleUpdateAbout = async () => {
-        try {
-            const payload = {
-                companyName: formData.companyName,
-                slogan: formData.slogan,
-                description: formData.description,
-                mission: formData.mission,
-                vision: formData.vision,
-                values: tempValues,
-                stats: tempStats,
-                timeline: tempTimeline,
-                achievements: tempAchievements,
-            };
+    const handleEditMemberClick = (member) => {
+        setSelectedMember(member);
+        setMemberData({
+            name: member.name || '',
+            role: member.role || '',
+            bio: member.bio || '',
+            linkedin: member.linkedin || '',
+            order: member.order || 1,
+            isActive: member.isActive !== false
+        });
+        setMemberImagePreview(member.imageUrl || '');
+        setEditMemberDialogOpen(true);
+    };
 
-            const response = await AboutApi.updateAboutContent(payload);
-            if (response?.success) {
-                setSnackbar({ open: true, message: 'About content updated successfully! ✨', severity: 'success' });
-                setEditDialogOpen(false);
-                fetchAboutData();
-            } else {
-                throw new Error(response?.message || 'Update failed');
+    const resetMemberForm = () => {
+        setMemberData({
+            name: '',
+            role: '',
+            bio: '',
+            linkedin: '',
+            order: 1,
+            isActive: true
+        });
+        setMemberImage(null);
+        setMemberImagePreview('');
+        setSelectedMember(null);
+    };
+
+    // Image Dropzone
+    const { getRootProps: getImageRootProps, getInputProps: getImageInputProps } = useDropzone({
+        accept: { 'image/*': ['.jpeg', '.jpg', '.png', '.gif', '.webp'] },
+        maxFiles: 1,
+        onDrop: (acceptedFiles) => {
+            if (acceptedFiles[0]) {
+                setMemberImage(acceptedFiles[0]);
+                const preview = URL.createObjectURL(acceptedFiles[0]);
+                setMemberImagePreview(preview);
             }
-        } catch (err) {
-            setSnackbar({ open: true, message: `Error: ${err.message}`, severity: 'error' });
         }
-    };
+    });
 
-    const toggleSection = (section) => {
-        setExpandedSections(prev => ({
-            ...prev,
-            [section]: !prev[section]
-        }));
-    };
-
-    // Data extraction
-    const values = aboutData?.values ?? aboutData?.about?.values ?? [];
-    const stats = aboutData?.stats ?? aboutData?.about?.stats ?? [];
-    const timeline = aboutData?.timeline ?? aboutData?.about?.timeline ?? [];
-    const team = aboutData?.team ?? aboutData?.about?.team ?? [];
-    const achievements = aboutData?.achievements ?? aboutData?.about?.achievements ?? [];
-
-    const isAdmin = AboutApi.isAuthenticated && AboutApi.isAuthenticated();
+    const isAdmin = admin && (admin.role === 'hr' || admin.role === 'superadmin');
 
     return (
-        <Box sx={{
-            display: 'flex',
-            height: '100vh',
-            backgroundColor: isDarkMode ? '#0f172a' : '#f8fafc',
-            overflow: 'hidden',
-        }}>
-            {/* Sidebar - Always visible, not loading */}
-            <Sidebar
-                isCollapsed={sidebarCollapsed}
-                onToggle={handleMenuToggle}
-                isDarkMode={isDarkMode}
-            />
+        <div style={{ display: 'flex', minHeight: '100vh', backgroundColor: isDarkMode ? '#121212' : '#f5f5f5' }}>
+            <Sidebar isCollapsed={sidebarCollapsed} onToggle={() => setSidebarCollapsed(!sidebarCollapsed)} />
 
-            {/* Main Content */}
-            <Box sx={{
-                flex: 1,
-                marginLeft: sidebarWidth,
-                display: 'flex',
-                flexDirection: 'column',
-                transition: 'margin-left 0.3s ease',
-                overflow: 'auto',
-            }}>
-                {/* Navbar - Always visible, not loading */}
-                <Navbar
-                    onMenuClick={handleMenuToggle}
-                    isCollapsed={sidebarCollapsed}
-                    isDarkMode={isDarkMode}
-                    admin={admin}
-                />
+            <div style={{ flex: 1, marginLeft: isMobile ? 0 : sidebarWidth, transition: 'margin 0.3s' }}>
+                <Navbar onMenuClick={() => setSidebarCollapsed(!sidebarCollapsed)} isCollapsed={sidebarCollapsed} />
 
-                {/* Main Content Area - Only this part loads */}
-                <Box sx={{
-                    flex: 1,
-                    padding: { xs: 2, sm: 3, md: 4 },
-                    paddingTop: '80px',
-                    overflow: 'auto',
-                    background: isDarkMode
-                        ? 'radial-gradient(circle at 20% 50%, rgba(30, 64, 175, 0.15) 0%, transparent 50%), radial-gradient(circle at 80% 20%, rgba(124, 58, 237, 0.1) 0%, transparent 50%)'
-                        : 'linear-gradient(135deg, rgba(248, 250, 252, 0.8) 0%, rgba(241, 245, 249, 0.6) 100%)',
-                    position: 'relative',
-                }}>
-
-                    {/* Loading Spinner - Only for content area */}
+                <div style={{ padding: '16px', paddingTop: '90px' }}>
                     {loading ? (
-                        <Box display="flex" justifyContent="center" alignItems="center" minHeight="60vh">
-                            <CircularProgress
-                                size={60}
-                                thickness={4}
-                                sx={{
-                                    color: isDarkMode ? '#3b82f6' : '#1e40af',
-                                }}
-                            />
-                        </Box>
+                        <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh' }}>
+                            <CircularProgress size={60} thickness={4} />
+                        </div>
                     ) : (
-                        <Container maxWidth="xl" sx={{ position: 'relative', zIndex: 1 }}>
+                        <Container
+                            maxWidth={false}
+                            sx={{
+                                maxWidth: '1250px',
+                                width: '100%',
+                                mx: 'auto',
+                                overflowX: 'hidden'
+                            }}
+                        >
                             {/* Header */}
-                            <Box sx={{
-                                mb: 2,
-                                position: 'relative',
-                                padding: 3,
-                                borderRadius: 4,
-                                background: isDarkMode
-                                    ? 'linear-gradient(135deg, rgba(30, 41, 59, 0.8) 0%, rgba(15, 23, 42, 0.9) 100%)'
-                                    : 'linear-gradient(135deg, rgba(255, 255, 255, 0.9) 0%, rgba(248, 250, 252, 0.9) 100%)',
-                                border: `1px solid ${isDarkMode ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.05)'}`,
-                                backdropFilter: 'blur(10px)',
+                            <div style={{ marginBottom: '48px', textAlign: 'center' }}>
+                                <Typography
+                                    variant="h3"
+                                    style={{
+                                        fontWeight: 800,
+                                        background: 'linear-gradient(45deg, #3b82f6, #8b5cf6)',
+                                        WebkitBackgroundClip: 'text',
+                                        WebkitTextFillColor: 'transparent',
+                                        marginBottom: '16px'
+                                    }}
+                                >
+                                    {aboutData?.companyName || 'Company Name'}
+                                </Typography>
+                                <Typography variant="h5" style={{ color: isDarkMode ? '#b0b0b0' : '#666', marginBottom: '32px' }}>
+                                    {aboutData?.slogan || 'Your company slogan here'}
+                                </Typography>
+
+                                {isAdmin && (
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '16px', justifyContent: 'center', marginTop: '24px' }}>
+                                        <Button
+                                            variant="contained"
+                                            startIcon={<Description />}
+                                            onClick={() => setBasicDialogOpen(true)}
+                                            style={{ backgroundColor: '#3b82f6', color: 'white' }}
+                                        >
+                                            Edit Basic Info
+                                        </Button>
+                                        <Button
+                                            variant="contained"
+                                            startIcon={<Star />}
+                                            onClick={() => setValuesDialogOpen(true)}
+                                            style={{ backgroundColor: '#10b981', color: 'white' }}
+                                        >
+                                            Manage Core Values
+                                        </Button>
+                                        <Button
+                                            variant="contained"
+                                            startIcon={<BarChart />}
+                                            onClick={() => setStatsDialogOpen(true)}
+                                            style={{ backgroundColor: '#f59e0b', color: 'white' }}
+                                        >
+                                            Manage Stats
+                                        </Button>
+                                        <Button
+                                            variant="contained"
+                                            startIcon={<TimelineIcon />}
+                                            onClick={() => setTimelineDialogOpen(true)}
+                                            style={{ backgroundColor: '#8b5cf6', color: 'white' }}
+                                        >
+                                            Manage Timeline
+                                        </Button>
+                                        <Button
+                                            variant="contained"
+                                            startIcon={<EmojiEvents />}
+                                            onClick={() => setAchievementsDialogOpen(true)}
+                                            style={{ backgroundColor: '#ef4444', color: 'white' }}
+                                        >
+                                            Manage Achievements
+                                        </Button>
+                                        <Button
+                                            variant="outlined"
+                                            startIcon={<Add />}
+                                            onClick={() => setAddMemberDialogOpen(true)}
+                                        >
+                                            Add Team Member
+                                        </Button>
+                                        <Button
+                                            startIcon={<Refresh />}
+                                            onClick={fetchAboutData}
+                                            variant="outlined"
+                                        >
+                                            Refresh
+                                        </Button>
+                                    </div>
+                                )}
+                            </div>
+
+                            {/* Description Section */}
+                            <div style={{
+                                backdropFilter: 'blur(20px) saturate(180%)',
+                                background: isDarkMode ? 'linear-gradient(135deg, rgba(18,18,18,0.85), rgba(18,18,18,0.65))' : 'linear-gradient(135deg, rgba(255,255,255,0.85), rgba(255,255,255,0.65))',
+                                border: '1px solid rgba(0,0,0,0.05)',
+                                borderRadius: '24px',
+                                padding: '24px',
+                                boxShadow: '0 20px 60px rgba(0,0,0,0.08)',
+                                marginBottom: '32px'
                             }}>
-                                <Box sx={{
-                                    mt: 4,
-                                    display: 'flex',
-                                    justifyContent: 'space-between',
-                                    alignItems: 'center',
-                                    flexWrap: 'wrap',
-                                    gap: 2,
-                                }}>
-                                    <Box>
-                                        <Typography
-                                            variant="h2"
-                                            sx={{
-                                                fontWeight: 900,
-                                                background: isDarkMode
-                                                    ? 'linear-gradient(45deg, #60a5fa, #a78bfa, #f472b6)'
-                                                    : 'linear-gradient(45deg, #1e40af, #7c3aed, #db2777)',
-                                                WebkitBackgroundClip: 'text',
-                                                WebkitTextFillColor: 'transparent',
-                                                backgroundClip: 'text',
-                                                letterSpacing: '-1px',
-                                                mb: 1,
-                                            }}
+                                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
+                                    <div style={{ display: 'flex', alignItems: 'center' }}>
+                                        <Description style={{ marginRight: '8px', color: '#1976d2', fontSize: '28px' }} />
+                                        <Typography variant="h5" style={{ fontWeight: 600 }}>About Us</Typography>
+                                    </div>
+                                    {isAdmin && (
+                                        <Button
+                                            variant="outlined"
+                                            size="small"
+                                            onClick={() => setBasicDialogOpen(true)}
+                                            style={{ color: '#1976d2' }}
                                         >
-                                            {aboutData?.companyName ?? aboutData?.about?.companyName ?? 'Company Name'}
-                                        </Typography>
-                                        <Typography
-                                            variant="h6"
-                                            color="text.secondary"
-                                            sx={{
-                                                fontWeight: 400,
-                                                maxWidth: '600px',
-                                                lineHeight: 1.6,
-                                            }}
-                                        >
-                                            {aboutData?.slogan ?? aboutData?.about?.slogan ?? 'Your company slogan goes here.'}
-                                        </Typography>
-                                    </Box>
+                                            Edit
+                                        </Button>
+                                    )}
+                                </div>
+                                <div dangerouslySetInnerHTML={{ __html: aboutData?.description || 'No description available' }} />
+                            </div>
 
-                                    <Stack direction="row" spacing={1}>
-                                        <Tooltip title="Refresh Data">
-                                            <IconButton
-                                                onClick={onRefresh}
-                                                sx={{
-                                                    background: isDarkMode
-                                                        ? 'rgba(255, 255, 255, 0.1)'
-                                                        : 'rgba(59, 130, 246, 0.1)',
-                                                    color: isDarkMode ? '#60a5fa' : '#3b82f6',
-                                                    '&:hover': {
-                                                        background: isDarkMode
-                                                            ? 'rgba(255, 255, 255, 0.2)'
-                                                            : 'rgba(59, 130, 246, 0.2)',
-                                                    },
-                                                }}
-                                            >
-                                                <RefreshIcon />
-                                            </IconButton>
-                                        </Tooltip>
-
-                                        {isAdmin && (
-                                            <>
-                                                <Button
-                                                    variant="contained"
-                                                    startIcon={<EditIcon />}
-                                                    onClick={() => {
-                                                        const aboutSection = aboutData?.about || aboutData || {};
-                                                        setFormData({
-                                                            companyName: aboutSection.companyName || '',
-                                                            slogan: aboutSection.slogan || '',
-                                                            description: aboutSection.description || '',
-                                                            mission: aboutSection.mission || '',
-                                                            vision: aboutSection.vision || '',
-                                                            values: aboutSection.values || [],
-                                                            stats: aboutSection.stats || [],
-                                                            timeline: aboutSection.timeline || [],
-                                                            achievements: aboutSection.achievements || [],
-                                                        });
-                                                        setTempValues(aboutSection.values || []);
-                                                        setTempStats(aboutSection.stats || []);
-                                                        setTempTimeline(aboutSection.timeline || []);
-                                                        setTempAchievements(aboutSection.achievements || []);
-                                                        setEditDialogOpen(true);
-                                                    }}
-                                                    sx={{
-                                                        borderRadius: 3,
-                                                        background: 'linear-gradient(45deg, #3b82f6, #8b5cf6)',
-                                                        boxShadow: '0 10px 30px rgba(59, 130, 246, 0.3)',
-                                                        '&:hover': {
-                                                            boxShadow: '0 15px 40px rgba(59, 130, 246, 0.4)',
-                                                            transform: 'translateY(-2px)',
-                                                        },
-                                                    }}
-                                                >
-                                                    Edit Content
-                                                </Button>
+                            {/* Mission & Vision */}
+                            <Grid container spacing={3} style={{ marginBottom: '32px' }}>
+                                <Grid item xs={12} md={6}>
+                                    <div style={{
+                                        backdropFilter: 'blur(20px) saturate(180%)',
+                                        background: isDarkMode ? 'linear-gradient(135deg, rgba(18,18,18,0.85), rgba(18,18,18,0.65))' : 'linear-gradient(135deg, rgba(255,255,255,0.85), rgba(255,255,255,0.65))',
+                                        border: '1px solid rgba(0,0,0,0.05)',
+                                        borderRadius: '24px',
+                                        padding: '24px',
+                                        boxShadow: '0 20px 60px rgba(0,0,0,0.08)',
+                                        height: '100%'
+                                    }}>
+                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
+                                            <div style={{ display: 'flex', alignItems: 'center' }}>
+                                                <RocketLaunch style={{ marginRight: '8px', color: '#1976d2', fontSize: '28px' }} />
+                                                <Typography variant="h5" style={{ fontWeight: 600 }}>Our Mission</Typography>
+                                            </div>
+                                            {isAdmin && (
                                                 <Button
                                                     variant="outlined"
-                                                    startIcon={<AddIcon />}
-                                                    onClick={() => setAddMemberDialogOpen(true)}
-                                                    sx={{
-                                                        borderRadius: 3,
-                                                        borderColor: isDarkMode ? '#4f46e5' : '#3b82f6',
-                                                        color: isDarkMode ? '#60a5fa' : '#3b82f6',
-                                                        '&:hover': {
-                                                            borderColor: isDarkMode ? '#60a5fa' : '#1d4ed8',
-                                                            background: isDarkMode
-                                                                ? 'rgba(96, 165, 250, 0.1)'
-                                                                : 'rgba(59, 130, 246, 0.1)',
-                                                        },
-                                                    }}
+                                                    size="small"
+                                                    onClick={() => setBasicDialogOpen(true)}
+                                                    style={{ color: '#1976d2' }}
                                                 >
-                                                    Add Member
+                                                    Edit
                                                 </Button>
-                                            </>
-                                        )}
-                                    </Stack>
-                                </Box>
-                            </Box>
-
-                            {/* Main Content Grid */}
-                            <Grid container spacing={3}>
-                                {/* Left Column */}
-                                <Grid item xs={12} lg={8}>
-                                    <Stack spacing={3}>
-                                        {/* About Section */}
-                                        <GlassCard
-                                            initial={{ opacity: 0, y: 20 }}
-                                            animate={{ opacity: 1, y: 0 }}
-                                            transition={{ duration: 0.5 }}
-                                        >
-                                            <Stack direction="row" spacing={2} alignItems="flex-start">
-                                                {/* Icon Box */}
-                                                <Box
-                                                    sx={{
-                                                        width: 44,
-                                                        height: 44,
-                                                        borderRadius: '12px',
-                                                        display: 'flex',
-                                                        alignItems: 'center',
-                                                        justifyContent: 'center',
-                                                        background: 'linear-gradient(135deg, #06b6d4, #0e7490)', // cyan vibes
-                                                        color: 'white',
-                                                        flexShrink: 0,
-                                                    }}
-                                                >
-                                                    <BusinessIcon fontSize="medium" />
-                                                </Box>
-
-                                                {/* Content */}
-                                                <Box>
-                                                    <Typography variant="h6" sx={{ fontWeight: 700, mb: 1 }}>
-                                                        About Us
-                                                    </Typography>
-
-                                                    <Chip
-                                                        label="Our Story"
-                                                        size="small"
-                                                        sx={{
-                                                            mb: 1,
-                                                            background: 'rgba(6, 182, 212, 0.1)',
-                                                            color: isDarkMode ? '#67e8f9' : '#06b6d4',
-                                                        }}
-                                                    />
-
-                                                    <Box
-                                                        sx={{
-                                                            '& p': {
-                                                                mb: 2,
-                                                                fontSize: '1.1rem',
-                                                                lineHeight: 1.8,
-                                                                color: 'text.primary',
-                                                            },
-                                                            '& a': {
-                                                                color: isDarkMode ? '#60a5fa' : '#3b82f6',
-                                                                textDecoration: 'none',
-                                                                '&:hover': { textDecoration: 'underline' },
-                                                            },
-                                                        }}
-                                                    >
-                                                        {aboutData?.description ?? aboutData?.about?.description ? (
-                                                            <div
-                                                                dangerouslySetInnerHTML={{
-                                                                    __html: aboutData?.description ?? aboutData?.about?.description,
-                                                                }}
-                                                            />
-                                                        ) : (
-                                                            <Typography variant="body1" color="text.secondary">
-                                                                No description provided yet.
-                                                            </Typography>
-                                                        )}
-                                                    </Box>
-                                                </Box>
-                                            </Stack>
-                                        </GlassCard>
-
-
-                                        {/* Mission & Vision Cards */}
-                                        <Grid container spacing={2}>
-                                            <Grid item xs={12} md={6}>
-                                                <GlassCard
-                                                    initial={{ opacity: 0, y: 20 }}
-                                                    animate={{ opacity: 1, y: 0 }}
-                                                    transition={{ duration: 0.5, delay: 0.1 }}
-                                                >
-                                                    <Stack direction="row" spacing={2} alignItems="flex-start">
-                                                        <Box
-                                                            sx={{
-                                                                width: 44,
-                                                                height: 44,
-                                                                borderRadius: '12px',
-                                                                display: 'flex',
-                                                                alignItems: 'center',
-                                                                justifyContent: 'center',
-                                                                background: 'linear-gradient(135deg, #3b82f6, #1d4ed8)',
-                                                                color: 'white',
-                                                                flexShrink: 0,
-                                                            }}
-                                                        >
-                                                            <RocketIcon fontSize="medium" />
-                                                        </Box>
-                                                        <Box>
-                                                            <Typography variant="h6" sx={{ fontWeight: 700, mb: 1 }}>
-                                                                Our Mission
-                                                            </Typography>
-                                                            <Chip
-                                                                label="Our Purpose"
-                                                                size="small"
-                                                                sx={{
-                                                                    mb: 1,
-                                                                    background: 'rgba(59, 130, 246, 0.1)',
-                                                                    color: isDarkMode ? '#60a5fa' : '#3b82f6',
-                                                                }}
-                                                            />
-                                                            <Typography variant="body1" color="text.secondary" sx={{ lineHeight: 1.7 }}>
-                                                                {aboutData?.mission ?? aboutData?.about?.mission ?? 'No mission statement available.'}
-                                                            </Typography>
-                                                        </Box>
-                                                    </Stack>
-                                                </GlassCard>
-                                            </Grid>
-
-                                            <Grid item xs={12} md={6}>
-                                                <GlassCard
-                                                    initial={{ opacity: 0, y: 20 }}
-                                                    animate={{ opacity: 1, y: 0 }}
-                                                    transition={{ duration: 0.5, delay: 0.2 }}
-                                                >
-                                                    <Stack direction="row" spacing={2} alignItems="flex-start">
-                                                        <Box
-                                                            sx={{
-                                                                width: 44,
-                                                                height: 44,
-                                                                borderRadius: '12px',
-                                                                display: 'flex',
-                                                                alignItems: 'center',
-                                                                justifyContent: 'center',
-                                                                background: 'linear-gradient(135deg, #8b5cf6, #7c3aed)',
-                                                                color: 'white',
-                                                                flexShrink: 0,
-                                                            }}
-                                                        >
-                                                            <VisionIcon fontSize="medium" />
-                                                        </Box>
-                                                        <Box>
-                                                            <Typography variant="h6" sx={{ fontWeight: 700, mb: 1 }}>
-                                                                Our Vision
-                                                            </Typography>
-                                                            <Chip
-                                                                label="Future Goals"
-                                                                size="small"
-                                                                sx={{
-                                                                    mb: 1,
-                                                                    background: 'rgba(139, 92, 246, 0.1)',
-                                                                    color: isDarkMode ? '#a78bfa' : '#7c3aed',
-                                                                }}
-                                                            />
-                                                            <Typography variant="body1" color="text.secondary" sx={{ lineHeight: 1.7 }}>
-                                                                {aboutData?.vision ?? aboutData?.about?.vision ?? 'No vision statement available.'}
-                                                            </Typography>
-                                                        </Box>
-                                                    </Stack>
-                                                </GlassCard>
-                                            </Grid>
-                                        </Grid>
-
-                                        {/* Core Values */}
-                                        <GlassCard
-                                            initial={{ opacity: 0, y: 20 }}
-                                            animate={{ opacity: 1, y: 0 }}
-                                            transition={{ duration: 0.5, delay: 0.3 }}
-                                        >
-                                            <Stack direction="row" spacing={2} alignItems="flex-start">
-
-                                                {/* Icon Box */}
-                                                <Box
-                                                    sx={{
-                                                        width: 44,
-                                                        height: 44,
-                                                        borderRadius: '12px',
-                                                        display: 'flex',
-                                                        alignItems: 'center',
-                                                        justifyContent: 'center',
-                                                        background: 'linear-gradient(135deg, #ec4899, #db2777)', // sweet pink gradient
-                                                        color: 'white',
-                                                        flexShrink: 0,
-                                                    }}
-                                                >
-                                                    <FavoriteIcon fontSize="medium" />
-                                                </Box>
-
-                                                {/* Content */}
-                                                <Box>
-                                                    <Typography variant="h6" sx={{ fontWeight: 700, mb: 1 }}>
-                                                        Core Values
-                                                    </Typography>
-
-                                                    <Chip
-                                                        label="What We Stand For"
-                                                        size="small"
-                                                        sx={{
-                                                            mb: 1,
-                                                            background: 'rgba(236, 72, 153, 0.1)',
-                                                            color: isDarkMode ? '#f9a8d4' : '#db2777',
-                                                        }}
-                                                    />
-
-                                                    {/* Values List */}
-                                                    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, mt: 2 }}>
-                                                        {values.length > 0 ? (
-                                                            values.map((v, i) => (
-                                                                <Chip
-                                                                    key={i}
-                                                                    label={v}
-                                                                    variant="filled"
-                                                                    sx={{
-                                                                        borderRadius: 2,
-                                                                        py: 1.2,
-                                                                        px: 2,
-                                                                        fontSize: '0.95rem',
-                                                                        background: isDarkMode
-                                                                            ? 'linear-gradient(135deg, rgba(236, 72, 153, 0.18), rgba(244, 114, 182, 0.18))'
-                                                                            : 'linear-gradient(135deg, rgba(236, 72, 153, 0.1), rgba(244, 114, 182, 0.1))',
-                                                                        color: isDarkMode ? '#f1f5f9' : '#1e293b',
-                                                                        border: `1px solid ${isDarkMode
-                                                                            ? 'rgba(244, 114, 182, 0.25)'
-                                                                            : 'rgba(236, 72, 153, 0.2)'
-                                                                            }`,
-                                                                        transition: '0.2s',
-                                                                        '&:hover': {
-                                                                            transform: 'translateY(-2px)',
-                                                                            boxShadow: '0 4px 12px rgba(0,0,0,0.12)',
-                                                                        },
-                                                                    }}
-                                                                />
-                                                            ))
-                                                        ) : (
-                                                            <Typography variant="body1" color="text.secondary">
-                                                                No values set yet.
-                                                            </Typography>
-                                                        )}
-                                                    </Box>
-                                                </Box>
-
-                                            </Stack>
-                                        </GlassCard>
-
-                                        {/* Stats */}
-                                        <GlassCard
-                                            initial={{ opacity: 0, y: 15 }}
-                                            animate={{ opacity: 1, y: 0 }}
-                                            transition={{ duration: 0.4, delay: 0.25 }}
-                                            sx={{ p: 2.5 }} // smaller padding
-                                        >
-                                            <Stack direction="row" spacing={1.5} alignItems="flex-start">
-
-                                                {/* Smaller Icon Box */}
-                                                <Box
-                                                    sx={{
-                                                        width: 44,
-                                                        height: 44,
-                                                        borderRadius: '12px',
-                                                        display: 'flex',
-                                                        alignItems: 'center',
-                                                        justifyContent: 'center',
-                                                        background: 'linear-gradient(135deg, #3b82f6, #1d4ed8)',
-                                                        color: 'white',
-                                                        flexShrink: 0,
-                                                    }}
-                                                >
-                                                    <TrendingUpIcon fontSize="small" />
-                                                </Box>
-
-                                                {/* Content */}
-                                                <Box sx={{ flexGrow: 1 }}>
-                                                    <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 0.5 }}>
-                                                        By The Numbers
-                                                    </Typography>
-
-                                                    <Chip
-                                                        label="Impact"
-                                                        size="small"
-                                                        sx={{
-                                                            mb: 1,
-                                                            height: 22,
-                                                            fontSize: '0.7rem',
-                                                            background: 'rgba(59,130,246,0.1)',
-                                                            color: isDarkMode ? '#60a5fa' : '#3b82f6',
-                                                        }}
-                                                    />
-
-                                                    {/* Grid */}
-                                                    <Grid container spacing={1.5}>
-                                                        {stats.length > 0 ? (
-                                                            stats.map((stat, idx) => (
-                                                                <Grid item xs={12} md={3} key={idx}>
-                                                                    <StatCard
-                                                                        initial={{ opacity: 0, scale: 0.95 }}
-                                                                        animate={{ opacity: 1, scale: 1 }}
-                                                                        transition={{ duration: 0.3, delay: idx * 0.08 }}
-                                                                        sx={{ p: 1.2 }}  // smaller card padding
-                                                                    >
-                                                                        <Typography
-                                                                            variant="h4"
-                                                                            sx={{
-                                                                                fontWeight: 600,
-                                                                                background: isDarkMode
-                                                                                    ? 'linear-gradient(45deg, #60a5fa, #a78bfa)'
-                                                                                    : 'linear-gradient(45deg, #1e40af, #7c3aed)',
-                                                                                WebkitBackgroundClip: 'text',
-                                                                                WebkitTextFillColor: 'transparent',
-                                                                                backgroundClip: 'text',
-                                                                                lineHeight: 1.1,
-                                                                                mb: 0.5,
-                                                                            }}
-                                                                        >
-                                                                            {stat.value}
-                                                                            {stat.suffix && (
-                                                                                <Typography
-                                                                                    component="span"
-                                                                                    variant="h6"
-                                                                                    sx={{ fontWeight: 500 }}
-                                                                                >
-                                                                                    {stat.suffix}
-                                                                                </Typography>
-                                                                            )}
-                                                                        </Typography>
-
-                                                                        <Typography
-                                                                            variant="body2"
-                                                                            sx={{
-                                                                                fontWeight: 600,
-                                                                                color: isDarkMode ? '#cbd5e1' : '#475569',
-                                                                            }}
-                                                                        >
-                                                                            {stat.label}
-                                                                        </Typography>
-                                                                    </StatCard>
-                                                                </Grid>
-                                                            ))
-                                                        ) : (
-                                                            <Grid item xs={12}>
-                                                                <GlassCard sx={{ p: 2 }}>
-                                                                    <Typography variant="body2" color="text.secondary">
-                                                                        No statistics yet.
-                                                                    </Typography>
-                                                                </GlassCard>
-                                                            </Grid>
-                                                        )}
-                                                    </Grid>
-                                                </Box>
-                                            </Stack>
-                                        </GlassCard>
-                                        {/* Achievements */}
-                                        <GlassCard
-                                            initial={{ opacity: 0, y: 15 }}
-                                            animate={{ opacity: 1, y: 0 }}
-                                            transition={{ duration: 0.4, delay: 0.3 }}
-                                            sx={{ p: 2.5 }}
-                                        >
-                                            <Stack direction="row" spacing={1.5} alignItems="flex-start">
-
-                                                {/* Compact Icon Box */}
-                                                <Box
-                                                    sx={{
-                                                        width: 44,
-                                                        height: 44,
-                                                        borderRadius: '12px',
-                                                        display: 'flex',
-                                                        alignItems: 'center',
-                                                        justifyContent: 'center',
-                                                        background: 'linear-gradient(135deg, #f59e0b, #d97706)', // gold vibe
-                                                        color: 'white',
-                                                        flexShrink: 0,
-                                                    }}
-                                                >
-                                                    <AchievementIcon fontSize="small" />
-                                                </Box>
-
-                                                {/* Content */}
-                                                <Box sx={{ flexGrow: 1 }}>
-                                                    <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 0.5 }}>
-                                                        Achievements
-                                                    </Typography>
-
-                                                    <Chip
-                                                        label="Milestones"
-                                                        size="small"
-                                                        sx={{
-                                                            mb: 1.2,
-                                                            height: 22,
-                                                            fontSize: '0.7rem',
-                                                            background: 'rgba(245, 158, 11, 0.1)',
-                                                            color: isDarkMode ? '#fbbf24' : '#d97706',
-                                                        }}
-                                                    />
-
-                                                    {/* Achievements List */}
-                                                    {achievements.length > 0 ? (
-                                                        <List dense sx={{ mt: 0.5 }}>
-                                                            {achievements.map((ach, i) => (
-                                                                <ListItem
-                                                                    key={i}
-                                                                    sx={{
-                                                                        pl: 0,
-                                                                        py: 1,
-                                                                        borderBottom: `1px solid ${isDarkMode
-                                                                            ? 'rgba(255,255,255,0.06)'
-                                                                            : 'rgba(0,0,0,0.06)'
-                                                                            }`,
-                                                                        '&:last-child': { borderBottom: 'none' },
-                                                                    }}
-                                                                >
-                                                                    <ListItemText
-                                                                        primary={
-                                                                            <Stack direction="row" alignItems="center" spacing={1.5}>
-                                                                                <StarIcon
-                                                                                    fontSize="small"
-                                                                                    sx={{
-                                                                                        color: isDarkMode ? '#fbbf24' : '#f59e0b',
-                                                                                    }}
-                                                                                />
-                                                                                <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                                                                                    {ach}
-                                                                                </Typography>
-                                                                            </Stack>
-                                                                        }
-                                                                    />
-                                                                </ListItem>
-                                                            ))}
-                                                        </List>
-                                                    ) : (
-                                                        <Typography variant="body2" color="text.secondary">
-                                                            No achievements listed yet.
-                                                        </Typography>
-                                                    )}
-                                                </Box>
-                                            </Stack>
-                                        </GlassCard>
-                                    </Stack>
+                                            )}
+                                        </div>
+                                        <Typography variant="body1" style={{ color: isDarkMode ? '#b0b0b0' : '#666' }}>
+                                            {aboutData?.mission || 'No mission statement available'}
+                                        </Typography>
+                                    </div>
                                 </Grid>
-
-                                {/* Right Column - Sticky */}
-                                <Grid item xs={12} lg={4}>
-                                    <Box sx={{ position: 'sticky', top: 80, }}>
-                                        <Stack spacing={4}>
-                                            <GlassCard
-                                                initial={{ opacity: 0, y: 20 }}
-                                                animate={{ opacity: 1, y: 0 }}
-                                                transition={{ duration: 0.5 }}
-                                            >
-                                                <Stack direction="row" spacing={2} alignItems="flex-start">
-                                                    {/* Icon Box */}
-                                                    <Box
-                                                        sx={{
-                                                            width: 44,
-                                                            height: 44,
-                                                            borderRadius: '12px',
-                                                            display: 'flex',
-                                                            alignItems: 'center',
-                                                            justifyContent: 'center',
-                                                            background: 'linear-gradient(135deg, #06b6d4, #0e7490)', // cyan vibes
-                                                            color: 'white',
-                                                            flexShrink: 0,
-                                                        }}
-                                                    >
-                                                        <BusinessIcon fontSize="medium" />
-                                                    </Box>
-
-                                                    {/* Content */}
-                                                    <Box>
-                                                        <Typography variant="h6" sx={{ fontWeight: 700, mb: 1 }}>
-                                                            Team Members
-                                                        </Typography>
-
-                                                        <Chip
-                                                            label="Meet the team powering our vision"
-                                                            size="small"
-                                                            sx={{
-                                                                mb: 1,
-                                                                background: 'rgba(6, 182, 212, 0.1)',
-                                                                color: isDarkMode ? '#67e8f9' : '#06b6d4',
-                                                            }}
-                                                        />
-
-                                                        <Box
-                                                            sx={{
-                                                                '& p': {
-                                                                    mb: 2,
-                                                                    fontSize: '1.1rem',
-                                                                    lineHeight: 1.8,
-                                                                    color: 'text.primary',
-                                                                },
-                                                                '& a': {
-                                                                    color: isDarkMode ? '#60a5fa' : '#3b82f6',
-                                                                    textDecoration: 'none',
-                                                                    '&:hover': { textDecoration: 'underline' },
-                                                                },
-                                                            }}
-                                                        >
-                                                            {team.length > 0 ? (
-                                                                <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5, mt: 1.5 }}>
-                                                                    {team
-                                                                        .slice()
-                                                                        .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
-                                                                        .map((member, index) => (
-                                                                            <TeamMemberCard
-                                                                                key={member._id ?? index}
-                                                                                initial={{ opacity: 0, scale: 0.9 }}
-                                                                                animate={{ opacity: 1, scale: 1 }}
-                                                                                transition={{ duration: 0.4, delay: index * 0.1 }}
-                                                                                sx={{
-                                                                                    position: 'relative',
-                                                                                    borderRadius: 6,
-                                                                                    overflow: 'hidden',
-                                                                                    boxShadow: isDarkMode
-                                                                                        ? '0 20px 60px rgba(0, 0, 0, 0.6)'
-                                                                                        : '0 20px 60px rgba(0, 0, 0, 0.2)',
-                                                                                    background: '#ffffff',
-                                                                                    width: '100%',
-                                                                                    maxWidth: 450,
-                                                                                    mx: 'auto',
-                                                                                }}
-                                                                            >
-                                                                                {/* 🔥 Red Header Background */}
-                                                                                <Box
-                                                                                    sx={{
-                                                                                        position: 'absolute',
-                                                                                        top: 0,
-                                                                                        left: 0,
-                                                                                        right: 0,
-                                                                                        height: 180,
-                                                                                        background: 'linear-gradient(135deg, #dc2626 0%, #b91c1c 100%)',
-                                                                                        //   borderRadius: '40px 40px 0 0',
-                                                                                    }}
-                                                                                />
-
-                                                                                {/* ❌ Delete Button */}
-                                                                                {isAdmin && (
-                                                                                    <IconButton
-                                                                                        size="small"
-                                                                                        color="error"
-                                                                                        sx={{
-                                                                                            position: 'absolute',
-                                                                                            right: 12,
-                                                                                            top: 12,
-                                                                                            zIndex: 5,
-                                                                                            background: 'rgba(255,255,255,0.3)',
-                                                                                            '&:hover': { background: 'rgba(255,255,255,0.5)' },
-                                                                                        }}
-                                                                                        onClick={() => handleDeleteTeamMember(member._id)}
-                                                                                    >
-                                                                                        <DeleteIcon fontSize="small" />
-                                                                                    </IconButton>
-                                                                                )}
-
-                                                                                {/* 🧑 Profile Image */}
-                                                                                <Box
-                                                                                    sx={{
-                                                                                        position: 'relative',
-                                                                                        zIndex: 2,
-                                                                                        mt: 7,
-                                                                                        display: 'flex',
-                                                                                        justifyContent: 'center',
-                                                                                    }}
-                                                                                >
-                                                                                    <Avatar
-                                                                                        src={member.image ?? '/path/to/profile.jpg'}
-                                                                                        alt={member.name}
-                                                                                        sx={{
-                                                                                            width: 140,
-                                                                                            height: 140,
-                                                                                            borderRadius: '50%',
-                                                                                            border: '6px solid #ffffff',
-                                                                                            boxShadow: '0 10px 30px rgba(0,0,0,0.3)',
-                                                                                        }}
-                                                                                    />
-                                                                                </Box>
-
-                                                                                {/* 📝 Content */}
-                                                                                <Box sx={{ textAlign: 'center', p: 4, pt: 3 }}>
-
-                                                                                    {/* Name */}
-                                                                                    <Typography
-                                                                                        variant="h4"
-                                                                                        sx={{
-                                                                                            fontWeight: 700,
-                                                                                            color: '#1f2937',
-                                                                                            mt: 1,
-                                                                                        }}
-                                                                                    >
-                                                                                        {member.name ?? 'Ndife Samuel'}
-                                                                                    </Typography>
-
-                                                                                    {/* Role */}
-                                                                                    <Typography
-                                                                                        variant="subtitle1"
-                                                                                        sx={{
-                                                                                            color: '#4b5563',
-                                                                                            fontWeight: 600,
-                                                                                            mt: 0.5,
-                                                                                        }}
-                                                                                    >
-                                                                                        {member.role ?? 'Product Design'}
-                                                                                    </Typography>
-
-                                                                                    {/* 🔻 Red Divider */}
-                                                                                    <Box
-                                                                                        sx={{
-                                                                                            height: 3,
-                                                                                            width: '60%',
-                                                                                            background: '#dc2626',
-                                                                                            mx: 'auto',
-                                                                                            my: 2.5,
-                                                                                        }}
-                                                                                    />
-
-                                                                                    {/* Description */}
-                                                                                    {member.about && (
-                                                                                        <Typography
-                                                                                            variant="body2"
-                                                                                            sx={{
-                                                                                                color: '#374151',
-                                                                                                lineHeight: 1.6,
-                                                                                                px: 1,
-                                                                                            }}
-                                                                                        >
-                                                                                            {member.about}
-                                                                                        </Typography>
-                                                                                    )}
-                                                                                    <Stack
-                                                                                        direction="row"
-                                                                                        spacing={2}
-                                                                                        justifyContent="center"
-                                                                                        sx={{ mt: 3 }}
-                                                                                    >
-                                                                                        {member.linkedin && (
-                                                                                            <IconButton
-                                                                                                onClick={() => window.open(member.linkedin, '_blank')}
-                                                                                                sx={{
-                                                                                                    width: 45,
-                                                                                                    height: 45,
-                                                                                                    borderRadius: '50%',
-                                                                                                    background: '#dc2626',
-                                                                                                    transition: '0.2s',
-                                                                                                    '&:hover': { transform: 'scale(1.1)' },
-                                                                                                }}
-                                                                                            >
-                                                                                                <LinkedInIcon size={22} color="#ce1515ff" />
-                                                                                            </IconButton>
-                                                                                        )}
-
-                                                                                        {/* {member.twitter && (
-                                                                                            <IconButton
-                                                                                                onClick={() => window.open(member.twitter, '_blank')}
-                                                                                                sx={{
-                                                                                                    width: 45,
-                                                                                                    height: 45,
-                                                                                                    borderRadius: '50%',
-                                                                                                    background: '#dc2626',
-                                                                                                    transition: '0.2s',
-                                                                                                    '&:hover': { transform: 'scale(1.1)' },
-                                                                                                }}
-                                                                                            >
-                                                                                                <Twitter size={22} color="#fff" />
-                                                                                            </IconButton>
-                                                                                        )}
-
-                                                                                        {member.facebook && (
-                                                                                            <IconButton
-                                                                                                onClick={() => window.open(member.facebook, '_blank')}
-                                                                                                sx={{
-                                                                                                    width: 45,
-                                                                                                    height: 45,
-                                                                                                    borderRadius: '50%',
-                                                                                                    background: '#dc2626',
-                                                                                                    transition: '0.2s',
-                                                                                                    '&:hover': { transform: 'scale(1.1)' },
-                                                                                                }}
-                                                                                            >
-                                                                                                <Facebook size={22} color="#fff" />
-                                                                                            </IconButton>
-                                                                                        )} */}
-                                                                                    </Stack>
-                                                                                </Box>
-                                                                            </TeamMemberCard>
-
-                                                                        ))}
-                                                                </Box>
-                                                            ) : (
-                                                                <Box sx={{ textAlign: 'center', py: 3 }}>
-                                                                    <TeamIcon sx={{ fontSize: 40, opacity: 0.3, mb: 1 }} />
-                                                                    <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-                                                                        No team members yet.
-                                                                    </Typography>
-
-                                                                    {isAdmin && (
-                                                                        <Button
-                                                                            variant="contained"
-                                                                            startIcon={<AddIcon />}
-                                                                            onClick={() => setAddMemberDialogOpen(true)}
-                                                                            sx={{
-                                                                                borderRadius: 2,
-                                                                                fontSize: '0.8rem',
-                                                                                py: 0.7,
-                                                                                background: 'linear-gradient(45deg, #3b82f6, #8b5cf6)',
-                                                                            }}
-                                                                        >
-                                                                            Add Member
-                                                                        </Button>
-                                                                    )}
-                                                                </Box>
-                                                            )}
-                                                        </Box>
-                                                    </Box>
-                                                </Stack>
-                                            </GlassCard>
-
-                                            {/* Timeline Section */}
-                                            <GlassCard
-                                                initial={{ opacity: 0, y: 20 }}
-                                                animate={{ opacity: 1, y: 0 }}
-                                                transition={{ duration: 0.5, delay: 0.3 }}
-                                            >
-                                                <Stack direction="row" spacing={2} alignItems="flex-start">
-
-                                                    {/* Icon Box */}
-                                                    <Box
-                                                        sx={{
-                                                            width: 44,
-                                                            height: 44,
-                                                            borderRadius: '12px',
-                                                            display: 'flex',
-                                                            alignItems: 'center',
-                                                            justifyContent: 'center',
-                                                            background: 'linear-gradient(135deg, #ec4899, #db2777)', // sweet pink gradient
-                                                            color: 'white',
-                                                            flexShrink: 0,
-                                                        }}
-                                                    >
-                                                        <TimelineIcon fontSize="medium" />
-                                                    </Box>
-
-                                                    {/* Content */}
-                                                    <Box>
-                                                        <Typography variant="h6" sx={{ fontWeight: 700, mb: 1 }}>
-                                                            Timeline
-                                                        </Typography>
-
-                                                        <Chip
-                                                            label="Milestones & Achievements"
-                                                            size="small"
-                                                            sx={{
-                                                                mb: 1,
-                                                                background: 'rgba(236, 72, 153, 0.1)',
-                                                                color: isDarkMode ? '#f9a8d4' : '#db2777',
-                                                            }}
-                                                        />
-
-                                                        {/* Values List */}
-                                                        <Box sx={{ mt: 1.5 }}>
-                                                            {timeline.length > 0 ? (
-                                                                timeline.map((t, i) => (
-                                                                    <Box
-                                                                        key={t._id ?? i}
-                                                                        sx={{
-                                                                            mb: 1.8,
-                                                                            position: 'relative',
-                                                                            pl: 2.5,
-                                                                            '&::before': {
-                                                                                content: '""',
-                                                                                position: 'absolute',
-                                                                                left: 6,
-                                                                                top: 0,
-                                                                                bottom: 0,
-                                                                                width: '1.5px',
-                                                                                background: isDarkMode
-                                                                                    ? 'linear-gradient(to bottom, #3b82f6, transparent)'
-                                                                                    : 'linear-gradient(to bottom, #1d4ed8, transparent)',
-                                                                            },
-                                                                            '&::after': {
-                                                                                content: '""',
-                                                                                position: 'absolute',
-                                                                                left: 3,
-                                                                                top: 6,
-                                                                                width: 6,
-                                                                                height: 6,
-                                                                                borderRadius: '50%',
-                                                                                background: isDarkMode ? '#60a5fa' : '#3b82f6',
-                                                                            },
-                                                                        }}
-                                                                    >
-                                                                        <Typography
-                                                                            variant="subtitle1"
-                                                                            sx={{
-                                                                                fontWeight: 700,
-                                                                                color: isDarkMode ? '#60a5fa' : '#1d4ed8',
-                                                                                mb: 0.2,
-                                                                            }}
-                                                                        >
-                                                                            {t.year}
-                                                                        </Typography>
-
-                                                                        <Typography variant="body1" sx={{ fontWeight: 600, mb: 0.3 }}>
-                                                                            {t.title}
-                                                                        </Typography>
-
-                                                                        <Typography
-                                                                            variant="body2"
-                                                                            color="text.secondary"
-                                                                            sx={{ fontSize: '0.8rem', lineHeight: 1.5 }}
-                                                                        >
-                                                                            {t.description}
-                                                                        </Typography>
-                                                                    </Box>
-                                                                ))
-                                                            ) : (
-                                                                <Typography variant="body2" color="text.secondary">
-                                                                    No timeline entries yet.
-                                                                </Typography>
-                                                            )}
-                                                        </Box>
-                                                    </Box>
-                                                </Stack>
-                                            </GlassCard>
-                                        </Stack>
-                                    </Box>
+                                <Grid item xs={12} md={6}>
+                                    <div style={{
+                                        backdropFilter: 'blur(20px) saturate(180%)',
+                                        background: isDarkMode ? 'linear-gradient(135deg, rgba(18,18,18,0.85), rgba(18,18,18,0.65))' : 'linear-gradient(135deg, rgba(255,255,255,0.85), rgba(255,255,255,0.65))',
+                                        border: '1px solid rgba(0,0,0,0.05)',
+                                        borderRadius: '24px',
+                                        padding: '24px',
+                                        boxShadow: '0 20px 60px rgba(0,0,0,0.08)',
+                                        height: '100%'
+                                    }}>
+                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
+                                            <div style={{ display: 'flex', alignItems: 'center' }}>
+                                                <Visibility style={{ marginRight: '8px', color: '#1976d2', fontSize: '28px' }} />
+                                                <Typography variant="h5" style={{ fontWeight: 600 }}>Our Vision</Typography>
+                                            </div>
+                                            {isAdmin && (
+                                                <Button
+                                                    variant="outlined"
+                                                    size="small"
+                                                    onClick={() => setBasicDialogOpen(true)}
+                                                    style={{ color: '#1976d2' }}
+                                                >
+                                                    Edit
+                                                </Button>
+                                            )}
+                                        </div>
+                                        <Typography variant="body1" style={{ color: isDarkMode ? '#b0b0b0' : '#666' }}>
+                                            {aboutData?.vision || 'No vision statement available'}
+                                        </Typography>
+                                    </div>
                                 </Grid>
                             </Grid>
+
+                            {/* Core Values */}
+                            {tempValues.length > 0 && (
+                                <div style={{
+                                    backdropFilter: 'blur(20px) saturate(180%)',
+                                    background: isDarkMode ? 'linear-gradient(135deg, rgba(18,18,18,0.85), rgba(18,18,18,0.65))' : 'linear-gradient(135deg, rgba(255,255,255,0.85), rgba(255,255,255,0.65))',
+                                    border: '1px solid rgba(0,0,0,0.05)',
+                                    borderRadius: '24px',
+                                    padding: '24px',
+                                    boxShadow: '0 20px 60px rgba(0,0,0,0.08)',
+                                    marginBottom: '32px'
+                                }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '24px' }}>
+                                        <div style={{ display: 'flex', alignItems: 'center' }}>
+                                            <Star style={{ marginRight: '8px', color: '#10b981', fontSize: '28px' }} />
+                                            <Typography variant="h5" style={{ fontWeight: 600 }}>Our Core Values</Typography>
+                                        </div>
+                                        {isAdmin && (
+                                            <Button
+                                                variant="contained"
+                                                size="small"
+                                                onClick={() => setValuesDialogOpen(true)}
+                                                style={{ backgroundColor: '#10b981', color: 'white' }}
+                                            >
+                                                Manage
+                                            </Button>
+                                        )}
+                                    </div>
+                                    <Grid container spacing={2}>
+                                        {tempValues.map((value, index) => (
+                                            <Grid item xs={12} sm={6} md={4} key={index}>
+                                                <Chip
+                                                    label={value}
+                                                    style={{
+                                                        padding: '16px',
+                                                        fontSize: '1rem',
+                                                        width: '100%',
+                                                        justifyContent: 'center',
+                                                        borderColor: '#10b981',
+                                                        color: '#10b981',
+                                                        borderWidth: '2px'
+                                                    }}
+                                                />
+                                            </Grid>
+                                        ))}
+                                    </Grid>
+                                </div>
+                            )}
+
+                            {/* Stats */}
+                            {tempStats.length > 0 && (
+                                <div style={{
+                                    backdropFilter: 'blur(20px) saturate(180%)',
+                                    background: isDarkMode ? 'linear-gradient(135deg, rgba(18,18,18,0.85), rgba(18,18,18,0.65))' : 'linear-gradient(135deg, rgba(255,255,255,0.85), rgba(255,255,255,0.65))',
+                                    border: '1px solid rgba(0,0,0,0.05)',
+                                    borderRadius: '24px',
+                                    padding: '24px',
+                                    boxShadow: '0 20px 60px rgba(0,0,0,0.08)',
+                                    marginBottom: '32px'
+                                }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '24px' }}>
+                                        <div style={{ display: 'flex', alignItems: 'center' }}>
+                                            <BarChart style={{ marginRight: '8px', color: '#f59e0b', fontSize: '28px' }} />
+                                            <Typography variant="h5" style={{ fontWeight: 600 }}>Our Achievements in Numbers</Typography>
+                                        </div>
+                                        {isAdmin && (
+                                            <Button
+                                                variant="contained"
+                                                size="small"
+                                                onClick={() => setStatsDialogOpen(true)}
+                                                style={{ backgroundColor: '#f59e0b', color: 'white' }}
+                                            >
+                                                Manage
+                                            </Button>
+                                        )}
+                                    </div>
+                                    <Grid container spacing={3}>
+                                        {tempStats.map((stat) => (
+                                            <Grid item xs={6} md={3} key={stat._id}>
+                                                <div style={{
+                                                    textAlign: 'center',
+                                                    padding: '24px',
+                                                    minHeight: '140px',
+                                                    display: 'flex',
+                                                    flexDirection: 'column',
+                                                    justifyContent: 'center',
+                                                    alignItems: 'center',
+                                                    backdropFilter: 'blur(20px) saturate(180%)',
+                                                    background: isDarkMode ? 'linear-gradient(135deg, rgba(18,18,18,0.9), rgba(18,18,18,0.7))' : 'linear-gradient(135deg, rgba(255,255,255,0.9), rgba(255,255,255,0.7))',
+                                                    border: '1px solid rgba(0,0,0,0.05)',
+                                                    borderRadius: '20px',
+                                                    boxShadow: '0 15px 40px rgba(0,0,0,0.1)'
+                                                }}>
+                                                    <Typography variant="h2" style={{ fontWeight: 800, color: '#f59e0b', marginBottom: '8px' }}>
+                                                        {stat.value}
+                                                        {stat.suffix && <span style={{ fontSize: '1.5rem', marginLeft: '4px' }}>{stat.suffix}</span>}
+                                                    </Typography>
+                                                    <Typography style={{ color: isDarkMode ? '#b0b0b0' : '#666' }}>
+                                                        {stat.label}
+                                                    </Typography>
+                                                </div>
+                                            </Grid>
+                                        ))}
+                                    </Grid>
+                                </div>
+                            )}
+
+                            {/* Timeline */}
+                            {tempTimeline.length > 0 && (
+                                <div style={{
+                                    backdropFilter: 'blur(20px) saturate(180%)',
+                                    background: isDarkMode ? 'linear-gradient(135deg, rgba(18,18,18,0.85), rgba(18,18,18,0.65))' : 'linear-gradient(135deg, rgba(255,255,255,0.85), rgba(255,255,255,0.65))',
+                                    border: '1px solid rgba(0,0,0,0.05)',
+                                    borderRadius: '24px',
+                                    padding: '24px',
+                                    boxShadow: '0 20px 60px rgba(0,0,0,0.08)',
+                                    marginBottom: '32px'
+                                }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '24px' }}>
+                                        <div style={{ display: 'flex', alignItems: 'center' }}>
+                                            <History style={{ marginRight: '8px', color: '#8b5cf6', fontSize: '28px' }} />
+                                            <Typography variant="h5" style={{ fontWeight: 600 }}>Our Journey</Typography>
+                                        </div>
+                                        {isAdmin && (
+                                            <Button
+                                                variant="contained"
+                                                size="small"
+                                                onClick={() => setTimelineDialogOpen(true)}
+                                                style={{ backgroundColor: '#8b5cf6', color: 'white' }}
+                                            >
+                                                Manage
+                                            </Button>
+                                        )}
+                                    </div>
+                                    <div style={{ position: 'relative', paddingLeft: isMobile ? '16px' : '32px' }}>
+                                        {tempTimeline.map((item, index) => (
+                                            <div key={item._id} style={{ position: 'relative', marginBottom: '24px' }}>
+                                                <div style={{
+                                                    position: 'absolute',
+                                                    left: isMobile ? '-12px' : '-20px',
+                                                    top: 0,
+                                                    width: isMobile ? '8px' : '12px',
+                                                    height: isMobile ? '8px' : '12px',
+                                                    borderRadius: '50%',
+                                                    backgroundColor: '#8b5cf6',
+                                                    border: '2px solid white',
+                                                    zIndex: 2
+                                                }} />
+                                                <div style={{
+                                                    padding: '16px',
+                                                    marginBottom: '16px',
+                                                    backgroundColor: 'rgba(139, 92, 246, 0.05)',
+                                                    borderLeft: '4px solid #8b5cf6',
+                                                    borderRadius: '0 12px 12px 0',
+                                                    paddingLeft: '20px'
+                                                }}>
+                                                    <Typography variant="h6" style={{ color: '#8b5cf6', marginBottom: '8px' }}>
+                                                        {item.year}
+                                                    </Typography>
+                                                    <Typography variant="h6" style={{ marginBottom: '8px' }}>
+                                                        {item.title}
+                                                    </Typography>
+                                                    {item.description && (
+                                                        <Typography style={{ color: isDarkMode ? '#b0b0b0' : '#666' }}>
+                                                            {item.description}
+                                                        </Typography>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+
+                            {/* Achievements */}
+                            {tempAchievements.length > 0 && (
+                                <div style={{
+                                    backdropFilter: 'blur(20px) saturate(180%)',
+                                    background: isDarkMode ? 'linear-gradient(135deg, rgba(18,18,18,0.85), rgba(18,18,18,0.65))' : 'linear-gradient(135deg, rgba(255,255,255,0.85), rgba(255,255,255,0.65))',
+                                    border: '1px solid rgba(0,0,0,0.05)',
+                                    borderRadius: '24px',
+                                    padding: '24px',
+                                    boxShadow: '0 20px 60px rgba(0,0,0,0.08)',
+                                    marginBottom: '32px'
+                                }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '24px' }}>
+                                        <div style={{ display: 'flex', alignItems: 'center' }}>
+                                            <EmojiEvents style={{ marginRight: '8px', color: '#ef4444', fontSize: '28px' }} />
+                                            <Typography variant="h5" style={{ fontWeight: 600 }}>Our Achievements</Typography>
+                                        </div>
+                                        {isAdmin && (
+                                            <Button
+                                                variant="contained"
+                                                size="small"
+                                                onClick={() => setAchievementsDialogOpen(true)}
+                                                style={{ backgroundColor: '#ef4444', color: 'white' }}
+                                            >
+                                                Manage
+                                            </Button>
+                                        )}
+                                    </div>
+                                    <Grid container spacing={2}>
+                                        {tempAchievements.map((achievement, index) => (
+                                            <Grid item xs={12} sm={6} key={index}>
+                                                <Chip
+                                                    icon={<Check style={{ color: '#4caf50' }} />}
+                                                    label={achievement}
+                                                    style={{
+                                                        padding: '12px',
+                                                        fontSize: '1rem',
+                                                        width: '100%',
+                                                        justifyContent: 'flex-start',
+                                                        borderColor: '#ef4444',
+                                                        color: '#ef4444',
+                                                        borderWidth: '2px'
+                                                    }}
+                                                />
+                                            </Grid>
+                                        ))}
+                                    </Grid>
+                                </div>
+                            )}
+
+                            {/* Team Section */}
+                            {aboutData?.team && aboutData.team.length > 0 && (
+                                <div style={{
+                                    backdropFilter: 'blur(20px) saturate(180%)',
+                                    background: isDarkMode ? 'linear-gradient(135deg, rgba(18,18,18,0.85), rgba(18,18,18,0.65))' : 'linear-gradient(135deg, rgba(255,255,255,0.85), rgba(255,255,255,0.65))',
+                                    border: '1px solid rgba(0,0,0,0.05)',
+                                    borderRadius: '24px',
+                                    padding: '24px',
+                                    boxShadow: '0 20px 60px rgba(0,0,0,0.08)'
+                                }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '24px' }}>
+                                        <div style={{ display: 'flex', alignItems: 'center' }}>
+                                            <People style={{ marginRight: '8px', color: '#1976d2', fontSize: '28px' }} />
+                                            <Typography variant="h5" style={{ fontWeight: 600 }}>Meet Our Team</Typography>
+                                        </div>
+                                        <Typography style={{ color: isDarkMode ? '#b0b0b0' : '#666' }}>
+                                            {aboutData.team.length} Members
+                                        </Typography>
+                                    </div>
+                                    <Grid container spacing={3}>
+                                        {aboutData.team.map((member) => (
+                                            <Grid item xs={12} sm={6} md={4} lg={3} key={member._id}>
+                                                <div style={{
+                                                    width: '280px',
+                                                    display: 'flex',
+                                                    flexDirection: 'column',
+                                                    alignItems: 'center',
+                                                    gap: '16px',
+                                                    padding: '20px',
+                                                    textAlign: 'center',
+                                                    position: 'relative',
+                                                    backdropFilter: 'blur(20px) saturate(180%)',
+                                                    background: isDarkMode ? 'linear-gradient(135deg, rgba(18,18,18,0.9), rgba(18,18,18,0.7))' : 'linear-gradient(135deg, rgba(255,255,255,0.9), rgba(255,255,255,0.7))',
+                                                    border: '1px solid rgba(0,0,0,0.05)',
+                                                    borderRadius: '20px',
+                                                    boxShadow: '0 15px 40px rgba(0,0,0,0.1)'
+                                                }}>
+                                                    {isAdmin && (
+                                                        <div style={{ position: 'absolute', top: '8px', right: '8px', display: 'flex', gap: '4px' }}>
+                                                            <IconButton size="small" style={{ color: '#1976d2' }} onClick={() => handleEditMemberClick(member)}>
+                                                                <Edit fontSize="small" />
+                                                            </IconButton>
+                                                            <IconButton size="small" style={{ color: '#f44336' }} onClick={() => handleDeleteTeamMember(member._id)}>
+                                                                <Delete fontSize="small" />
+                                                            </IconButton>
+                                                        </div>
+                                                    )}
+                                                    <Avatar src={member.imageUrl} style={{ width: '120px', height: '120px', marginBottom: '16px' }} />
+                                                    <Typography variant="h6" style={{ fontWeight: 600 }}>{member.name}</Typography>
+                                                    <Typography variant="subtitle1" style={{ color: '#1976d2', marginBottom: '8px' }}>{member.role}</Typography>
+                                                    <Typography variant="body2" style={{ color: isDarkMode ? '#b0b0b0' : '#666', marginBottom: '16px' }}>
+                                                        {member.bio}
+                                                    </Typography>
+                                                    {member.linkedin && (
+                                                        <Tooltip title="View LinkedIn Profile">
+                                                            <IconButton style={{ color: '#1976d2' }} onClick={() => window.open(member.linkedin, '_blank')}>
+                                                                <LinkedIn />
+                                                            </IconButton>
+                                                        </Tooltip>
+                                                    )}
+                                                </div>
+                                            </Grid>
+                                        ))}
+                                    </Grid>
+                                </div>
+                            )}
                         </Container>
                     )}
-                </Box>
-            </Box>
+                </div>
+            </div>
 
-            {/* ---------------------- Edit Dialog ---------------------- */}
-            <Dialog
-                open={editDialogOpen}
-                onClose={() => setEditDialogOpen(false)}
-                maxWidth="lg"
-                fullWidth
-                PaperProps={{
-                    sx: {
-                        borderRadius: 4,
-                        background: isDarkMode
-                            ? 'linear-gradient(135deg, #1e293b, #0f172a)'
-                            : 'linear-gradient(135deg, #ffffff, #f8fafc)',
-                        maxHeight: '90vh',
-                    },
-                }}
-            >
-                <DialogTitle sx={{
-                    background: `linear-gradient(90deg, ${isDarkMode ? '#3b82f6' : '#1d4ed8'}, ${isDarkMode ? '#8b5cf6' : '#7c3aed'})`,
-                    WebkitBackgroundClip: 'text',
-                    WebkitTextFillColor: 'transparent',
-                    backgroundClip: 'text',
-                    fontWeight: 800,
-                    fontSize: '1.5rem',
-                    borderBottom: `1px solid ${isDarkMode ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.1)'}`,
-                }}>
-                    Update About Content
+            {/* ==================== BASIC INFO DIALOG ==================== */}
+            <Dialog open={basicDialogOpen} onClose={() => setBasicDialogOpen(false)} maxWidth="lg" fullWidth style={{ '& .MuiDialog-paper': { borderRadius: '24px' } }}>
+                <DialogTitle>
+                    <div style={{ display: 'flex', alignItems: 'center' }}>
+                        <Description style={{ marginRight: '8px', color: '#1976d2' }} />
+                        Basic Information
+                    </div>
                 </DialogTitle>
-                <DialogContent dividers sx={{ overflow: 'auto' }}>
-                    <Grid container spacing={3} sx={{ pt: 2 }}>
-                        {/* Basic Info */}
+                <DialogContent style={{ padding: '32px' }}>
+                    <Grid container spacing={3}>
                         <Grid item xs={12} md={6}>
-                            <Stack spacing={2}>
-                                <TextField
-                                    name="companyName"
-                                    label="Company Name"
-                                    value={formData.companyName}
-                                    onChange={handleFormChange}
-                                    fullWidth
-                                    size="small"
-                                    variant="outlined"
-                                />
-                                <TextField
-                                    name="slogan"
-                                    label="Slogan"
-                                    value={formData.slogan}
-                                    onChange={handleFormChange}
-                                    fullWidth
-                                    size="small"
-                                    variant="outlined"
-                                />
-                                <TextField
-                                    name="mission"
-                                    label="Mission"
-                                    value={formData.mission}
-                                    onChange={handleFormChange}
-                                    fullWidth
-                                    multiline
-                                    rows={3}
-                                    size="small"
-                                    variant="outlined"
-                                />
-                                <TextField
-                                    name="vision"
-                                    label="Vision"
-                                    value={formData.vision}
-                                    onChange={handleFormChange}
-                                    fullWidth
-                                    multiline
-                                    rows={3}
-                                    size="small"
-                                    variant="outlined"
-                                />
-                            </Stack>
+                            <TextField
+                                label="Company Name"
+                                fullWidth
+                                value={basicFormData.companyName}
+                                onChange={(e) => setBasicFormData({ ...basicFormData, companyName: e.target.value })}
+                                required
+                            />
                         </Grid>
                         <Grid item xs={12} md={6}>
                             <TextField
-                                name="description"
-                                label="HTML Description"
-                                value={formData.description}
-                                onChange={handleFormChange}
+                                label="Slogan"
                                 fullWidth
-                                multiline
-                                rows={12}
-                                size="small"
-                                variant="outlined"
-                                helperText="You can paste HTML here (e.g. <p>...</p>)"
+                                value={basicFormData.slogan}
+                                onChange={(e) => setBasicFormData({ ...basicFormData, slogan: e.target.value })}
                             />
                         </Grid>
-
-                        {/* Values Section */}
                         <Grid item xs={12}>
-                            <Paper sx={{ p: 2, border: `1px solid ${isDarkMode ? 'rgba(255, 255, 255, 0.1)' : '#e0e0e0'}`, borderRadius: 2 }}>
-                                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-                                    <Typography variant="h6">Core Values</Typography>
-                                    <IconButton size="small" onClick={() => toggleSection('values')}>
-                                        <ExpandMoreIcon sx={{ transform: expandedSections.values ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
-                                    </IconButton>
-                                </Box>
-                                <Collapse in={expandedSections.values}>
-                                    <Stack spacing={2}>
-                                        <Box sx={{ display: 'flex', gap: 1 }}>
-                                            <TextField
-                                                size="small"
-                                                value={newValue}
-                                                onChange={(e) => setNewValue(e.target.value)}
-                                                placeholder="Add a new value"
-                                                sx={{ flexGrow: 1 }}
-                                                variant="outlined"
-                                            />
-                                            <Button variant="contained" onClick={handleAddValue}>Add</Button>
-                                        </Box>
-                                        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-                                            {tempValues.map((value, index) => (
-                                                <Chip
-                                                    key={index}
-                                                    label={value}
-                                                    onDelete={() => handleRemoveValue(index)}
-                                                    variant="outlined"
-                                                    sx={{ mb: 1 }}
-                                                />
-                                            ))}
-                                        </Box>
-                                    </Stack>
-                                </Collapse>
-                            </Paper>
+                            <TextField
+                                label="Description"
+                                multiline
+                                rows={6}
+                                fullWidth
+                                value={basicFormData.description}
+                                onChange={(e) => setBasicFormData({ ...basicFormData, description: e.target.value })}
+                            />
                         </Grid>
-
-                        {/* Stats Section */}
-                        <Grid item xs={12}>
-                            <Paper sx={{ p: 2, border: `1px solid ${isDarkMode ? 'rgba(255, 255, 255, 0.1)' : '#e0e0e0'}`, borderRadius: 2 }}>
-                                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-                                    <Typography variant="h6">Statistics</Typography>
-                                    <IconButton size="small" onClick={() => toggleSection('stats')}>
-                                        <ExpandMoreIcon sx={{ transform: expandedSections.stats ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
-                                    </IconButton>
-                                </Box>
-                                <Collapse in={expandedSections.stats}>
-                                    <Stack spacing={2}>
-                                        <Grid container spacing={1}>
-                                            <Grid item xs={4}>
-                                                <TextField
-                                                    size="small"
-                                                    value={newStat.label}
-                                                    onChange={(e) => setNewStat({ ...newStat, label: e.target.value })}
-                                                    placeholder="Label"
-                                                    fullWidth
-                                                    variant="outlined"
-                                                />
-                                            </Grid>
-                                            <Grid item xs={4}>
-                                                <TextField
-                                                    size="small"
-                                                    value={newStat.value}
-                                                    onChange={(e) => setNewStat({ ...newStat, value: e.target.value })}
-                                                    placeholder="Value"
-                                                    fullWidth
-                                                    variant="outlined"
-                                                />
-                                            </Grid>
-                                            <Grid item xs={3}>
-                                                <TextField
-                                                    size="small"
-                                                    value={newStat.suffix}
-                                                    onChange={(e) => setNewStat({ ...newStat, suffix: e.target.value })}
-                                                    placeholder="Suffix"
-                                                    fullWidth
-                                                    variant="outlined"
-                                                />
-                                            </Grid>
-                                            <Grid item xs={1}>
-                                                <Button variant="contained" onClick={handleAddStat} fullWidth>Add</Button>
-                                            </Grid>
-                                        </Grid>
-                                        {tempStats.map((stat, index) => (
-                                            <Paper key={index} sx={{ p: 1.5, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                                <Box>
-                                                    <Typography variant="body2">
-                                                        <strong>{stat.label}:</strong> {stat.value}{stat.suffix}
-                                                    </Typography>
-                                                </Box>
-                                                <IconButton size="small" onClick={() => handleRemoveStat(index)}>
-                                                    <DeleteIcon fontSize="small" />
-                                                </IconButton>
-                                            </Paper>
-                                        ))}
-                                    </Stack>
-                                </Collapse>
-                            </Paper>
+                        <Grid item xs={12} md={6}>
+                            <TextField
+                                label="Mission"
+                                multiline
+                                rows={4}
+                                fullWidth
+                                value={basicFormData.mission}
+                                onChange={(e) => setBasicFormData({ ...basicFormData, mission: e.target.value })}
+                            />
                         </Grid>
-
-                        {/* Timeline Section */}
-                        <Grid item xs={12}>
-                            <Paper sx={{ p: 2, border: `1px solid ${isDarkMode ? 'rgba(255, 255, 255, 0.1)' : '#e0e0e0'}`, borderRadius: 2 }}>
-                                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-                                    <Typography variant="h6">Timeline</Typography>
-                                    <IconButton size="small" onClick={() => toggleSection('timeline')}>
-                                        <ExpandMoreIcon sx={{ transform: expandedSections.timeline ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
-                                    </IconButton>
-                                </Box>
-                                <Collapse in={expandedSections.timeline}>
-                                    <Stack spacing={2}>
-                                        <Grid container spacing={1}>
-                                            <Grid item xs={3}>
-                                                <TextField
-                                                    size="small"
-                                                    value={newTimeline.year}
-                                                    onChange={(e) => setNewTimeline({ ...newTimeline, year: e.target.value })}
-                                                    placeholder="Year"
-                                                    fullWidth
-                                                    variant="outlined"
-                                                />
-                                            </Grid>
-                                            <Grid item xs={4}>
-                                                <TextField
-                                                    size="small"
-                                                    value={newTimeline.title}
-                                                    onChange={(e) => setNewTimeline({ ...newTimeline, title: e.target.value })}
-                                                    placeholder="Title"
-                                                    fullWidth
-                                                    variant="outlined"
-                                                />
-                                            </Grid>
-                                            <Grid item xs={4}>
-                                                <TextField
-                                                    size="small"
-                                                    value={newTimeline.description}
-                                                    onChange={(e) => setNewTimeline({ ...newTimeline, description: e.target.value })}
-                                                    placeholder="Description"
-                                                    fullWidth
-                                                    variant="outlined"
-                                                />
-                                            </Grid>
-                                            <Grid item xs={1}>
-                                                <Button variant="contained" onClick={handleAddTimeline} fullWidth>Add</Button>
-                                            </Grid>
-                                        </Grid>
-                                        {tempTimeline.map((item, index) => (
-                                            <Paper key={index} sx={{ p: 1.5 }}>
-                                                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                                    <Box>
-                                                        <Typography variant="subtitle2">
-                                                            <strong>{item.year}:</strong> {item.title}
-                                                        </Typography>
-                                                        <Typography variant="body2" color="text.secondary">
-                                                            {item.description}
-                                                        </Typography>
-                                                    </Box>
-                                                    <IconButton size="small" onClick={() => handleRemoveTimeline(index)}>
-                                                        <DeleteIcon fontSize="small" />
-                                                    </IconButton>
-                                                </Box>
-                                            </Paper>
-                                        ))}
-                                    </Stack>
-                                </Collapse>
-                            </Paper>
-                        </Grid>
-
-                        {/* Achievements Section */}
-                        <Grid item xs={12}>
-                            <Paper sx={{ p: 2, border: `1px solid ${isDarkMode ? 'rgba(255, 255, 255, 0.1)' : '#e0e0e0'}`, borderRadius: 2 }}>
-                                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-                                    <Typography variant="h6">Achievements</Typography>
-                                    <IconButton size="small" onClick={() => toggleSection('achievements')}>
-                                        <ExpandMoreIcon sx={{ transform: expandedSections.achievements ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
-                                    </IconButton>
-                                </Box>
-                                <Collapse in={expandedSections.achievements}>
-                                    <Stack spacing={2}>
-                                        <Box sx={{ display: 'flex', gap: 1 }}>
-                                            <TextField
-                                                size="small"
-                                                value={newAchievement}
-                                                onChange={(e) => setNewAchievement(e.target.value)}
-                                                placeholder="Add a new achievement"
-                                                sx={{ flexGrow: 1 }}
-                                                variant="outlined"
-                                            />
-                                            <Button variant="contained" onClick={handleAddAchievement}>Add</Button>
-                                        </Box>
-                                        {tempAchievements.map((achievement, index) => (
-                                            <Paper key={index} sx={{ p: 1.5, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                                <Typography variant="body2">{achievement}</Typography>
-                                                <IconButton size="small" onClick={() => handleRemoveAchievement(index)}>
-                                                    <DeleteIcon fontSize="small" />
-                                                </IconButton>
-                                            </Paper>
-                                        ))}
-                                    </Stack>
-                                </Collapse>
-                            </Paper>
+                        <Grid item xs={12} md={6}>
+                            <TextField
+                                label="Vision"
+                                multiline
+                                rows={4}
+                                fullWidth
+                                value={basicFormData.vision}
+                                onChange={(e) => setBasicFormData({ ...basicFormData, vision: e.target.value })}
+                            />
                         </Grid>
                     </Grid>
                 </DialogContent>
-                <DialogActions sx={{ p: 2, borderTop: `1px solid ${isDarkMode ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.1)'}` }}>
-                    <Button
-                        onClick={() => setEditDialogOpen(false)}
-                        sx={{ borderRadius: 2 }}
-                    >
-                        Cancel
-                    </Button>
-                    <Button
-                        variant="contained"
-                        onClick={handleUpdateAbout}
-                        sx={{
-                            borderRadius: 2,
-                            background: 'linear-gradient(45deg, #3b82f6, #8b5cf6)',
-                            boxShadow: '0 4px 20px rgba(59, 130, 246, 0.3)',
-                        }}
-                    >
-                        Update Content
+                <DialogActions style={{ padding: '24px 32px' }}>
+                    <Button onClick={() => setBasicDialogOpen(false)}>Cancel</Button>
+                    <Button variant="contained" onClick={handleUpdateBasicInfo} style={{ backgroundColor: '#3b82f6', color: 'white' }}>
+                        Save Basic Info
                     </Button>
                 </DialogActions>
             </Dialog>
 
-            {/* ---------------------- Add Member Dialog ---------------------- */}
-            <Dialog
-                open={addMemberDialogOpen}
-                onClose={() => setAddMemberDialogOpen(false)}
-                maxWidth="sm"
-                fullWidth
-                PaperProps={{
-                    sx: {
-                        borderRadius: 4,
-                        background: isDarkMode
-                            ? 'linear-gradient(135deg, #1e293b, #0f172a)'
-                            : 'linear-gradient(135deg, #ffffff, #f8fafc)',
-                    },
-                }}
-            >
-                <DialogTitle sx={{ fontWeight: 700 }}>Add Team Member</DialogTitle>
-                <DialogContent dividers>
-                    <Stack spacing={2} sx={{ pt: 2 }}>
+            {/* ==================== CORE VALUES DIALOG ==================== */}
+            <Dialog open={valuesDialogOpen} onClose={() => {
+                setValuesDialogOpen(false);
+                setNewValue('');
+                setEditingValue(null);
+            }} maxWidth="md" fullWidth style={{ '& .MuiDialog-paper': { borderRadius: '24px' } }}>
+                <DialogTitle>
+                    <div style={{ display: 'flex', alignItems: 'center' }}>
+                        <Star style={{ marginRight: '8px', color: '#10b981' }} />
+                        Core Values
+                    </div>
+                </DialogTitle>
+                <DialogContent style={{ padding: '32px' }}>
+                    <div style={{ display: 'flex', gap: '16px', marginBottom: '24px' }}>
                         <TextField
-                            name="name"
-                            label="Full Name *"
-                            value={memberData.name}
-                            onChange={handleMemberFormChange}
+                            label="Add New Value"
                             fullWidth
-                            size="small"
-                            variant="outlined"
+                            value={newValue}
+                            onChange={(e) => setNewValue(e.target.value)}
+                            onKeyPress={(e) => e.key === 'Enter' && handleAddValue()}
                         />
-                        <TextField
-                            name="role"
-                            label="Role / Position *"
-                            value={memberData.role}
-                            onChange={handleMemberFormChange}
-                            fullWidth
-                            size="small"
-                            variant="outlined"
-                        />
-                        <TextField
-                            name="bio"
-                            label="Short Bio"
-                            value={memberData.bio}
-                            onChange={handleMemberFormChange}
-                            fullWidth
-                            multiline
-                            rows={2}
-                            size="small"
-                            variant="outlined"
-                        />
-                        <Grid container spacing={2}>
-                            <Grid item xs={6}>
-                                <TextField
-                                    name="email"
-                                    label="Email"
-                                    value={memberData.email}
-                                    onChange={handleMemberFormChange}
-                                    fullWidth
-                                    size="small"
-                                    variant="outlined"
-                                />
-                            </Grid>
-                            <Grid item xs={6}>
-                                <TextField
-                                    name="linkedin"
-                                    label="LinkedIn URL"
-                                    value={memberData.linkedin}
-                                    onChange={handleMemberFormChange}
-                                    fullWidth
-                                    size="small"
-                                    variant="outlined"
-                                />
-                            </Grid>
-                        </Grid>
-                        <TextField
-                            name="imageUrl"
-                            label="Image URL (optional)"
-                            value={memberData.imageUrl}
-                            onChange={handleMemberFormChange}
-                            fullWidth
-                            size="small"
-                            variant="outlined"
-                        />
-                        <TextField
-                            name="order"
-                            label="Display Order"
-                            type="number"
-                            value={memberData.order}
-                            onChange={handleMemberFormChange}
-                            fullWidth
-                            size="small"
-                            variant="outlined"
-                        />
-                    </Stack>
+                        <Button
+                            variant="contained"
+                            onClick={editingValue !== null ? handleSaveValueEdit : handleAddValue}
+                            disabled={!newValue.trim()}
+                            style={{ backgroundColor: '#10b981', minWidth: '120px' }}
+                        >
+                            {editingValue !== null ? 'Update' : 'Add'}
+                        </Button>
+                        {editingValue !== null && (
+                            <Button variant="outlined" onClick={() => { setNewValue(''); setEditingValue(null); }}>
+                                Cancel
+                            </Button>
+                        )}
+                    </div>
+                    <List style={{ padding: 0 }}>
+                        {tempValues.map((value, index) => (
+                            <ListItem key={index} style={{ padding: '8px 0' }}>
+                                <ListItemText primary={value} />
+                                <ListItemSecondaryAction>
+                                    <IconButton edge="end" size="small" onClick={() => handleEditValue(index)} style={{ color: '#10b981' }}>
+                                        <Edit />
+                                    </IconButton>
+                                    <IconButton edge="end" size="small" onClick={() => handleDeleteValue(index)} style={{ color: '#f44336' }}>
+                                        <Delete />
+                                    </IconButton>
+                                </ListItemSecondaryAction>
+                            </ListItem>
+                        ))}
+                    </List>
                 </DialogContent>
-                <DialogActions sx={{ p: 2 }}>
+                <DialogActions style={{ padding: '24px 32px' }}>
+                    <Button onClick={() => setValuesDialogOpen(false)}>Cancel</Button>
+                    <Button variant="contained" onClick={handleSaveValues} style={{ backgroundColor: '#10b981', color: 'white' }}>
+                        Save Core Values
+                    </Button>
+                </DialogActions>
+            </Dialog>
+
+            {/* ==================== STATS DIALOG ==================== */}
+            <Dialog open={statsDialogOpen} onClose={() => {
+                setStatsDialogOpen(false);
+                setNewStat({ label: '', value: '', suffix: '' });
+                setEditingStat(null);
+            }} maxWidth="md" fullWidth style={{ '& .MuiDialog-paper': { borderRadius: '24px' } }}>
+                <DialogTitle>
+                    <div style={{ display: 'flex', alignItems: 'center' }}>
+                        <BarChart style={{ marginRight: '8px', color: '#f59e0b' }} />
+                        Statistics
+                    </div>
+                </DialogTitle>
+                <DialogContent style={{ padding: '32px' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr auto', gap: '16px', marginBottom: '24px' }}>
+                        <TextField label="Label" fullWidth value={newStat.label} onChange={(e) => setNewStat({ ...newStat, label: e.target.value })} />
+                        <TextField label="Value" fullWidth value={newStat.value} onChange={(e) => setNewStat({ ...newStat, value: e.target.value })} />
+                        <TextField label="Suffix" fullWidth value={newStat.suffix} onChange={(e) => setNewStat({ ...newStat, suffix: e.target.value })} />
+                        <Button variant="contained" onClick={handleSaveStat} disabled={!newStat.label || !newStat.value} style={{ height: '56px', backgroundColor: '#f59e0b' }}>
+                            {editingStat ? 'Update' : 'Add'}
+                        </Button>
+                    </div>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '16px' }}>
+                        {tempStats.map((stat) => (
+                            <div key={stat._id} style={{ padding: '16px', backgroundColor: isDarkMode ? '#1e1e1e' : '#fafafa' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                    <div>
+                                        <Typography variant="h6">{stat.value}{stat.suffix}</Typography>
+                                        <Typography style={{ color: isDarkMode ? '#b0b0b0' : '#666' }}>{stat.label}</Typography>
+                                    </div>
+                                    <div>
+                                        <IconButton size="small" onClick={() => handleEditStat(stat)} style={{ color: '#f59e0b' }}>
+                                            <Edit />
+                                        </IconButton>
+                                        <IconButton size="small" onClick={() => handleDeleteStat(stat._id)} style={{ color: '#f44336' }}>
+                                            <Delete />
+                                        </IconButton>
+                                    </div>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </DialogContent>
+                <DialogActions style={{ padding: '24px 32px' }}>
+                    <Button onClick={() => setStatsDialogOpen(false)}>Close</Button>
+                </DialogActions>
+            </Dialog>
+
+            {/* ==================== TIMELINE DIALOG ==================== */}
+            <Dialog open={timelineDialogOpen} onClose={() => {
+                setTimelineDialogOpen(false);
+                setNewTimeline({ year: '', title: '', description: '' });
+                setEditingTimeline(null);
+            }} maxWidth="md" fullWidth style={{ '& .MuiDialog-paper': { borderRadius: '24px' } }}>
+                <DialogTitle>
+                    <div style={{ display: 'flex', alignItems: 'center' }}>
+                        <TimelineIcon style={{ marginRight: '8px', color: '#8b5cf6' }} />
+                        Timeline
+                    </div>
+                </DialogTitle>
+                <DialogContent style={{ padding: '32px' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 2fr 2fr auto', gap: '16px', marginBottom: '24px' }}>
+                        <TextField label="Year" fullWidth value={newTimeline.year} onChange={(e) => setNewTimeline({ ...newTimeline, year: e.target.value })} />
+                        <TextField label="Title" fullWidth value={newTimeline.title} onChange={(e) => setNewTimeline({ ...newTimeline, title: e.target.value })} />
+                        <TextField label="Description" fullWidth value={newTimeline.description} onChange={(e) => setNewTimeline({ ...newTimeline, description: e.target.value })} />
+                        <Button variant="contained" onClick={handleSaveTimeline} disabled={!newTimeline.year || !newTimeline.title} style={{ height: '56px', backgroundColor: '#8b5cf6' }}>
+                            {editingTimeline ? 'Update' : 'Add'}
+                        </Button>
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+                        {tempTimeline.map((item) => (
+                            <div key={item._id} style={{ padding: '16px', backgroundColor: isDarkMode ? '#1e1e1e' : '#fafafa' }}>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                    <div>
+                                        <Typography variant="h6" style={{ color: '#8b5cf6' }}>{item.year}</Typography>
+                                        <Typography variant="subtitle1">{item.title}</Typography>
+                                        {item.description && (
+                                            <Typography style={{ color: isDarkMode ? '#b0b0b0' : '#666' }}>{item.description}</Typography>
+                                        )}
+                                    </div>
+                                    <div>
+                                        <IconButton size="small" onClick={() => handleEditTimeline(item)} style={{ color: '#8b5cf6' }}>
+                                            <Edit />
+                                        </IconButton>
+                                        <IconButton size="small" onClick={() => handleDeleteTimeline(item._id)} style={{ color: '#f44336' }}>
+                                            <Delete />
+                                        </IconButton>
+                                    </div>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </DialogContent>
+                <DialogActions style={{ padding: '24px 32px' }}>
+                    <Button onClick={() => setTimelineDialogOpen(false)}>Close</Button>
+                </DialogActions>
+            </Dialog>
+
+            {/* ==================== ACHIEVEMENTS DIALOG ==================== */}
+            <Dialog open={achievementsDialogOpen} onClose={() => {
+                setAchievementsDialogOpen(false);
+                setNewAchievement('');
+                setEditingAchievement(null);
+            }} maxWidth="md" fullWidth style={{ '& .MuiDialog-paper': { borderRadius: '24px' } }}>
+                <DialogTitle>
+                    <div style={{ display: 'flex', alignItems: 'center' }}>
+                        <EmojiEvents style={{ marginRight: '8px', color: '#ef4444' }} />
+                        Achievements
+                    </div>
+                </DialogTitle>
+                <DialogContent style={{ padding: '32px' }}>
+                    <div style={{ display: 'flex', gap: '16px', marginBottom: '24px' }}>
+                        <TextField
+                            label="Add New Achievement"
+                            fullWidth
+                            value={newAchievement}
+                            onChange={(e) => setNewAchievement(e.target.value)}
+                            onKeyPress={(e) => e.key === 'Enter' && handleAddAchievement()}
+                        />
+                        <Button
+                            variant="contained"
+                            onClick={editingAchievement !== null ? handleSaveAchievementEdit : handleAddAchievement}
+                            disabled={!newAchievement.trim()}
+                            style={{ backgroundColor: '#ef4444', minWidth: '120px' }}
+                        >
+                            {editingAchievement !== null ? 'Update' : 'Add'}
+                        </Button>
+                        {editingAchievement !== null && (
+                            <Button variant="outlined" onClick={() => { setNewAchievement(''); setEditingAchievement(null); }}>
+                                Cancel
+                            </Button>
+                        )}
+                    </div>
+                    <List style={{ padding: 0 }}>
+                        {tempAchievements.map((achievement, index) => (
+                            <ListItem key={index} style={{ padding: '8px 0' }}>
+                                <ListItemText primary={achievement} />
+                                <ListItemSecondaryAction>
+                                    <IconButton edge="end" size="small" onClick={() => handleEditAchievement(index)} style={{ color: '#ef4444' }}>
+                                        <Edit />
+                                    </IconButton>
+                                    <IconButton edge="end" size="small" onClick={() => handleDeleteAchievement(index)} style={{ color: '#f44336' }}>
+                                        <Delete />
+                                    </IconButton>
+                                </ListItemSecondaryAction>
+                            </ListItem>
+                        ))}
+                    </List>
+                </DialogContent>
+                <DialogActions style={{ padding: '24px 32px' }}>
+                    <Button onClick={() => setAchievementsDialogOpen(false)}>Cancel</Button>
+                    <Button variant="contained" onClick={handleSaveAchievements} style={{ backgroundColor: '#ef4444', color: 'white' }}>
+                        Save Achievements
+                    </Button>
+                </DialogActions>
+            </Dialog>
+
+            {/* ==================== ADD TEAM MEMBER DIALOG ==================== */}
+            <Dialog open={addMemberDialogOpen} onClose={() => setAddMemberDialogOpen(false)} maxWidth="md" fullWidth style={{ '& .MuiDialog-paper': { borderRadius: '24px' } }}>
+                <DialogTitle>
+                    <div style={{ display: 'flex', alignItems: 'center' }}>
+                        <Add style={{ marginRight: '8px', color: '#1976d2' }} />
+                        Add Team Member
+                    </div>
+                </DialogTitle>
+                <DialogContent style={{ padding: '32px' }}>
+                    <Grid container spacing={3}>
+                        <Grid item xs={12}>
+                            <div {...getImageRootProps()} style={{
+                                border: '2px dashed #ccc',
+                                borderRadius: '12px',
+                                padding: '32px',
+                                textAlign: 'center',
+                                cursor: 'pointer',
+                                backgroundColor: isDarkMode ? '#1e1e1e' : '#fafafa'
+                            }}>
+                                <input {...getImageInputProps()} />
+                                {memberImagePreview ? (
+                                    <Avatar src={memberImagePreview} style={{ width: '120px', height: '120px', margin: '0 auto 16px' }} />
+                                ) : (
+                                    <Image style={{ fontSize: '48px', color: '#ccc', marginBottom: '16px' }} />
+                                )}
+                                <Typography>Drag & drop an image here, or click to select</Typography>
+                                <Typography variant="caption" style={{ color: '#666' }}>Recommended: 400x400px</Typography>
+                            </div>
+                        </Grid>
+                        <Grid item xs={12} md={6}>
+                            <TextField
+                                label="Name"
+                                fullWidth
+                                value={memberData.name}
+                                onChange={(e) => setMemberData({ ...memberData, name: e.target.value })}
+                                required
+                            />
+                        </Grid>
+                        <Grid item xs={12} md={6}>
+                            <TextField
+                                label="Role"
+                                fullWidth
+                                value={memberData.role}
+                                onChange={(e) => setMemberData({ ...memberData, role: e.target.value })}
+                                required
+                            />
+                        </Grid>
+                        <Grid item xs={12}>
+                            <TextField
+                                label="Bio"
+                                multiline
+                                rows={3}
+                                fullWidth
+                                value={memberData.bio}
+                                onChange={(e) => setMemberData({ ...memberData, bio: e.target.value })}
+                            />
+                        </Grid>
+                        <Grid item xs={12}>
+                            <TextField
+                                label="LinkedIn URL"
+                                fullWidth
+                                value={memberData.linkedin}
+                                onChange={(e) => setMemberData({ ...memberData, linkedin: e.target.value })}
+                                placeholder="https://linkedin.com/in/username"
+                            />
+                        </Grid>
+                        <Grid item xs={12} md={6}>
+                            <TextField
+                                label="Order"
+                                type="number"
+                                fullWidth
+                                value={memberData.order}
+                                onChange={(e) => setMemberData({ ...memberData, order: parseInt(e.target.value) || 1 })}
+                            />
+                        </Grid>
+                        <Grid item xs={12} md={6}>
+                            <FormControl fullWidth>
+                                <InputLabel>Status</InputLabel>
+                                <Select
+                                    value={memberData.isActive}
+                                    onChange={(e) => setMemberData({ ...memberData, isActive: e.target.value })}
+                                    label="Status"
+                                >
+                                    <MenuItem value={true}>Active</MenuItem>
+                                    <MenuItem value={false}>Inactive</MenuItem>
+                                </Select>
+                            </FormControl>
+                        </Grid>
+                    </Grid>
+                </DialogContent>
+                <DialogActions style={{ padding: '24px 32px' }}>
                     <Button onClick={() => setAddMemberDialogOpen(false)}>Cancel</Button>
-                    <Button
-                        variant="contained"
-                        onClick={handleAddTeamMember}
-                        sx={{
-                            background: 'linear-gradient(45deg, #3b82f6, #8b5cf6)',
-                        }}
-                    >
+                    <Button variant="contained" onClick={handleAddTeamMember} style={{ backgroundColor: '#1976d2', color: 'white' }}>
                         Add Member
                     </Button>
                 </DialogActions>
             </Dialog>
 
-            {/* ---------------------- Snackbar ---------------------- */}
-            <Snackbar
-                open={snackbar.open}
-                autoHideDuration={4000}
-                onClose={handleCloseSnackbar}
-                anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+            {/* ==================== EDIT TEAM MEMBER DIALOG ==================== */}
+            <Dialog
+                open={editMemberDialogOpen}
+                onClose={() => setEditMemberDialogOpen(false)}
+                maxWidth="md"
+                fullWidth
+                sx={{
+                    "& .MuiDialog-paper": {
+                        borderRadius: "24px",
+                        padding: "8px",
+                    },
+                }}
             >
-                <Alert
-                    onClose={handleCloseSnackbar}
-                    severity={snackbar.severity}
+                <DialogTitle
                     sx={{
-                        borderRadius: 2,
-                        boxShadow: '0 8px 32px rgba(0,0,0,0.1)',
-                        alignItems: 'center',
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 1,
+                        fontWeight: 700,
+                        fontSize: "1.3rem",
                     }}
                 >
+                    <Edit sx={{ color: "#1976d2" }} />
+                    Edit Team Member
+                </DialogTitle>
+
+                <DialogContent sx={{ padding: "28px" }}>
+                    <Grid container spacing={3}>
+                        {/* IMAGE UPLOAD */}
+                        <Grid item xs={12}>
+                            <div
+                                {...getImageRootProps()}
+                                style={{
+                                    border: "2px dashed #B0B0B0",
+                                    borderRadius: "16px",
+                                    padding: "32px",
+                                    textAlign: "center",
+                                    cursor: "pointer",
+                                    transition: "0.3s",
+                                    backgroundColor: isDarkMode ? "#1d1d1d" : "#f5f5f5",
+                                }}
+                            >
+                                <input {...getImageInputProps()} />
+                                {memberImagePreview ? (
+                                    <Avatar
+                                        src={memberImagePreview}
+                                        sx={{ width: 120, height: 120, margin: "0 auto 12px" }}
+                                    />
+                                ) : (
+                                    <Image
+                                        sx={{ fontSize: 48, color: "#A9A9A9", marginBottom: "12px" }}
+                                    />
+                                )}
+
+                                <Typography sx={{ fontWeight: 500 }}>
+                                    Drag & drop an image or click to select
+                                </Typography>
+
+                                <Typography variant="caption" sx={{ color: "gray" }}>
+                                    (Leave empty to keep current image)
+                                </Typography>
+                            </div>
+                        </Grid>
+
+                        {/* TEXT FIELDS */}
+                        <Grid item xs={12} md={6}>
+                            <TextField
+                                label="Name"
+                                fullWidth
+                                value={memberData.name}
+                                onChange={(e) =>
+                                    setMemberData({ ...memberData, name: e.target.value })
+                                }
+                                required
+                            />
+                        </Grid>
+
+                        <Grid item xs={12} md={6}>
+                            <TextField
+                                label="Role"
+                                fullWidth
+                                value={memberData.role}
+                                onChange={(e) =>
+                                    setMemberData({ ...memberData, role: e.target.value })
+                                }
+                                required
+                            />
+                        </Grid>
+
+                        <Grid item xs={12}>
+                            <TextField
+                                label="Bio"
+                                multiline
+                                rows={3}
+                                fullWidth
+                                value={memberData.bio}
+                                onChange={(e) =>
+                                    setMemberData({ ...memberData, bio: e.target.value })
+                                }
+                            />
+                        </Grid>
+
+                        <Grid item xs={12}>
+                            <TextField
+                                label="LinkedIn URL"
+                                fullWidth
+                                value={memberData.linkedin}
+                                onChange={(e) =>
+                                    setMemberData({ ...memberData, linkedin: e.target.value })
+                                }
+                            />
+                        </Grid>
+
+                        <Grid item xs={12} md={6}>
+                            <TextField
+                                label="Order"
+                                type="number"
+                                fullWidth
+                                value={memberData.order}
+                                onChange={(e) =>
+                                    setMemberData({
+                                        ...memberData,
+                                        order: parseInt(e.target.value) || 1,
+                                    })
+                                }
+                            />
+                        </Grid>
+
+                        <Grid item xs={12} md={6}>
+                            <FormControl fullWidth>
+                                <InputLabel>Status</InputLabel>
+                                <Select
+                                    value={memberData.isActive}
+                                    label="Status"
+                                    onChange={(e) =>
+                                        setMemberData({ ...memberData, isActive: e.target.value })
+                                    }
+                                >
+                                    <MenuItem value={true}>Active</MenuItem>
+                                    <MenuItem value={false}>Inactive</MenuItem>
+                                </Select>
+                            </FormControl>
+                        </Grid>
+                    </Grid>
+                </DialogContent>
+
+                <DialogActions sx={{ padding: "20px 28px" }}>
+                    <Button onClick={() => setEditMemberDialogOpen(false)}>Cancel</Button>
+
+                    <Button
+                        variant="contained"
+                        onClick={handleEditTeamMember}
+                        sx={{
+                            backgroundColor: "#1976d2",
+                            color: "white",
+                            borderRadius: "10px",
+                            paddingX: 3,
+                            "&:hover": { backgroundColor: "#1158a1" },
+                        }}
+                    >
+                        Update Member
+                    </Button>
+                </DialogActions>
+            </Dialog>
+
+            {/* ==================== SNACKBAR ==================== */}
+            <Snackbar open={snackbar.open} autoHideDuration={4000} onClose={handleCloseSnackbar} anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}>
+                <Alert onClose={handleCloseSnackbar} severity={snackbar.severity} style={{ width: '100%' }}>
                     {snackbar.message}
                 </Alert>
             </Snackbar>
-        </Box>
+        </div>
     );
 };
 

@@ -18,8 +18,8 @@ import { useNavigate } from "react-router-dom";
 import { AdminContext } from "../context/AdminContext";
 
 const Login = () => {
-  const [email, setEmail] = useState("priyanka@maildrop.cc");
-  const [password, setPassword] = useState("Priyanka@123");
+  const [email, setEmail] = useState("admin@staffsync.com");
+  const [password, setPassword] = useState("StaffSync@123");
   const { login, error: contextError, loading } = useContext(AdminContext);
   const [localError, setLocalError] = useState("");
 

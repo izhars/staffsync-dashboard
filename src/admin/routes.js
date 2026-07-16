@@ -1,7 +1,7 @@
 import React from 'react';
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { AdminProvider } from './context/AdminContext';
-import { ThemeProvider } from './context/ThemeContext'; // Import ThemeProvider
+import { ThemeProvider } from './context/ThemeContext';
 import Login from './screen/Login';
 import Dashboard from './screen/Dashboard';
 import CreateHR from './screen/AdminCreateHR';
@@ -12,11 +12,11 @@ import AllEmployee from './screen/AllEmployees';
 import ProtectedRoute from './component/ProtectedRoute';
 import HolidayScreen from './screen/HolidayScreen';
 import AdminLeavesScreen from './screen/AdminLeavesScreen';
-import BadgeManagement from './screen/BadgeManagement'
+import BadgeManagement from './screen/BadgeManagement';
 import AttendancePage from './screen/AttendancePage';
-import AllDayAttendance from './screen/AlldayAttendance'
-import Announcements from './screen/Announcements'
-import EmployeeAttendanceDetail from './screen/EmployeeAttendanceDetail'
+import AllDayAttendance from './screen/AlldayAttendance';
+import Announcements from './screen/Announcements';
+import EmployeeAttendanceDetail from './screen/EmployeeAttendanceDetail';
 import ChatPage from './screen/ChatPage';
 import HRFeedbackSummary from "./screen/HRFeedbackSummary";
 import PollsScreen from "./screen/PollsScreen";
@@ -27,17 +27,29 @@ import ComboOffReviewScreen from './screen/ComboOffReviewScreen';
 import FaqPage from './screen/FaqPage';
 import HelpPage from './screen/HelpPage';
 import ForgotPassword from "./screen/ForgotPassword";
-import Celebration from './screen/Celebration'; // import your celebration screen
-import AboutScreen from './screen/AboutScreen'; // import your celebration screen
+import Celebration from './screen/Celebration';
+import AboutScreen from './screen/AboutScreen';
+import HRAssetsDashboard from './api/HRAssetsDashboard';
+import TaskManagement from './screen/TaskManagement';
+import TaskDetail from './screen/TaskDetail';
+import TaskForm from './screen/TaskForm';
+import HRPayroll from './screen/HRPayroll';
+import ExpenseManagementScreen from './screen/ExpenseManagementScreen';
+import CategoryManager from './screen/CategoryManager';
+import TokensDashboard from './screen/TokensDashboard';
+// import NumberPlateApiCall from './screen/NumberPlateApiCall';
+// If you have a Layout component, import it:
+// import Layout from './component/Layout';
 
 const AdminRoutes = () => {
   return (
     <Router>
-      <ThemeProvider> {/* Wrap everything with ThemeProvider */}
+      <ThemeProvider>
         <AdminProvider>
           <Routes>
-            {/* Public Route */}
+            {/* Public Routes */}
             <Route path="/" element={<Login />} />
+            <Route path="/login" element={<Login />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
 
             {/* Protected Routes - Dashboard accessible to all authenticated users */}
@@ -60,6 +72,23 @@ const AdminRoutes = () => {
               }
             />
 
+            <Route
+              path="/admin/category-expense"
+              element={
+                <ProtectedRoute allowedRoles={['hr', 'superadmin', 'admin']}>
+                  <CategoryManager />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/token"
+              element={
+                <ProtectedRoute allowedRoles={['hr', 'superadmin', 'admin']}>
+                  <TokensDashboard />
+                </ProtectedRoute>
+              }
+            />
+
             {/* Superadmin, admin, and hr can create employees */}
             <Route
               path="/admin/create-employee"
@@ -69,6 +98,7 @@ const AdminRoutes = () => {
                 </ProtectedRoute>
               }
             />
+
             <Route
               path="/admin/celebrations"
               element={
@@ -77,6 +107,7 @@ const AdminRoutes = () => {
                 </ProtectedRoute>
               }
             />
+
             <Route
               path="/admin/notifications"
               element={
@@ -85,6 +116,7 @@ const AdminRoutes = () => {
                 </ProtectedRoute>
               }
             />
+
             {/* Superadmin, admin, and hr can view all employees */}
             <Route
               path="/admin/all-employee"
@@ -94,6 +126,15 @@ const AdminRoutes = () => {
                 </ProtectedRoute>
               }
             />
+            {/* <Route
+              path="/admin/api-management"
+              element={
+                <ProtectedRoute allowedRoles={['superadmin', 'admin', 'hr']}>
+                  <NumberPlateApiCall />
+                </ProtectedRoute>
+              }
+            /> */}
+
             <Route
               path="/admin/chat/:employeeId"
               element={
@@ -102,6 +143,7 @@ const AdminRoutes = () => {
                 </ProtectedRoute>
               }
             />
+
             <Route
               path="/admin/feedback-summary"
               element={
@@ -110,6 +152,7 @@ const AdminRoutes = () => {
                 </ProtectedRoute>
               }
             />
+
             <Route
               path="/admin/polls"
               element={
@@ -118,6 +161,7 @@ const AdminRoutes = () => {
                 </ProtectedRoute>
               }
             />
+
             <Route
               path="/poll-results/:pollId"
               element={
@@ -126,6 +170,7 @@ const AdminRoutes = () => {
                 </ProtectedRoute>
               }
             />
+
             {/* Superadmin, admin, and hr can manage departments */}
             <Route
               path="/admin/department"
@@ -136,7 +181,7 @@ const AdminRoutes = () => {
               }
             />
 
-            {/* Department details - fixed route parameter syntax */}
+            {/* Department details */}
             <Route
               path="/admin/department/:id"
               element={
@@ -146,7 +191,7 @@ const AdminRoutes = () => {
               }
             />
 
-            {/* Holiday management - accessible to superadmin, admin, and hr */}
+            {/* Holiday management */}
             <Route
               path="/admin/holiday"
               element={
@@ -155,6 +200,67 @@ const AdminRoutes = () => {
                 </ProtectedRoute>
               }
             />
+
+            <Route
+              path="/admin/assets"
+              element={
+                <ProtectedRoute allowedRoles={['superadmin', 'admin', 'hr']}>
+                  <HRAssetsDashboard />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Task Management Routes - OPTION 1: Nested under /admin */}
+            {/* 
+            <Route path="/admin" element={
+              <ProtectedRoute allowedRoles={['superadmin', 'admin', 'hr']}>
+                <Layout /> 
+              </ProtectedRoute>
+            }>
+              <Route path="tasks" element={<TaskManagement />} />
+              <Route path="tasks/create" element={<TaskForm />} />
+              <Route path="tasks/:id" element={<TaskDetail />} />
+              <Route path="tasks/edit/:id" element={<TaskForm />} />
+            </Route>
+            */}
+
+            {/* Task Management Routes - OPTION 2: Separate routes (Recommended) */}
+            <Route
+              path="/admin/tasks"
+              element={
+                <ProtectedRoute allowedRoles={['superadmin', 'admin', 'hr']}>
+                  <TaskManagement />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/admin/tasks/create"
+              element={
+                <ProtectedRoute allowedRoles={['superadmin', 'admin', 'hr']}>
+                  <TaskForm />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/admin/tasks/:id"
+              element={
+                <ProtectedRoute allowedRoles={['superadmin', 'admin', 'hr']}>
+                  <TaskDetail />
+                </ProtectedRoute>
+              }
+            />
+
+            <Route
+              path="/admin/tasks/edit/:id"
+              element={
+                <ProtectedRoute allowedRoles={['superadmin', 'admin', 'hr']}>
+                  <TaskForm />
+                </ProtectedRoute>
+              }
+            />
+
             <Route
               path="/admin/leaves"
               element={
@@ -163,6 +269,7 @@ const AdminRoutes = () => {
                 </ProtectedRoute>
               }
             />
+
             <Route
               path="/admin/combooff"
               element={
@@ -171,6 +278,7 @@ const AdminRoutes = () => {
                 </ProtectedRoute>
               }
             />
+
             <Route
               path="/admin/badges"
               element={
@@ -179,6 +287,7 @@ const AdminRoutes = () => {
                 </ProtectedRoute>
               }
             />
+
             <Route
               path="/admin/attendence-today"
               element={
@@ -187,6 +296,7 @@ const AdminRoutes = () => {
                 </ProtectedRoute>
               }
             />
+
             <Route
               path="/admin/attendence-all"
               element={
@@ -195,6 +305,7 @@ const AdminRoutes = () => {
                 </ProtectedRoute>
               }
             />
+
             <Route
               path="/employee-attendance/:employeeId"
               element={
@@ -203,6 +314,7 @@ const AdminRoutes = () => {
                 </ProtectedRoute>
               }
             />
+
             <Route
               path="/admin/announcements"
               element={
@@ -211,6 +323,7 @@ const AdminRoutes = () => {
                 </ProtectedRoute>
               }
             />
+
             <Route
               path="/admin/awards"
               element={
@@ -219,6 +332,7 @@ const AdminRoutes = () => {
                 </ProtectedRoute>
               }
             />
+
             <Route
               path="/admin/faqs"
               element={
@@ -227,6 +341,7 @@ const AdminRoutes = () => {
                 </ProtectedRoute>
               }
             />
+
             <Route
               path="/admin/helps"
               element={
@@ -235,29 +350,50 @@ const AdminRoutes = () => {
                 </ProtectedRoute>
               }
             />
-            {/* Catch-all route for 404 */}
             <Route
-              path="*"
+              path="/admin/payroll"
               element={
-                <ProtectedRoute>
-                  <div>
-                    <h2>404 - Page Not Found</h2>
-                    <p>The page you're looking for doesn't exist.</p>
-                  </div>
+                <ProtectedRoute allowedRoles={['superadmin', 'admin', 'hr']}>
+                  <HRPayroll />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin/expenses"
+              element={
+                <ProtectedRoute allowedRoles={['superadmin', 'admin', 'hr']}>
+                  <ExpenseManagementScreen />
                 </ProtectedRoute>
               }
             />
             <Route
               path="/admin/about"
               element={
-                <ProtectedRoute allowedRoles={['hr', 'admin']}>
-                  <AboutScreen /> {/* Make sure you have an AboutPage component */}
+                <ProtectedRoute allowedRoles={['superadmin', 'admin', 'hr']}>
+                  <AboutScreen />
                 </ProtectedRoute>
+              }
+            />
+            {/* Default redirect after login */}
+            <Route 
+              path="/" 
+              element={<Navigate to="/admin/dashboard" replace />} 
+            />
+
+            {/* Catch-all route for 404 */}
+            <Route
+              path="*"
+              element={
+                <div style={{ padding: '50px', textAlign: 'center' }}>
+                  <h1>404 - Page Not Found</h1>
+                  <p>The page you're looking for doesn't exist.</p>
+                  <a href="/admin/dashboard">Go to Dashboard</a>
+                </div>
               }
             />
           </Routes>
         </AdminProvider>
-      </ThemeProvider> {/* Close ThemeProvider */}
+      </ThemeProvider>
     </Router>
   );
 };

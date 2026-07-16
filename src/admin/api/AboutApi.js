@@ -1,4 +1,3 @@
-// src/api/AboutApi.js
 import ApiBase from "./ApiBase";
 import { BASE_URL } from "./config";
 
@@ -7,103 +6,132 @@ class AboutApi extends ApiBase {
     super(`${BASE_URL}/about`);
   }
 
-  // Get all about page data
+  // Get all about page data (public + team)
   async getAboutInfo() {
     return await this.fetchWithErrorHandling(`${this.endpoint}`, {
       method: 'GET',
     });
   }
 
-  // Create about content (admin only)
-  async createAboutContent(aboutData) {
-    return await this.fetchWithErrorHandling(`${this.endpoint}/content`, {
-      method: 'POST',
-      body: JSON.stringify(aboutData),
-    });
-  }
-
-  // Update about content (admin only)
+  // Unified update/create main content (PUT with upsert)
   async updateAboutContent(aboutData) {
     return await this.fetchWithErrorHandling(`${this.endpoint}/content`, {
       method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(aboutData),
     });
   }
 
-  // Add team member with image (admin only)
-  async addTeamMember(memberData, imageUri) {
-    const formData = new FormData();
-    
-    // Add text fields
-    Object.keys(memberData).forEach(key => {
-      formData.append(key, memberData[key]);
-    });
-    
-    // Add image if exists
-    if (imageUri) {
-      const uriParts = imageUri.split('.');
-      const fileType = uriParts[uriParts.length - 1];
-      
-      formData.append('image', {
-        uri: imageUri,
-        name: `photo_${Date.now()}.${fileType}`,
-        type: `image/${fileType}`,
-      });
-    }
-    
-    return await this.fetchWithErrorHandling(`${this.endpoint}/team`, {
+  // === TIMELINE CRUD ===
+  async addTimelineItem(item) {
+    return await this.fetchWithErrorHandling(`${this.endpoint}/timeline`, {
       method: 'POST',
-      body: formData,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(item),
     });
   }
 
-  // Update team member (admin only)
-  async updateTeamMember(id, memberData, imageUri = null) {
-    const formData = new FormData();
-    
-    // Add text fields
-    Object.keys(memberData).forEach(key => {
-      formData.append(key, memberData[key]);
+  async updateTimelineItem(id, item) {
+    return await this.fetchWithErrorHandling(`${this.endpoint}/timeline/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(item),
     });
-    
-    // Add image if exists
-    if (imageUri) {
-      const uriParts = imageUri.split('.');
-      const fileType = uriParts[uriParts.length - 1];
-      
-      formData.append('image', {
-        uri: imageUri,
-        name: `photo_${Date.now()}.${fileType}`,
-        type: `image/${fileType}`,
-      });
+  }
+
+  async deleteTimelineItem(id) {
+    return await this.fetchWithErrorHandling(`${this.endpoint}/timeline/${id}`, {
+      method: 'DELETE',
+    });
+  }
+
+  // === STATS CRUD ===
+  async addStatItem(stat) {
+    return await this.fetchWithErrorHandling(`${this.endpoint}/stats`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(stat),
+    });
+  }
+
+  async updateStatItem(id, stat) {
+    return await this.fetchWithErrorHandling(`${this.endpoint}/stats/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(stat),
+    });
+  }
+
+  async deleteStatItem(id) {
+    return await this.fetchWithErrorHandling(`${this.endpoint}/stats/${id}`, {
+      method: 'DELETE',
+    });
+  }
+
+  // === TEAM MEMBERS ===
+  async addTeamMember(memberData, imageFile = null) {
+    const formData = new FormData();
+
+    // Append all member data
+    Object.keys(memberData).forEach(key => {
+      if (memberData[key] !== null && memberData[key] !== undefined) {
+        formData.append(key, memberData[key]);
+      }
+    });
+
+    // Append image if exists
+    if (imageFile) {
+      formData.append('image', imageFile);
     }
-    
+
+    return await this.fetchWithErrorHandling(`${this.endpoint}/team`, {
+      method: 'POST',
+      body: formData,
+      // Don't set Content-Type, let browser set it with boundary
+    });
+  }
+
+  async updateTeamMember(id, memberData, imageFile = null) {
+    const formData = new FormData();
+
+    // Append all member data
+    Object.keys(memberData).forEach(key => {
+      if (memberData[key] !== null && memberData[key] !== undefined) {
+        formData.append(key, memberData[key]);
+      }
+    });
+
+    // Append image if exists
+    if (imageFile) {
+      formData.append('image', imageFile);
+    }
+
     return await this.fetchWithErrorHandling(`${this.endpoint}/team/${id}`, {
       method: 'PUT',
       body: formData,
     });
   }
 
-  // Delete team member (admin only)
   async deleteTeamMember(id) {
     return await this.fetchWithErrorHandling(`${this.endpoint}/team/${id}`, {
       method: 'DELETE',
     });
   }
 
-  // Update timeline item (admin only)
-  async updateTimelineItem(id, timelineData) {
-    return await this.fetchWithErrorHandling(`${this.endpoint}/timeline/${id}`, {
+  // === BULK OPERATIONS (Optional) ===
+  async reorderTeamMembers(orderedIds) {
+    return await this.fetchWithErrorHandling(`${this.endpoint}/team/reorder`, {
       method: 'PUT',
-      body: JSON.stringify(timelineData),
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ orderedIds }),
     });
   }
 
-  // Update stat item (admin only)
-  async updateStatItem(id, statData) {
-    return await this.fetchWithErrorHandling(`${this.endpoint}/stats/${id}`, {
-      method: 'PUT',
-      body: JSON.stringify(statData),
+  async toggleTeamMemberStatus(id, isActive) {
+    return await this.fetchWithErrorHandling(`${this.endpoint}/team/${id}/status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ isActive }),
     });
   }
 }

@@ -124,19 +124,28 @@ const HelpPage = () => {
   };
 
   // Show full loading screen until everything is ready
-  if (isInitialLoading) {
-    return (
+  {
+    isInitialLoading && (
       <div
         style={{
-          height: "100vh",
+          position: "fixed",
+          inset: 0,
+          backgroundColor: "rgba(0,0,0,0.4)",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          backgroundColor: themeColors.background,
-          color: themeColors.textPrimary,
+          zIndex: 9999,
         }}
       >
-        <div style={{ textAlign: "center" }}>
+        <div
+          style={{
+            backgroundColor: themeColors.background,
+            padding: "24px 32px",
+            borderRadius: "12px",
+            boxShadow: "0 10px 30px rgba(0,0,0,0.3)",
+            textAlign: "center",
+          }}
+        >
           <div
             style={{
               width: "40px",
@@ -148,11 +157,14 @@ const HelpPage = () => {
               margin: "0 auto 16px",
             }}
           />
-          <p>Loading help topics...</p>
+          <p style={{ margin: 0, color: themeColors.textPrimary }}>
+            Loading help topics…
+          </p>
         </div>
       </div>
-    );
+    )
   }
+
 
   return (
     <div
@@ -195,14 +207,13 @@ const HelpPage = () => {
             overflow: "auto",
             padding: "24px",
             paddingTop: "88px",
-            background: `linear-gradient(135deg, ${themeColors.background} 0%, ${
-              isDarkMode ? "#1e293b" : "#ffffff"
-            } 100%)`,
+            background: `linear-gradient(135deg, ${themeColors.background} 0%, ${isDarkMode ? "#1e293b" : "#ffffff"
+              } 100%)`,
           }}
         >
           {/* Header */}
           <div style={{ marginBottom: "32px" }}>
-            <button
+            {/* <button
               onClick={() => navigate(-1)}
               style={{
                 background: themeColors.accent,
@@ -220,7 +231,7 @@ const HelpPage = () => {
               }}
             >
               ← Back
-            </button>
+            </button> */}
 
             <div
               style={{

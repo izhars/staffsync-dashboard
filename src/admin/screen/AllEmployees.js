@@ -165,7 +165,7 @@ const AllEmployees = () => {
   // Enhanced filtering
   const filteredEmployees = useMemo(() => {
     return employees.filter(emp => {
-      const matchesSearch = 
+      const matchesSearch =
         emp.fullName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
         emp.email?.toLowerCase().includes(searchTerm.toLowerCase()) ||
         emp.employeeId?.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -237,7 +237,7 @@ const AllEmployees = () => {
           padding: '48px',
           borderRadius: '20px',
           textAlign: 'center',
-          boxShadow: isDarkMode 
+          boxShadow: isDarkMode
             ? '0 20px 25px -5px rgba(0, 0, 0, 0.3), 0 10px 10px -5px rgba(0, 0, 0, 0.2)'
             : '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)',
           border: `1px solid ${themeColors.border}`
@@ -327,7 +327,7 @@ const AllEmployees = () => {
                 borderRadius: '50%',
                 transform: 'translate(30%, -30%)'
               }} />
-              
+
               <div style={{
                 display: 'flex',
                 justifyContent: 'space-between',
@@ -346,16 +346,16 @@ const AllEmployees = () => {
                   }}>
                     👥 Employee Management
                   </h1>
-                  <p style={{ 
-                    fontSize: "16px", 
-                    margin: 0, 
+                  <p style={{
+                    fontSize: "16px",
+                    margin: 0,
                     color: themeColors.textSecondary,
                     fontWeight: "500"
                   }}>
                     Manage and monitor all employee records and activities
                   </p>
                 </div>
-                
+
                 <button
                   onClick={fetchEmployees}
                   style={{
@@ -522,11 +522,11 @@ const AllEmployees = () => {
                     : '0 2px 8px rgba(0, 0, 0, 0.06)';
                 }}
               >
-                <div style={{ 
-                  display: 'flex', 
-                  alignItems: 'center', 
+                <div style={{
+                  display: 'flex',
+                  alignItems: 'center',
                   justifyContent: 'space-between',
-                  marginBottom: '16px' 
+                  marginBottom: '16px'
                 }}>
                   <div style={{
                     width: '48px',
@@ -551,7 +551,7 @@ const AllEmployees = () => {
                     {stat.trend}
                   </span>
                 </div>
-                
+
                 <div style={{
                   fontSize: '32px',
                   fontWeight: '800',
@@ -561,7 +561,7 @@ const AllEmployees = () => {
                 }}>
                   {stat.value}
                 </div>
-                
+
                 <div style={{
                   fontSize: '14px',
                   fontWeight: '600',
@@ -570,7 +570,7 @@ const AllEmployees = () => {
                 }}>
                   {stat.label}
                 </div>
-                
+
                 <div style={{
                   fontSize: '12px',
                   color: themeColors.textSecondary,
@@ -745,7 +745,7 @@ const AllEmployees = () => {
               >
                 🗑️ Clear All Filters
               </button>
-              
+
               {/* <button
                 onClick={() => navigate('/add-employee')}
                 style={{
@@ -792,7 +792,7 @@ const AllEmployees = () => {
               animation: 'fadeIn 0.3s ease-out'
             }}>
               <span>📊</span>
-              Showing <strong style={{ color: themeColors.textPrimary, margin: '0 4px' }}>{filteredEmployees.length}</strong> 
+              Showing <strong style={{ color: themeColors.textPrimary, margin: '0 4px' }}>{filteredEmployees.length}</strong>
               of <strong style={{ color: themeColors.textPrimary, margin: '0 4px' }}>{employees.length}</strong> employees
               {searchTerm && ` matching "${searchTerm}"`}
               {filterStatus !== 'all' && ` with status "${filterStatus}"`}
@@ -821,16 +821,16 @@ const AllEmployees = () => {
                   animation: 'spin 1s linear infinite',
                   margin: '0 auto 20px'
                 }} />
-                <h3 style={{ 
-                  color: themeColors.textPrimary, 
+                <h3 style={{
+                  color: themeColors.textPrimary,
                   marginBottom: '8px',
                   fontSize: '18px',
                   fontWeight: '600'
                 }}>
                   Loading Employees
                 </h3>
-                <p style={{ 
-                  color: themeColors.textSecondary, 
+                <p style={{
+                  color: themeColors.textSecondary,
                   fontSize: '14px',
                   margin: 0
                 }}>
@@ -894,22 +894,22 @@ const AllEmployees = () => {
               animation: 'fadeIn 0.5s ease-out'
             }}>
               <div style={{ fontSize: '64px', marginBottom: '16px', opacity: 0.5 }}>🔍</div>
-              <h3 style={{ 
-                color: themeColors.textPrimary, 
-                marginBottom: '12px', 
-                fontSize: '24px', 
-                fontWeight: '600' 
+              <h3 style={{
+                color: themeColors.textPrimary,
+                marginBottom: '12px',
+                fontSize: '24px',
+                fontWeight: '600'
               }}>
                 No employees found
               </h3>
-              <p style={{ 
-                color: themeColors.textSecondary, 
+              <p style={{
+                color: themeColors.textSecondary,
                 fontSize: '16px',
                 maxWidth: '400px',
                 margin: '0 auto 24px'
               }}>
                 {searchTerm || filterStatus !== 'all' || filterDepartment !== 'all'
-                  ? 'Try adjusting your search criteria or filters' 
+                  ? 'Try adjusting your search criteria or filters'
                   : 'No employees have been registered yet.'}
               </p>
               {(searchTerm || filterStatus !== 'all' || filterDepartment !== 'all') && (
@@ -951,8 +951,8 @@ const AllEmployees = () => {
             <div style={{
               background: themeColors.cardBg,
               borderRadius: '20px',
-              boxShadow: isDarkMode 
-                ? "0 10px 15px -3px rgba(0, 0, 0, 0.1)" 
+              boxShadow: isDarkMode
+                ? "0 10px 15px -3px rgba(0, 0, 0, 0.1)"
                 : "0 10px 15px -3px rgba(0, 0, 0, 0.05)",
               border: `1px solid ${themeColors.borderLight}`,
               overflow: 'hidden',
@@ -1153,9 +1153,9 @@ const AllEmployees = () => {
 
                         {/* Actions Column */}
                         <td style={{ padding: '16px' }}>
-                          <div style={{ 
-                            display: 'flex', 
-                            gap: '8px', 
+                          <div style={{
+                            display: 'flex',
+                            gap: '8px',
                             justifyContent: 'flex-start',
                             flexWrap: 'wrap'
                           }}>
@@ -1236,8 +1236,8 @@ const AllEmployees = () => {
                               disabled={actionLoading === `verify-${emp._id}`}
                               style={{
                                 padding: '8px 12px',
-                                backgroundColor: actionLoading === `verify-${emp._id}` ? themeColors.textMuted : 
-                                              (emp.isVerified ? themeColors.error : themeColors.success),
+                                backgroundColor: actionLoading === `verify-${emp._id}` ? themeColors.textMuted :
+                                  (emp.isVerified ? themeColors.error : themeColors.success),
                                 color: 'white',
                                 border: 'none',
                                 borderRadius: '8px',
@@ -1343,17 +1343,17 @@ const EmployeeModal = ({ employee, onClose, themeColors, isDarkMode, getStatusCo
 
   const InfoItem = ({ label, value, highlight = false, color }) => (
     <div>
-      <strong style={{ 
-        color: themeColors.textSecondary, 
-        fontSize: '13px', 
-        textTransform: 'uppercase', 
+      <strong style={{
+        color: themeColors.textSecondary,
+        fontSize: '13px',
+        textTransform: 'uppercase',
         letterSpacing: '0.5px',
         display: 'block',
         marginBottom: '6px'
       }}>
         {label}
       </strong>
-      <div style={{ 
+      <div style={{
         color: color || (highlight ? themeColors.primary : themeColors.textPrimary),
         fontSize: highlight ? '18px' : '15px',
         fontWeight: highlight ? '700' : '600'
@@ -1390,8 +1390,8 @@ const EmployeeModal = ({ employee, onClose, themeColors, isDarkMode, getStatusCo
           width: '100%',
           maxHeight: '90vh',
           overflowY: 'auto',
-          boxShadow: isDarkMode 
-            ? '0 25px 50px -12px rgba(0, 0, 0, 0.6)' 
+          boxShadow: isDarkMode
+            ? '0 25px 50px -12px rgba(0, 0, 0, 0.6)'
             : '0 25px 50px -12px rgba(0, 0, 0, 0.25)',
           border: `1px solid ${themeColors.border}`,
           animation: 'fadeIn 0.3s ease-out'
@@ -1405,7 +1405,7 @@ const EmployeeModal = ({ employee, onClose, themeColors, isDarkMode, getStatusCo
           display: 'flex',
           justifyContent: 'space-between',
           alignItems: 'flex-start',
-          background: isDarkMode 
+          background: isDarkMode
             ? 'linear-gradient(135deg, #1e293b 0%, #0f172a 100%)'
             : 'linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%)'
         }}>
@@ -1445,7 +1445,7 @@ const EmployeeModal = ({ employee, onClose, themeColors, isDarkMode, getStatusCo
                 </p>
               </div>
             </div>
-            
+
             <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
               <span style={{
                 backgroundColor: getStatusColor(employee.status) + '20',
@@ -1473,7 +1473,7 @@ const EmployeeModal = ({ employee, onClose, themeColors, isDarkMode, getStatusCo
               </span>
             </div>
           </div>
-          
+
           <button
             onClick={onClose}
             style={{
@@ -1533,8 +1533,43 @@ const EmployeeModal = ({ employee, onClose, themeColors, isDarkMode, getStatusCo
             </InfoGrid>
           </InfoSection>
 
-          {/* Additional sections for Address, Salary, Bank Details, etc. */}
-          {/* ... (rest of the modal content remains similar but with the new component structure) */}
+          {/* Device Information */}
+          <InfoSection title="Device Information" icon="📱">
+            <InfoGrid>
+              <InfoItem
+                label="Registered Device ID"
+                value={employee.deviceId || 'Not registered'}
+              />
+
+              <InfoItem
+                label="Last Login Device"
+                value={employee.lastLoginDevice || '—'}
+              />
+
+              <InfoItem
+                label="Last Login"
+                value={employee.lastLogin ? formatDate(employee.lastLogin) : '—'}
+              />
+
+              <InfoItem
+                label="Last Seen"
+                value={employee.lastSeen ? formatDate(employee.lastSeen) : '—'}
+              />
+
+              <InfoItem
+                label="Account Verified"
+                value={employee.isVerified ? 'Yes' : 'No'}
+                color={employee.isVerified ? themeColors.success : themeColors.error}
+              />
+
+              <InfoItem
+                label="Account Active"
+                value={employee.isActive ? 'Active' : 'Inactive'}
+                color={employee.isActive ? themeColors.success : themeColors.error}
+              />
+            </InfoGrid>
+          </InfoSection>
+
         </div>
 
         {/* Modal Footer */}
@@ -1543,7 +1578,7 @@ const EmployeeModal = ({ employee, onClose, themeColors, isDarkMode, getStatusCo
           borderTop: `2px solid ${themeColors.border}`,
           display: 'flex',
           justifyContent: 'flex-end',
-          background: isDarkMode 
+          background: isDarkMode
             ? 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)'
             : 'linear-gradient(135deg, #e2e8f0 0%, #f8fafc 100%)'
         }}>
