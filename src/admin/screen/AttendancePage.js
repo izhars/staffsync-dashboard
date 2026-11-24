@@ -1,217 +1,165 @@
 import React, { useContext, useEffect, useState, useRef } from "react";
-import {
-  Box,
-  Card,
-  CardContent,
-  Typography,
-  Grid,
-  CircularProgress,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  Paper,
-  Chip,
-  Tooltip,
-  Stack,
-  Avatar,
-  Button,
-  TextField,
-  InputAdornment,
-  Tabs,
-  Tab,
-  Badge,
-  IconButton,
-  Fade,
-  LinearProgress,
-  Divider,
-  Alert,
-  Collapse,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Link,
-  alpha,
-  styled
-} from "@mui/material";
-import {
-  AccessTime,
-  LocationOn,
-  People,
-  Search,
-  Refresh,
-  Download,
-  CheckCircle,
-  Cancel,
-  Schedule,
-  TrendingUp,
-  ExpandMore,
-  ExpandLess,
-  Email,
-  Badge as BadgeIcon,
-  Business,
-  Login,
-  Logout,
-  Timer,
-  Warning,
-  Map,
-  Assignment,
-  CalendarToday,
-  QueryBuilder,
-  DevicesOther,
-  Visibility,
-  FileDownload,
-  BarChart,
-  Groups,
-  ScheduleSend,
-} from "@mui/icons-material";
 import AttendanceApi from "../api/AttendanceApi";
 import { AdminContext } from "../context/AdminContext";
-import Sidebar from "../component/Sidebar";
 import { useTheme } from '../context/ThemeContext';
+import {
+  GlobalStyles, Card, SectionLabel, Badge, IconChip, InfoRow, StatRow,
+  ProgressBar, btnGhost, btnPrimary, inputStyle, selectStyle,
+  Skeleton, Spinner, COLORS, PAGE_BG, CARD_BG, PRIMARY, font, mono,
+} from "../designSystem";
 
-// Enhanced Styled Components with null-safe styling
-const GradientCard = styled(Card)(({ theme }) => ({
-  background: `linear-gradient(135deg, ${alpha(theme?.palette?.primary?.main || '#1976d2', 0.1)} 0%, ${alpha(theme?.palette?.secondary?.main || '#dc004e', 0.1)} 100%)`,
-  backdropFilter: 'blur(10px)',
-  border: `1px solid ${alpha(theme?.palette?.primary?.main || '#1976d2', 0.2)}`,
-  borderRadius: '16px',
-  boxShadow: '0 8px 32px rgba(0, 0, 0, 0.1)',
-  transition: 'all 0.3s ease-in-out',
-  position: 'relative',
-  overflow: 'hidden',
-  '&:hover': {
-    transform: 'translateY(-4px)',
-    boxShadow: '0 12px 48px rgba(0, 0, 0, 0.15)',
-  },
-  '&::before': {
-    content: '""',
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: '4px',
-    background: `linear-gradient(90deg, ${theme?.palette?.primary?.main || '#1976d2'}, ${theme?.palette?.primary?.light || '#42a5f5'})`,
-  },
-}));
+// ─── Icons ────────────────────────────────────────────────────────────────────
+const Icon = ({ d, size = 16, color = "currentColor", style }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
+    stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"
+    style={{ flexShrink: 0, ...style }}>
+    {Array.isArray(d) ? d.map((p, i) => <path key={i} d={p} />) : <path d={d} />}
+  </svg>
+);
 
-const StyledTableContainer = styled(TableContainer)(({ theme }) => ({
-  borderRadius: '12px',
-  overflow: 'hidden',
-  background: `linear-gradient(145deg, ${alpha(theme?.palette?.background?.paper || '#ffffff', 0.9)} 0%, ${alpha(theme?.palette?.background?.paper || '#ffffff', 0.7)} 100%)`,
-  backdropFilter: 'blur(10px)',
-}));
-
-const ActionButton = styled(Button)(({ theme }) => ({
-  borderRadius: '10px',
-  padding: '8px 16px',
-  fontWeight: 600,
-  textTransform: 'none',
-  transition: 'all 0.2s ease-in-out',
-  '&:hover': {
-    transform: 'translateY(-2px)',
-  },
-}));
-
-const AnimatedAvatar = styled(Avatar)(({ theme }) => ({
-  transition: 'all 0.3s ease-in-out',
-  '&:hover': {
-    transform: 'scale(1.1) rotate(5deg)',
-  },
-}));
-
-// Safe Collapse component to prevent scrollTop errors
-const SafeCollapse = ({ children, in: inProp, ...props }) => {
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  if (!mounted) {
-    return null;
-  }
-
-  return (
-    <Collapse in={inProp} {...props}>
-      {children}
-    </Collapse>
-  );
+const Icons = {
+  search: "M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z",
+  check: "M20 6L9 17l-5-5",
+  cancel: "M18 6L6 18M6 6l12 12",
+  clock: ["M12 2a10 10 0 100 20 10 10 0 000-20z", "M12 6v6l4 2"],
+  calendar: "M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z",
+  location: ["M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z", "M12 13a3 3 0 100-6 3 3 0 000 6z"],
+  mail: ["M4 4h16a2 2 0 012 2v12a2 2 0 01-2 2H4a2 2 0 01-2-2V6a2 2 0 012-2z", "M22 6l-10 7L2 6"],
+  badge: ["M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"],
+  briefcase: ["M4 7h16a2 2 0 012 2v10a2 2 0 01-2 2H4a2 2 0 01-2-2V9a2 2 0 012-2z", "M16 7V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v2"],
+  login: ["M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4", "M10 17l5-5-5-5", "M15 12H3"],
+  logout: ["M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4", "M16 17l5-5-5-5", "M21 12H9"],
+  timer: ["M12 2a10 10 0 100 20 10 10 0 000-20z", "M12 6v6l4 2"],
+  trending: "M23 6l-9.5 9.5-5-5L1 18",
+  warning: ["M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z", "M12 9v4", "M12 17h.01"],
+  map: ["M1 6v16l7-4 8 4 7-4V2l-7 4-8-4-7 4z", "M8 2v16", "M16 6v16"],
+  users: ["M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2", "M9 11a4 4 0 100-8 4 4 0 000 8z", "M23 21v-2a4 4 0 00-3-3.87", "M16 3.13a4 4 0 010 7.75"],
+  chart: ["M18 20V10", "M12 20V4", "M6 20v-6"],
+  refresh: ["M23 4v6h-6", "M1 20v-6h6", "M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"],
+  userX: ["M16 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2", "M8.5 11a4 4 0 100-8 4 4 0 000 8z", "M18 8l5 5M23 8l-5 5"],
+  palm: ["M12 22V12", "M12 12c-2-2-5-2-7-1 1-3 4-4 7-3 3-1 6 0 7 3-2-1-5-1-7 1z"],
+  sun: ["M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42", "M12 7a5 5 0 100 10 5 5 0 000-10z"],
+  shield: ["M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"],
+  smartphone: ["M7 2h10a2 2 0 012 2v16a2 2 0 01-2 2H7a2 2 0 01-2-2V4a2 2 0 012-2z", "M12 18h.01"],
+  monitor: ["M4 3h16a1 1 0 011 1v12a1 1 0 01-1 1H4a1 1 0 01-1-1V4a1 1 0 011-1z", "M8 21h8M12 17v4"],
 };
 
-const AttendancePage = () => {
-  // UI states
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [mounted, setMounted] = useState(false);
-  const [animationsReady, setAnimationsReady] = useState(false);
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+const fmtTime = (t) => {
+  if (!t) return "—";
+  try { return new Date(t).toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", hour12: true }); }
+  catch { return "—"; }
+};
+const fmtDate = (t) => {
+  if (!t) return "—";
+  try { return new Date(t).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }); }
+  catch { return "—"; }
+};
+const fmtDateTime = (t) => ({ date: fmtDate(t), time: fmtTime(t) });
 
-  // Get theme from context
-  const { isDarkMode } = useTheme();
+// NEW: convert fractional hours → "Xh Ym"
+const fmtHours = (h) => {
+  if (h == null || isNaN(h)) return "0m";
+  const totalMin = Math.round(h * 60);
+  const hrs = Math.floor(totalMin / 60);
+  const mins = totalMin % 60;
+  if (hrs && mins) return `${hrs}h ${mins}m`;
+  if (hrs) return `${hrs}h`;
+  return `${mins}m`;
+};
+
+// NEW: convert minutes → "Xh Ym"
+const fmtMinutes = (m) => {
+  if (m == null || isNaN(m)) return "0m";
+  const hrs = Math.floor(m / 60);
+  const mins = m % 60;
+  if (hrs && mins) return `${hrs}h ${mins}m`;
+  if (hrs) return `${hrs}h`;
+  return `${mins}m`;
+};
+
+const initials = (n) => n ? n.split(" ").map(x => x[0]).join("").toUpperCase().slice(0, 2) : "?";
+const deptColor = (d) => {
+  const m = {
+    IT: "#6366F1", "INFORMATION TECHNOLOGY": "#6366F1", "HUMAN RESOURCES": "#22c55e",
+    ADMINISTRATION: "#f59e0b", FINANCE: "#ef4444", MARKETING: "#8b5cf6", SALES: "#06b6d4",
+    OPERATIONS: "#84cc16", SUPPORT: "#f97316"
+  };
+  return m[(d || "").toUpperCase()] || "#64748b";
+};
+const gmapsUrl = (lat, lng) => `https://www.google.com/maps?q=${lat},${lng}`;
+
+// NEW: verification method label + icon
+const verificationLabel = (v) => ({
+  GPS: "GPS",
+  OFFICE_NETWORK: "Office Network",
+  BIOMETRIC: "Biometric",
+  MANUAL: "Manual",
+}[v] || v || "—");
+
+// NEW: parse HR Admin's deviceInfo (JSON string) or return plain string
+const parseDevice = (di) => {
+  if (!di) return null;
+  if (typeof di === "object") return di;
+  try { return JSON.parse(di); } catch { return { raw: di }; }
+};
+
+// ─── Sub-components ───────────────────────────────────────────────────────────
+const StatusBadge = ({ status, isLate }) => {
+  if (status === "present") {
+    return <Badge tone={isLate ? "amber" : "green"} dot>{isLate ? "Late" : "Present"}</Badge>;
+  }
+  return <Badge tone="red" dot>Absent</Badge>;
+};
+
+const MetricCard = ({ label, value, icon, tone = "blue", sub, progress }) => (
+  <Card style={{ padding: "16px 18px", display: "flex", flexDirection: "column", gap: 12 }}>
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+      <div>
+        <div style={{ fontSize: 11, fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.06em", color: "#9ca3af", marginBottom: 6 }}>
+          {label}
+        </div>
+        <div style={{ fontSize: 24, fontWeight: 700, color: "#1a1d29", fontFamily: mono, lineHeight: 1 }}>
+          {value}
+        </div>
+        {sub && <div style={{ fontSize: 11, color: "#9ca3af", marginTop: 6, fontWeight: 500 }}>{sub}</div>}
+      </div>
+      <IconChip tone={tone} size={36}>
+        <Icon d={icon} size={18} color={COLORS[tone]?.text || PRIMARY} />
+      </IconChip>
+    </div>
+    {progress !== undefined && <ProgressBar value={progress} tone={tone} />}
+  </Card>
+);
+
+// ─── Main Component ───────────────────────────────────────────────────────────
+const AttendancePage = () => {
+  const [mounted, setMounted] = useState(false);
   const { admin, loading: adminLoading } = useContext(AdminContext) || {};
 
-  // Attendance data states
   const [attendance, setAttendance] = useState([]);
-  const [filteredAttendance, setFilteredAttendance] = useState([]);
+  const [filtered, setFiltered] = useState([]);
   const [summary, setSummary] = useState({});
+  const [stats, setStats] = useState({
+    total: 0, present: 0, absent: 0, late: 0, onTime: 0,
+    avgWorkHours: 0, totalWorkHours: 0,
+    onLeave: 0, weeklyOff: 0, comboOff: 0, shortAttendance: 0,
+  });
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [filterTab, setFilterTab] = useState("all");
-  const [expandedRows, setExpandedRows] = useState(new Set());
-  const [refreshing, setRefreshing] = useState(false);
   const [selectedEmployee, setSelectedEmployee] = useState(null);
   const [locationDialogOpen, setLocationDialogOpen] = useState(false);
-  const [stats, setStats] = useState({
-    total: 0,
-    present: 0,
-    absent: 0,
-    late: 0,
-    onTime: 0,
-    avgWorkHours: 0,
-    totalWorkHours: 0
-  });
+  const [dialogReady, setDialogReady] = useState(false);
+  // NEW: which location to show in dialog
+  const [locationMode, setLocationMode] = useState("checkIn"); // "checkIn" | "checkOut"
 
-  // Refs for DOM elements
-  const tableContainerRef = useRef(null);
-  const mainContentRef = useRef(null);
+  const tableRef = useRef(null);
 
-  // Enhanced Theme configuration
-  const themeColors = {
-    background: isDarkMode ? "#0f172a" : "#f8fafc",
-    cardBg: isDarkMode ? "#1e293b" : "#ffffff",
-    textPrimary: isDarkMode ? "#f1f5f9" : "#1e293b",
-    textSecondary: isDarkMode ? "#94a3b8" : "#64748b",
-    border: isDarkMode ? "#334155" : "#e2e8f0",
-    accent: isDarkMode ? "#3b82f6" : "#2563eb",
-    hoverBg: isDarkMode ? "rgba(255, 255, 255, 0.08)" : "rgba(0, 0, 0, 0.04)",
-    gradient: isDarkMode
-      ? "linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #334155 100%)"
-      : "linear-gradient(135deg, #f8fafc 0%, #ffffff 50%, #f1f5f9 100%)",
-  };
-
-  const sidebarWidth = sidebarCollapsed ? "80px" : "280px";
-
-  // Set mounted state to prevent SSR issues
-  useEffect(() => {
-    setMounted(true);
-    // Delay animations to ensure DOM is ready
-    const timer = setTimeout(() => {
-      setAnimationsReady(true);
-    }, 100);
-
-    return () => clearTimeout(timer);
-  }, []);
-
-  useEffect(() => {
-    if (!admin || !mounted) return;
-    fetchAttendance();
-  }, [admin, mounted]);
-
-  useEffect(() => {
-    filterAttendance();
-  }, [attendance, searchTerm, filterTab]);
+  useEffect(() => { setMounted(true); }, []);
+  useEffect(() => { if (admin && mounted) fetchAttendance(); }, [admin, mounted]);
+  useEffect(() => { applyFilters(); }, [attendance, searchTerm, filterTab]);
 
   const fetchAttendance = async () => {
     try {
@@ -219,907 +167,676 @@ const AttendancePage = () => {
       const res = await AttendanceApi.getTodayAttendance();
       if (res.success) {
         const data = res.data;
-        setAttendance(data.attendance || []);
+        const list = data.attendance || [];
+        const present = data.presentCount || 0;
+        const total = data.totalEmployees || 0;
+        const late = list.filter(a => a.isLate).length;
+        const onTime = list.filter(a => a.status === "present" && !a.isLate).length;
+        const shortAttendance = list.filter(a => a.isShortAttendance).length;
+        const totalHrs = list.reduce((s, a) => s + (a.workHours || 0), 0);
+        const avgHrs = present > 0 ? totalHrs / present : 0;
+        // NEW: use API's own counts if present
+        const onLeave = data.onLeaveCount || 0;
+        const weeklyOff = data.weeklyOffCount || 0;
+        const comboOff = data.comboOffCount || 0;
+        const absent = data.absentCount != null ? data.absentCount : (total - present);
 
-        const presentCount = data.presentCount || 0;
-        const totalEmployees = data.totalEmployees || 0;
-        const lateCount = (data.attendance || []).filter((a) => a.isLate).length;
-        const onTimeCount = (data.attendance || []).filter((a) => a.status === "present" && !a.isLate).length;
-        const totalWorkHours = (data.attendance || []).reduce((sum, a) => sum + (a.workHours || 0), 0);
-        const avgWorkHours = presentCount > 0 ? totalWorkHours / presentCount : 0;
-
+        setAttendance(list);
         setSummary({
-          date: data.date || new Date().toISOString().split('T')[0],
-          total: totalEmployees,
-          present: presentCount,
-          absent: totalEmployees - presentCount,
-          late: lateCount,
-          onTime: onTimeCount,
-          avgWorkHours: avgWorkHours.toFixed(1),
-          totalWorkHours: totalWorkHours.toFixed(1),
+          date: data.date || new Date().toISOString().split("T")[0],
+          total, present, absent, late, onTime,
+          onLeave, weeklyOff, comboOff, shortAttendance,
+          avgWorkHours: avgHrs.toFixed(1), totalWorkHours: totalHrs.toFixed(1),
         });
-
         setStats({
-          total: totalEmployees,
-          present: presentCount,
-          absent: totalEmployees - presentCount,
-          late: lateCount,
-          onTime: onTimeCount,
-          avgWorkHours: parseFloat(avgWorkHours.toFixed(1)),
-          totalWorkHours: parseFloat(totalWorkHours.toFixed(1))
+          total, present, absent, late, onTime,
+          onLeave, weeklyOff, comboOff, shortAttendance,
+          avgWorkHours: +avgHrs.toFixed(1), totalWorkHours: +totalHrs.toFixed(1),
         });
-      } else {
-        console.error(res.message);
       }
-    } catch (err) {
-      console.error(err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleMenuToggle = () => {
-    setSidebarCollapsed(prev => !prev);
+    } catch (e) { console.error(e); }
+    finally { setLoading(false); }
   };
 
   const handleRefresh = async () => {
     setRefreshing(true);
     await fetchAttendance();
-    setTimeout(() => setRefreshing(false), 1000);
+    setTimeout(() => setRefreshing(false), 800);
   };
 
-  const filterAttendance = () => {
-    let filtered = attendance;
-
-    if (filterTab === "present") {
-      filtered = filtered.filter((a) => a.status === "present");
-    } else if (filterTab === "absent") {
-      filtered = filtered.filter((a) => a.status === "absent");
-    } else if (filterTab === "late") {
-      filtered = filtered.filter((a) => a.isLate);
-    } else if (filterTab === "ontime") {
-      filtered = filtered.filter((a) => a.status === "present" && !a.isLate);
-    }
+  const applyFilters = () => {
+    let f = attendance;
+    if (filterTab === "present") f = f.filter(a => a.status === "present");
+    else if (filterTab === "absent") f = f.filter(a => a.status === "absent");
+    else if (filterTab === "late") f = f.filter(a => a.isLate);
+    else if (filterTab === "ontime") f = f.filter(a => a.status === "present" && !a.isLate);
+    // NEW tabs
+    else if (filterTab === "onleave") f = f.filter(a => a.status === "onLeave" || a.status === "on_leave");
+    else if (filterTab === "weeklyoff") f = f.filter(a => a.status === "weeklyOff" || a.status === "weekly_off");
+    else if (filterTab === "combooff") f = f.filter(a => a.status === "comboOff" || a.status === "combo_off");
+    else if (filterTab === "short") f = f.filter(a => a.isShortAttendance);
 
     if (searchTerm) {
-      filtered = filtered.filter(
-        (a) =>
-          a.employee?.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          a.employee?.email?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          a.employee?.department?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-          a.employee?.employeeId?.toLowerCase().includes(searchTerm.toLowerCase())
+      const q = searchTerm.toLowerCase();
+      f = f.filter(a =>
+        a.employee?.name?.toLowerCase().includes(q) ||
+        a.employee?.email?.toLowerCase().includes(q) ||
+        a.employee?.department?.toLowerCase().includes(q) ||
+        a.employee?.employeeId?.toLowerCase().includes(q)
       );
     }
-
-    setFilteredAttendance(filtered);
+    setFiltered(f);
   };
 
-  const toggleRowExpansion = (employeeId) => {
-    const newExpandedRows = new Set(expandedRows);
-    if (newExpandedRows.has(employeeId)) {
-      newExpandedRows.delete(employeeId);
-    } else {
-      newExpandedRows.add(employeeId);
-    }
-    setExpandedRows(newExpandedRows);
-  };
-
-  const getStatusChip = (status, isLate) => {
-    if (status === "present") {
-      return (
-        <Chip
-          label={isLate ? "Late" : "Present"}
-          color={isLate ? "warning" : "success"}
-          size="small"
-          icon={isLate ? <Schedule /> : <CheckCircle />}
-          sx={{
-            fontWeight: 600,
-            borderRadius: '6px'
-          }}
-        />
-      );
-    }
-    return (
-      <Chip
-        label="Absent"
-        color="error"
-        size="small"
-        icon={<Cancel />}
-        sx={{
-          fontWeight: 600,
-          borderRadius: '6px'
-        }}
-      />
-    );
-  };
-
-  const getInitials = (name) => {
-    if (!name) return '?';
-    return name
-      .split(" ")
-      .map((n) => n[0])
-      .join("")
-      .toUpperCase()
-      .substring(0, 2);
-  };
-
-  const formatTime = (timeString) => {
-    if (!timeString) return "-";
-    try {
-      const date = new Date(timeString);
-      return date.toLocaleTimeString("en-US", {
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: true,
-      });
-    } catch {
-      return "-";
-    }
-  };
-
-  const formatDateTime = (timeString) => {
-    if (!timeString) return { date: "-", time: "-" };
-    try {
-      const date = new Date(timeString);
-      return {
-        date: date.toLocaleDateString("en-US", {
-          year: "numeric",
-          month: "short",
-          day: "numeric",
-        }),
-        time: date.toLocaleTimeString("en-US", {
-          hour: "2-digit",
-          minute: "2-digit",
-          hour12: true,
-        }),
-      };
-    } catch {
-      return { date: "-", time: "-" };
-    }
-  };
-
-  const getDepartmentColor = (department) => {
-    const colors = {
-      IT: "#6366F1",
-      "HUMAN RESOURCES": "#22c55e",
-      ADMINISTRATION: "#f59e0b",
-      FINANCE: "#ef4444",
-      MARKETING: "#8b5cf6",
-      SALES: "#06b6d4",
-      OPERATIONS: "#84cc16",
-      SUPPORT: "#f97316",
-    };
-    return colors[department?.toUpperCase()] || "#64748b";
-  };
-
-  const openLocationDialog = (employee) => {
-    setSelectedEmployee(employee);
+  // NEW: open dialog with a chosen mode (checkIn / checkOut)
+  const openLocation = (a, mode = "checkIn") => {
+    setSelectedEmployee(a);
+    setLocationMode(mode);
+    setDialogReady(true);
     setLocationDialogOpen(true);
   };
-
-  const getGoogleMapsUrl = (lat, lng) => {
-    return `https://www.google.com/maps?q=${lat},${lng}`;
+  const closeLocation = () => {
+    setDialogReady(false);
+    setTimeout(() => setLocationDialogOpen(false), 200);
   };
 
-  const getAttendancePercentage = (count) => {
-    return summary.total > 0 ? (count / summary.total) * 100 : 0;
-  };
+  const pct = (n) => summary.total > 0 ? (n / summary.total) * 100 : 0;
 
-  // Safe Fade component
-  const SafeFade = ({ children, ...props }) => {
-    if (!animationsReady) {
-      return children;
-    }
-    return <Fade {...props}>{children}</Fade>;
-  };
-
-  // Safe Slide component
-  const SafeSlide = ({ children, ...props }) => {
-    if (!animationsReady) {
-      return children;
-    }
+  // ─── Guards ───────────────────────────────────────────────────────────────
+  if (!mounted || adminLoading) {
     return (
-      <Box
-        sx={{
-          animation: 'fadeInUp 0.6s ease-out',
-          '@keyframes fadeInUp': {
-            '0%': {
-              opacity: 0,
-              transform: 'translateY(20px)'
-            },
-            '100%': {
-              opacity: 1,
-              transform: 'translateY(0)'
-            }
-          }
-        }}
-      >
-        {children}
-      </Box>
-    );
-  };
-
-  // Don't render until mounted
-  if (!mounted) {
-    return (
-      <Box
-        sx={{
-          height: '100vh',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          background: themeColors.background,
-        }}
-      >
-        <CircularProgress size={40} />
-      </Box>
+      <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: PAGE_BG }}>
+        <GlobalStyles />
+        <Spinner size={32} />
+      </div>
     );
   }
-
-  // Loading or unauthorized state
-  {
-    (adminLoading || loading) && (
-      <Box
-        position="fixed"
-        top={0}
-        left={0}
-        right={0}
-        bottom={0}
-        display="flex"
-        flexDirection="column"
-        justifyContent="center"
-        alignItems="center"
-        sx={{
-          bgcolor: "rgba(0,0,0,0.45)",
-          zIndex: 9999,
-        }}
-      >
-        <Box
-          sx={{
-            bgcolor: themeColors.background,
-            px: 4,
-            py: 3,
-            borderRadius: 3,
-            boxShadow: "0 15px 40px rgba(0,0,0,0.35)",
-            textAlign: "center",
-          }}
-        >
-          <CircularProgress size={60} thickness={4} />
-          <Typography
-            variant="h6"
-            sx={{ mt: 2, color: themeColors.textSecondary }}
-          >
-            Loading attendance data…
-          </Typography>
-        </Box>
-      </Box>
-    )
-  }
-
 
   if (!admin) {
     return (
-      <Box
-        display="flex"
-        flexDirection="column"
-        justifyContent="center"
-        alignItems="center"
-        minHeight="100vh"
-        sx={{ bgcolor: themeColors.background }}
-      >
-        <Typography variant="h6" sx={{ color: themeColors.textPrimary }}>
-          You are not authorized to access this page.
-        </Typography>
-      </Box>
+      <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: PAGE_BG }}>
+        <GlobalStyles />
+        <div style={{ textAlign: "center" }}>
+          <IconChip tone="red" size={48}><Icon d={Icons.warning} size={24} color={COLORS.red.text} /></IconChip>
+          <div style={{ marginTop: 16, fontSize: 15, fontWeight: 600, color: "#1a1d29" }}>Access Restricted</div>
+          <div style={{ marginTop: 4, fontSize: 13, color: "#9ca3af" }}>You are not authorized to view this page.</div>
+        </div>
+      </div>
     );
   }
 
-  return (
-    <Box sx={{
-      display: "flex",
-      height: "100vh",
-      background: themeColors.background
-    }}>
-      <Sidebar
-        isCollapsed={sidebarCollapsed}
-        onToggle={handleMenuToggle}
-        isDarkMode={isDarkMode}
-        admin={admin}
-      />
+  // ─── Render ───────────────────────────────────────────────────────────────
+  const tabs = [
+    { id: "all", label: "All", count: attendance.length, tone: "slate" },
+    { id: "present", label: "Present", count: summary.present, tone: "green" },
+    { id: "absent", label: "Absent", count: summary.absent, tone: "red" },
+    { id: "late", label: "Late", count: summary.late, tone: "amber" },
+    { id: "ontime", label: "On-Time", count: summary.onTime, tone: "blue" },
+    // NEW tabs
+    { id: "onleave", label: "On Leave", count: summary.onLeave, tone: "purple" },
+    { id: "weeklyoff", label: "Weekly Off", count: summary.weeklyOff, tone: "slate" },
+    { id: "combooff", label: "Combo Off", count: summary.comboOff, tone: "slate" },
+    { id: "short", label: "Short", count: summary.shortAttendance, tone: "amber" },
+  ];
 
-      <Box sx={{
-        flex: 1,
-        display: "flex",
-        flexDirection: "column",
-        marginLeft: sidebarWidth,
-        background: themeColors.background,
-        minWidth: 0
-      }}>
-        {/* Page Content - Removed paddingTop since Navbar is not here */}
-        <Box
-          ref={mainContentRef}
-          component="main"
-          sx={{
-            flex: 1,
-            overflow: 'auto',
-            padding: '24px',
-            paddingTop: '24px',
-            transition: 'all 0.3s ease'
+  const activeLoc = selectedEmployee
+    ? (locationMode === "checkIn" ? selectedEmployee.checkIn?.location : selectedEmployee.checkOut?.location)
+    : null;
+
+  return (
+    <div className="ds-root" style={{ minHeight: "100vh", background: PAGE_BG, fontFamily: font }}>
+      <GlobalStyles />
+
+      {/* ── Sticky wrapper — full-width, PAGE_BG so scrolled content is hidden ── */}
+      <div
+        style={{
+          position: 'sticky',
+          top: 0,
+          zIndex: 10,
+          background: PAGE_BG,
+          padding: '12px 12px 0',
+        }}
+      >
+        {/* Inner rounded card */}
+        <div
+          style={{
+            background: CARD_BG,
+            border: '0.5px solid #f3f4f6',
+            borderRadius: 14,
+            boxShadow: '0 1px 3px rgba(15,23,42,0.04), 0 8px 24px rgba(15,23,42,0.04)',
           }}
         >
+          <div style={{ padding: '12px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <IconChip tone="blue" size={28}>
+                <Icon d={Icons.chart} size={14} color={COLORS.blue.text} />
+              </IconChip>
+              <div>
+                <div style={{ fontSize: 15, fontWeight: 600, color: '#1a1d29' }}>Attendance dashboard</div>
+                <div style={{ fontSize: 12, color: '#9ca3af' }}>
+                  {new Date(summary.date || Date.now()).toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
+                </div>
+              </div>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <Badge tone="blue" dot>Live · {new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}</Badge>
+              <button
+                className="ds-btn-ghost"
+                style={{ ...btnGhost, height: 32, padding: '0 12px', fontSize: 12 }}
+                onClick={handleRefresh}
+                disabled={refreshing || loading}
+              >
+                {refreshing ? <Spinner size={12} /> : <Icon d={Icons.refresh} size={12} />}
+                {refreshing ? "Refreshing…" : "Refresh"}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
 
-          {/* Enhanced Header Section */}
-          <Box sx={{ mb: 4 }}>
-            <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-              <BarChart sx={{
-                fontSize: 32,
-                color: themeColors.accent,
-                mr: 2,
-                background: `linear-gradient(135deg, ${themeColors.accent}, #8b5cf6)`,
-                borderRadius: '12px',
-                p: 1
-              }} />
-              <Box>
-                <Typography variant="h4" sx={{
-                  fontWeight: 800,
-                  background: `linear-gradient(135deg, ${themeColors.textPrimary}, ${themeColors.accent})`,
-                  backgroundClip: 'text',
-                  WebkitBackgroundClip: 'text',
-                  WebkitTextFillColor: 'transparent',
-                  mb: 0.5
-                }}>
-                  Attendance Dashboard
-                </Typography>
-                <Stack direction="row" alignItems="center" spacing={2}>
-                  <Typography variant="h6" sx={{ color: themeColors.textSecondary, fontWeight: 400 }}>
-                    {new Date(summary.date).toLocaleDateString("en-US", {
-                      weekday: "long",
-                      year: "numeric",
-                      month: "long",
-                      day: "numeric",
-                    })}
-                  </Typography>
-                  <Chip
-                    label={`Live Updates • ${new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}`}
-                    size="small"
-                    color="info"
-                    variant="outlined"
-                    icon={<CalendarToday />}
-                    sx={{ fontWeight: 600 }}
-                  />
-                </Stack>
-              </Box>
-            </Box>
+      <main style={{ padding: '20px 12px 48px' }}>
 
-            {/* Enhanced Statistics Cards */}
-            <SafeSlide>
-              <Grid container spacing={3} sx={{ mb: 4 }}>
-                <Grid item xs={12} sm={6} lg={2.4}>
-                  <GradientCard>
-                    <CardContent sx={{ p: 3 }}>
-                      <Stack direction="row" alignItems="center" justifyContent="space-between">
-                        <Box>
-                          <Typography variant="h4" fontWeight="700" sx={{ color: themeColors.textPrimary }}>
-                            {stats.total}
-                          </Typography>
-                          <Typography variant="body2" sx={{ color: themeColors.textSecondary, mt: 0.5, fontWeight: 600 }}>
-                            Total Employees
-                          </Typography>
-                          <LinearProgress
-                            variant="determinate"
-                            value={100}
-                            sx={{
-                              mt: 1,
-                              bgcolor: alpha(themeColors.accent, 0.2),
-                              "& .MuiLinearProgress-bar": { bgcolor: themeColors.accent },
-                              borderRadius: '4px',
-                              height: '6px'
-                            }}
-                          />
-                        </Box>
-                        <AnimatedAvatar sx={{ bgcolor: themeColors.accent, width: 56, height: 56 }}>
-                          <Groups fontSize="large" />
-                        </AnimatedAvatar>
-                      </Stack>
-                    </CardContent>
-                  </GradientCard>
-                </Grid>
+        {/* ── Metric Cards ──────────────────────────────────────────────────── */}
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12, marginBottom: 20 }}>
+          <MetricCard label="Total Employees" value={stats.total} icon={Icons.users} tone="blue" progress={100} />
+          <MetricCard label="Present Today" value={stats.present} icon={Icons.check} tone="green" progress={pct(stats.present)} sub={`${pct(stats.present).toFixed(0)}% attendance`} />
+          {/* NEW: Absent card */}
+          <MetricCard label="Absent Today" value={stats.absent} icon={Icons.userX} tone="red" progress={pct(stats.absent)} sub={stats.absent > 0 ? `${pct(stats.absent).toFixed(1)}% of total` : "No absences"} />
+          <MetricCard label="Late Arrivals" value={stats.late} icon={Icons.clock} tone="amber" progress={pct(stats.late)} sub={stats.late > 0 ? `${pct(stats.late).toFixed(1)}% of total` : "No late arrivals"} />
+          <MetricCard label="Total Work Hours" value={fmtHours(stats.totalWorkHours)} icon={Icons.timer} tone="purple" sub={`Avg: ${fmtHours(stats.avgWorkHours)} / employee`} />
+          <MetricCard label="On-Time Arrivals" value={stats.onTime} icon={Icons.trending} tone="green" sub={stats.present > 0 ? `${((stats.onTime / stats.present) * 100).toFixed(1)}% punctuality` : "—"} />
+          {/* NEW: On Leave / Weekly Off / Combo Off / Short Attendance cards */}
+          <MetricCard label="On Leave" value={stats.onLeave} icon={Icons.palm} tone="purple" sub={stats.onLeave > 0 ? `${stats.onLeave} employee${stats.onLeave > 1 ? "s" : ""}` : "None"} />
+          <MetricCard label="Weekly Off" value={stats.weeklyOff} icon={Icons.sun} tone="slate" sub={stats.weeklyOff > 0 ? `${stats.weeklyOff} employee${stats.weeklyOff > 1 ? "s" : ""}` : "None"} />
+          <MetricCard label="Combo Off" value={stats.comboOff} icon={Icons.calendar} tone="slate" sub={stats.comboOff > 0 ? `${stats.comboOff} employee${stats.comboOff > 1 ? "s" : ""}` : "None"} />
+          <MetricCard label="Short Attendance" value={stats.shortAttendance} icon={Icons.warning} tone="amber" sub={stats.shortAttendance > 0 ? "Incomplete shift" : "All complete"} />
+        </div>
 
-                <Grid item xs={12} sm={6} lg={2.4}>
-                  <GradientCard>
-                    <CardContent sx={{ p: 3 }}>
-                      <Stack direction="row" alignItems="center" justifyContent="space-between">
-                        <Box>
-                          <Typography variant="h4" fontWeight="700" sx={{ color: themeColors.textPrimary }}>
-                            {stats.present}
-                          </Typography>
-                          <Typography variant="body2" sx={{ color: themeColors.textSecondary, mt: 0.5, fontWeight: 600 }}>
-                            Present Today
-                          </Typography>
-                          <LinearProgress
-                            variant="determinate"
-                            value={getAttendancePercentage(stats.present)}
-                            sx={{
-                              mt: 1,
-                              bgcolor: alpha('#22c55e', 0.2),
-                              "& .MuiLinearProgress-bar": { bgcolor: '#22c55e' },
-                              borderRadius: '4px',
-                              height: '6px'
-                            }}
-                          />
-                        </Box>
-                        <AnimatedAvatar sx={{ bgcolor: '#22c55e', width: 56, height: 56 }}>
-                          <CheckCircle fontSize="large" />
-                        </AnimatedAvatar>
-                      </Stack>
-                    </CardContent>
-                  </GradientCard>
-                </Grid>
-
-                <Grid item xs={12} sm={6} lg={2.4}>
-                  <GradientCard>
-                    <CardContent sx={{ p: 3 }}>
-                      <Stack direction="row" alignItems="center" justifyContent="space-between">
-                        <Box>
-                          <Typography variant="h4" fontWeight="700" sx={{ color: themeColors.textPrimary }}>
-                            {stats.late}
-                          </Typography>
-                          <Typography variant="body2" sx={{ color: themeColors.textSecondary, mt: 0.5, fontWeight: 600 }}>
-                            Late Arrivals
-                          </Typography>
-                          {stats.late > 0 && (
-                            <Chip
-                              label={`${getAttendancePercentage(stats.late).toFixed(1)}% of total`}
-                              size="small"
-                              sx={{
-                                mt: 1,
-                                bgcolor: '#f59e0b',
-                                color: "#fff",
-                                fontSize: "0.7rem",
-                                fontWeight: 600,
-                              }}
-                            />
-                          )}
-                        </Box>
-                        <AnimatedAvatar sx={{ bgcolor: '#f59e0b', width: 56, height: 56 }}>
-                          <Schedule fontSize="large" />
-                        </AnimatedAvatar>
-                      </Stack>
-                    </CardContent>
-                  </GradientCard>
-                </Grid>
-
-                <Grid item xs={12} sm={6} lg={2.4}>
-                  <GradientCard>
-                    <CardContent sx={{ p: 3 }}>
-                      <Stack direction="row" alignItems="center" justifyContent="space-between">
-                        <Box>
-                          <Typography variant="h4" fontWeight="700" sx={{ color: themeColors.textPrimary }}>
-                            {stats.totalWorkHours}h
-                          </Typography>
-                          <Typography variant="body2" sx={{ color: themeColors.textSecondary, mt: 0.5, fontWeight: 600 }}>
-                            Total Work Hours
-                          </Typography>
-                          <Typography variant="caption" sx={{ color: themeColors.textSecondary, fontWeight: 600 }}>
-                            Avg: {stats.avgWorkHours}h per employee
-                          </Typography>
-                        </Box>
-                        <AnimatedAvatar sx={{ bgcolor: '#06b6d4', width: 56, height: 56 }}>
-                          <Timer fontSize="large" />
-                        </AnimatedAvatar>
-                      </Stack>
-                    </CardContent>
-                  </GradientCard>
-                </Grid>
-
-                <Grid item xs={12} sm={6} lg={2.4}>
-                  <GradientCard>
-                    <CardContent sx={{ p: 3 }}>
-                      <Stack direction="row" alignItems="center" justifyContent="space-between">
-                        <Box>
-                          <Typography variant="h4" fontWeight="700" sx={{ color: themeColors.textPrimary }}>
-                            {stats.onTime}
-                          </Typography>
-                          <Typography variant="body2" sx={{ color: themeColors.textSecondary, mt: 0.5, fontWeight: 600 }}>
-                            On-Time Arrivals
-                          </Typography>
-                          <Typography variant="caption" sx={{ color: '#8b5cf6', fontWeight: 600 }}>
-                            {stats.present > 0 ? ((stats.onTime / stats.present) * 100).toFixed(1) : 0}% punctuality
-                          </Typography>
-                        </Box>
-                        <AnimatedAvatar sx={{ bgcolor: '#8b5cf6', width: 56, height: 56 }}>
-                          <AccessTime fontSize="large" />
-                        </AnimatedAvatar>
-                      </Stack>
-                    </CardContent>
-                  </GradientCard>
-                </Grid>
-              </Grid>
-            </SafeSlide>
-          </Box>
-          {/* Enhanced Filters and Search */}
-          <SafeFade in={animationsReady}>
-            <GradientCard sx={{ mb: 3 }}>
-              <CardContent sx={{ p: 3 }}>
-                <Stack direction={{ xs: "column", md: "row" }} spacing={3} alignItems={{ xs: "stretch", md: "center" }}>
-                  <TextField
-                    fullWidth
-                    placeholder="Search employees by name, email, ID, or department..."
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    InputProps={{
-                      startAdornment: (
-                        <InputAdornment position="start">
-                          <Search sx={{ color: themeColors.textSecondary }} />
-                        </InputAdornment>
-                      ),
-                      sx: {
-                        borderRadius: '8px',
-                        bgcolor: themeColors.cardBg,
-                        color: themeColors.textPrimary
-                      }
-                    }}
-                    sx={{ flex: 1 }}
-                  />
-
-                  <Tabs
-                    value={filterTab}
-                    onChange={(e, newValue) => setFilterTab(newValue)}
-                    sx={{
-                      minHeight: 'auto',
-                      "& .MuiTab-root": {
-                        textTransform: "none",
-                        minWidth: "auto",
-                        px: 2,
-                        py: 1,
-                        color: themeColors.textSecondary,
-                        fontWeight: 600,
-                        borderRadius: '8px',
-                        margin: '0 4px',
-                        minHeight: '40px'
-                      },
-                      "& .Mui-selected": {
-                        color: themeColors.accent,
-                        bgcolor: alpha(themeColors.accent, 0.1),
-                      },
-                      "& .MuiTabs-indicator": {
-                        display: 'none'
-                      }
+        {/* ── Filters ───────────────────────────────────────────────────────── */}
+        <Card style={{ padding: "16px 18px", marginBottom: 16 }}>
+          <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
+            <div style={{ position: "relative", flex: 1, minWidth: 240 }}>
+              <Icon d={Icons.search} size={15} color="#9ca3af" style={{ position: "absolute", left: 12, top: "50%", transform: "translateY(-50%)" }} />
+              <input
+                className="ds-input"
+                style={{ ...inputStyle, paddingLeft: 34 }}
+                placeholder="Search by name, email, ID, or department…"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+              />
+            </div>
+            <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
+              {tabs.map(t => {
+                const active = filterTab === t.id;
+                const c = COLORS[t.tone] || COLORS.slate;
+                return (
+                  <button
+                    key={t.id}
+                    onClick={() => setFilterTab(t.id)}
+                    style={{
+                      ...btnGhost,
+                      height: 32,
+                      padding: "0 12px",
+                      background: active ? c.bg : "#fff",
+                      color: active ? c.text : "#6b7280",
+                      border: `0.5px solid ${active ? c.border : "#e5e7eb"}`,
+                      fontWeight: active ? 600 : 500,
                     }}
                   >
-                    <Tab label={`All (${attendance.length})`} value="all" />
-                    <Tab
-                      label={
-                        <Badge badgeContent={summary.present} color="success" showZero={false}>
-                          <Box sx={{ px: 1 }}>Present</Box>
-                        </Badge>
-                      }
-                      value="present"
-                    />
-                    <Tab
-                      label={
-                        <Badge badgeContent={summary.absent} color="error" showZero={false}>
-                          <Box sx={{ px: 1 }}>Absent</Box>
-                        </Badge>
-                      }
-                      value="absent"
-                    />
-                    <Tab
-                      label={
-                        <Badge badgeContent={summary.late} color="warning" showZero={false}>
-                          <Box sx={{ px: 1 }}>Late</Box>
-                        </Badge>
-                      }
-                      value="late"
-                    />
-                    <Tab
-                      label={
-                        <Badge badgeContent={summary.onTime} color="info" showZero={false}>
-                          <Box sx={{ px: 1 }}>On-Time</Box>
-                        </Badge>
-                      }
-                      value="ontime"
-                    />
-                  </Tabs>
-                </Stack>
-              </CardContent>
-            </GradientCard>
-          </SafeFade>
+                    {t.label}
+                    <span style={{
+                      marginLeft: 6, padding: "1px 6px", borderRadius: 4,
+                      background: active ? c.text : "#f3f4f6",
+                      color: active ? "#fff" : "#6b7280",
+                      fontSize: 10, fontWeight: 600, fontFamily: mono,
+                    }}>
+                      {t.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </Card>
 
-          {/* Enhanced Attendance Table */}
-          <GradientCard>
-            <CardContent sx={{ p: 0 }}>
-              <StyledTableContainer ref={tableContainerRef}>
-                <Table>
-                  <TableHead sx={{ bgcolor: alpha(themeColors.accent, 0.05) }}>
-                    <TableRow>
-                      <TableCell sx={{ fontWeight: 700, color: themeColors.textPrimary, py: 2 }}>Employee Details</TableCell>
-                      <TableCell sx={{ fontWeight: 700, color: themeColors.textPrimary, py: 2 }}>Department</TableCell>
-                      <TableCell sx={{ fontWeight: 700, color: themeColors.textPrimary, py: 2 }}>Status</TableCell>
-                      <TableCell sx={{ fontWeight: 700, color: themeColors.textPrimary, py: 2 }}>Check-In Details</TableCell>
-                      <TableCell sx={{ fontWeight: 700, color: themeColors.textPrimary, py: 2 }}>Check-Out Details</TableCell>
-                      <TableCell sx={{ fontWeight: 700, color: themeColors.textPrimary, py: 2 }}>Work Hours</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {filteredAttendance.map((a, index) => (
-                      <React.Fragment key={a.employee?.id || index}>
-                        <TableRow
-                          hover
-                          sx={{
-                            "&:hover": { bgcolor: themeColors.hoverBg },
-                            cursor: "pointer",
-                            transition: 'all 0.2s ease-in-out'
-                          }}
-                          onClick={() => a.employee?.id && toggleRowExpansion(a.employee.id)}
-                        >
-                          {/* Employee Details Column */}
-                          <TableCell>
-                            <Stack direction="row" alignItems="center" spacing={2}>
-                              <Avatar
-                                sx={{
-                                  bgcolor: getDepartmentColor(a.employee?.department),
-                                  width: 48,
-                                  height: 48,
-                                  fontSize: "0.875rem",
-                                  fontWeight: 600,
-                                }}
-                              >
-                                {getInitials(a.employee?.name)}
-                              </Avatar>
-                              <Box>
-                                <Typography fontWeight={600} sx={{ color: themeColors.textPrimary }}>
-                                  {a.employee?.name || 'N/A'}
-                                </Typography>
-                                <Stack direction="row" alignItems="center" spacing={1}>
-                                  <BadgeIcon fontSize="small" sx={{ color: themeColors.textSecondary }} />
-                                  <Typography variant="body2" sx={{ color: themeColors.textSecondary }}>
-                                    {a.employee?.employeeId || 'N/A'}
-                                  </Typography>
-                                </Stack>
-                                <Stack direction="row" alignItems="center" spacing={1}>
-                                  <Email fontSize="small" sx={{ color: themeColors.textSecondary }} />
-                                  <Typography variant="caption" sx={{ color: themeColors.textSecondary }}>
-                                    {a.employee?.email || 'N/A'}
-                                  </Typography>
-                                </Stack>
-                              </Box>
-                            </Stack>
-                          </TableCell>
-
-                          {/* Department Column */}
-                          <TableCell>
-                            <Chip
-                              label={a.employee?.department || 'N/A'}
-                              size="small"
-                              icon={<Business />}
-                              sx={{
-                                bgcolor: `${getDepartmentColor(a.employee?.department)}20`,
-                                color: getDepartmentColor(a.employee?.department),
-                                fontWeight: 600,
-                                borderRadius: '6px'
-                              }}
-                            />
-                          </TableCell>
-
-                          {/* Status Column */}
-                          <TableCell>
-                            <Stack spacing={1}>
-                              {getStatusChip(a.status, a.isLate)}
-                              {a.isLate && (
-                                <Chip
-                                  label={`${a.lateBy || 0} min late`}
-                                  size="small"
-                                  color="warning"
-                                  variant="outlined"
-                                  icon={<Warning />}
-                                  sx={{ fontWeight: 600, borderRadius: '6px' }}
-                                />
-                              )}
-                            </Stack>
-                          </TableCell>
-
-                          {/* Check-In Details Column */}
-                          <TableCell>
-                            {a.checkIn?.time ? (
-                              <Stack spacing={0.5}>
-                                <Stack direction="row" alignItems="center" spacing={1}>
-                                  <Login fontSize="small" color="success" />
-                                  <Typography variant="body2" fontWeight={500} sx={{ color: themeColors.textPrimary }}>
-                                    {formatTime(a.checkIn.time)}
-                                  </Typography>
-                                </Stack>
-                                <Typography variant="caption" sx={{ color: themeColors.textSecondary }}>
-                                  {formatDateTime(a.checkIn.time).date}
-                                </Typography>
-                                {a.checkIn?.location && (
-                                  <Button
-                                    size="small"
-                                    startIcon={<LocationOn />}
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      openLocationDialog(a);
-                                    }}
-                                    sx={{
-                                      textTransform: "none",
-                                      fontSize: "0.75rem",
-                                      p: 0.5,
-                                      minWidth: "auto",
-                                      color: themeColors.accent,
-                                    }}
-                                  >
-                                    View Location
-                                  </Button>
-                                )}
-                              </Stack>
-                            ) : (
-                              <Typography sx={{ color: themeColors.textSecondary, fontStyle: "italic" }}>
-                                No check-in
-                              </Typography>
-                            )}
-                          </TableCell>
-
-                          {/* Check-Out Details Column */}
-                          <TableCell>
-                            {a.checkOut?.time ? (
-                              <Stack spacing={0.5}>
-                                <Stack direction="row" alignItems="center" spacing={1}>
-                                  <Logout fontSize="small" color="error" />
-                                  <Typography variant="body2" fontWeight={500} sx={{ color: themeColors.textPrimary }}>
-                                    {formatTime(a.checkOut.time)}
-                                  </Typography>
-                                </Stack>
-                                <Typography variant="caption" sx={{ color: themeColors.textSecondary }}>
-                                  {formatDateTime(a.checkOut.time).date}
-                                </Typography>
-                              </Stack>
-                            ) : a.status === "present" ? (
-                              <Stack direction="row" alignItems="center" spacing={1}>
-                                <QueryBuilder fontSize="small" sx={{ color: themeColors.accent }} />
-                                <Typography variant="body2" sx={{ color: themeColors.accent, fontWeight: 500 }}>
-                                  Still Working
-                                </Typography>
-                              </Stack>
-                            ) : (
-                              <Typography sx={{ color: themeColors.textSecondary, fontStyle: "italic" }}>
-                                No check-out
-                              </Typography>
-                            )}
-                          </TableCell>
-
-                          {/* Work Hours Column */}
-                          <TableCell>
-                            <Stack spacing={1}>
-                              <Stack direction="row" alignItems="center" spacing={1}>
-                                <Timer fontSize="small" sx={{ color: themeColors.textSecondary }} />
-                                <Typography fontWeight={500} sx={{ color: themeColors.textPrimary }}>
-                                  {a.workHours > 0 ? `${a.workHours}h` : "0h"}
-                                </Typography>
-                              </Stack>
-                              {a.workHours > 8 && (
-                                <Chip
-                                  label="Overtime"
-                                  size="small"
-                                  color="info"
-                                  variant="outlined"
-                                  icon={<TrendingUp />}
-                                  sx={{ fontWeight: 600, borderRadius: '6px' }}
-                                />
-                              )}
-                            </Stack>
-                          </TableCell>
-                        </TableRow>
-                      </React.Fragment>
+        {/* ── Table ─────────────────────────────────────────────────────────── */}
+        <Card style={{ padding: 0, overflow: "hidden" }}>
+          {loading ? (
+            <div style={{ padding: 60, textAlign: "center" }}>
+              <Spinner size={28} />
+              <div style={{ marginTop: 12, fontSize: 13, color: "#9ca3af" }}>Loading attendance…</div>
+            </div>
+          ) : (
+            <div ref={tableRef} style={{ overflowX: "auto" }}>
+              <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 1100 }}>
+                <thead>
+                  <tr style={{ background: "#fafafa" }}>
+                    {["Employee Details", "Department", "Status", "Check-In", "Check-Out", "Work Hours", "Verification"].map(h => (
+                      <th key={h} style={{
+                        textAlign: "left", padding: "12px 16px", fontSize: 10.5,
+                        fontWeight: 600, textTransform: "uppercase", letterSpacing: "0.06em",
+                        color: "#9ca3af", borderBottom: "0.5px solid #f3f4f6", whiteSpace: "nowrap",
+                      }}>{h}</th>
                     ))}
-                  </TableBody>
-                </Table>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map((a, i) => {
+                    const dc = deptColor(a.employee?.department);
+                    const ci = fmtDateTime(a.checkIn?.time);
+                    const co = fmtDateTime(a.checkOut?.time);
+                    const ciDevice = parseDevice(a.checkIn?.deviceInfo);
+                    const coDevice = parseDevice(a.checkOut?.deviceInfo);
+                    return (
+                      <tr key={a.employee?.id || i}
+                        style={{ borderBottom: "0.5px solid #f3f4f6", transition: "background 0.12s" }}
+                        onMouseEnter={(e) => e.currentTarget.style.background = "#fafafa"}
+                        onMouseLeave={(e) => e.currentTarget.style.background = "transparent"}
+                      >
+                        {/* Employee */}
+                        <td style={{ padding: "14px 16px" }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                            <div style={{
+                              width: 38, height: 38, borderRadius: 10, background: dc,
+                              display: "flex", alignItems: "center", justifyContent: "center",
+                              color: "#fff", fontSize: 12, fontWeight: 700, flexShrink: 0,
+                            }}>
+                              {initials(a.employee?.name)}
+                            </div>
+                            <div style={{ minWidth: 0 }}>
+                              <div style={{ fontSize: 13, fontWeight: 600, color: "#1a1d29", marginBottom: 2, display: "flex", alignItems: "center", gap: 6 }}>
+                                {a.employee?.name || "N/A"}
+                                {/* NEW: role badge */}
+                                {a.employee?.role && (
+                                  <span style={{
+                                    fontSize: 9, fontWeight: 700, textTransform: "uppercase",
+                                    letterSpacing: "0.05em", padding: "1px 5px", borderRadius: 4,
+                                    background: a.employee.role === "hr" ? COLORS.purple?.bg || "#f3e8ff" : "#f3f4f6",
+                                    color: a.employee.role === "hr" ? COLORS.purple?.text || "#7c3aed" : "#6b7280",
+                                  }}>
+                                    {a.employee.role}
+                                  </span>
+                                )}
+                              </div>
+                              <div style={{ fontSize: 11, color: "#9ca3af", display: "flex", alignItems: "center", gap: 4 }}>
+                                <Icon d={Icons.badge} size={11} color="#9ca3af" />
+                                {a.employee?.employeeId || "N/A"}
+                              </div>
+                              <div style={{ fontSize: 11, color: "#9ca3af", display: "flex", alignItems: "center", gap: 4 }}>
+                                <Icon d={Icons.mail} size={11} color="#9ca3af" />
+                                {a.employee?.email || "N/A"}
+                              </div>
+                            </div>
+                          </div>
+                        </td>
 
-                {filteredAttendance.length === 0 && (
-                  <Box sx={{ p: 6, textAlign: "center" }}>
-                    <Search sx={{ fontSize: 64, color: themeColors.textSecondary, mb: 2, opacity: 0.5 }} />
-                    <Typography variant="h6" sx={{ color: themeColors.textSecondary, mb: 1 }}>
-                      No matching records found
-                    </Typography>
-                    <Typography variant="body2" sx={{ color: themeColors.textSecondary }}>
-                      {searchTerm ? 'Try adjusting your search criteria' : 'No attendance data available for the selected filters'}
-                    </Typography>
-                  </Box>
-                )}
-              </StyledTableContainer>
-            </CardContent>
-          </GradientCard>
+                        {/* Department */}
+                        <td style={{ padding: "14px 16px" }}>
+                          <Badge tone="slate">
+                            <span style={{ width: 6, height: 6, borderRadius: "50%", background: dc, display: "inline-block" }} />
+                            {a.employee?.department || "N/A"}
+                          </Badge>
+                        </td>
 
-          {/* Enhanced Location Dialog */}
-          <Dialog
-            open={locationDialogOpen}
-            onClose={() => setLocationDialogOpen(false)}
-            maxWidth="md"
-            fullWidth
-            PaperProps={{
-              sx: {
-                borderRadius: '16px',
-                background: themeColors.cardBg,
-              }
+                        {/* Status */}
+                        <td style={{ padding: "14px 16px" }}>
+                          <div style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: "flex-start" }}>
+                            <StatusBadge status={a.status} isLate={a.isLate} />
+                            {a.isLate && (
+                              <Badge tone="amber">
+                                <Icon d={Icons.warning} size={10} color={COLORS.amber.text} />
+                                {fmtMinutes(a.lateBy)} late
+                              </Badge>
+                            )}
+                            {/* NEW: short attendance badge */}
+                            {a.isShortAttendance && (
+                              <Badge tone="amber">
+                                <Icon d={Icons.warning} size={10} color={COLORS.amber.text} />
+                                Short by {fmtMinutes(a.shortByMinutes)}
+                              </Badge>
+                            )}
+                            {/* NEW: missed checkout */}
+                            {a.missedCheckout && (
+                              <Badge tone="red">
+                                <Icon d={Icons.warning} size={10} color={COLORS.red.text} />
+                                Missed checkout
+                              </Badge>
+                            )}
+                          </div>
+                        </td>
+
+                        {/* Check-In */}
+                        <td style={{ padding: "14px 16px" }}>
+                          {a.checkIn?.time ? (
+                            <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+                              <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 600, color: "#1a1d29", fontFamily: mono }}>
+                                <Icon d={Icons.login} size={13} color={COLORS.green.text} />
+                                {fmtTime(a.checkIn.time)}
+                              </div>
+                              <div style={{ fontSize: 11, color: "#9ca3af" }}>{ci.date}</div>
+                              {a.checkIn?.location && (
+                                <button
+                                  onClick={(e) => { e.stopPropagation(); openLocation(a, "checkIn"); }}
+                                  style={{
+                                    background: "none", border: "none", padding: 0,
+                                    fontSize: 11, color: PRIMARY, fontWeight: 600,
+                                    cursor: "pointer", display: "flex", alignItems: "center", gap: 4,
+                                    fontFamily: font,
+                                  }}
+                                >
+                                  <Icon d={Icons.location} size={11} color={PRIMARY} />
+                                  View Location
+                                </button>
+                              )}
+                              {/* NEW: punched-from + device hint */}
+                              <div style={{ fontSize: 10.5, color: "#9ca3af", display: "flex", alignItems: "center", gap: 4 }}>
+                                <Icon d={a.checkIn?.punchedFrom === "desktop" ? Icons.monitor : Icons.smartphone} size={11} color="#9ca3af" />
+                                {a.checkIn?.punchedFrom || "—"}
+                                {ciDevice?.userAgent && (
+                                  <span title={ciDevice.userAgent}>
+                                    · {ciDevice.platform || "desktop"}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                          ) : (
+                            <span style={{ fontSize: 12, color: "#d1d5db", fontStyle: "italic" }}>No check-in</span>
+                          )}
+                        </td>
+
+                        {/* Check-Out */}
+                        <td style={{ padding: "14px 16px" }}>
+                          {a.checkOut?.time ? (
+                            <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+                              <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 600, color: "#1a1d29", fontFamily: mono }}>
+                                <Icon d={Icons.logout} size={13} color={COLORS.red.text} />
+                                {fmtTime(a.checkOut.time)}
+                              </div>
+                              <div style={{ fontSize: 11, color: "#9ca3af" }}>{co.date}</div>
+                              {/* NEW: check-out location button */}
+                              {a.checkOut?.location && (
+                                <button
+                                  onClick={(e) => { e.stopPropagation(); openLocation(a, "checkOut"); }}
+                                  style={{
+                                    background: "none", border: "none", padding: 0,
+                                    fontSize: 11, color: PRIMARY, fontWeight: 600,
+                                    cursor: "pointer", display: "flex", alignItems: "center", gap: 4,
+                                    fontFamily: font,
+                                  }}
+                                >
+                                  <Icon d={Icons.location} size={11} color={PRIMARY} />
+                                  View Location
+                                </button>
+                              )}
+                              <div style={{ fontSize: 10.5, color: "#9ca3af", display: "flex", alignItems: "center", gap: 4 }}>
+                                <Icon d={a.checkOut?.punchedFrom === "desktop" ? Icons.monitor : Icons.smartphone} size={11} color="#9ca3af" />
+                                {a.checkOut?.punchedFrom || "—"}
+                                {coDevice?.platform && <span>· {coDevice.platform}</span>}
+                              </div>
+                            </div>
+                          ) : a.status === "present" ? (
+                            <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: PRIMARY, fontWeight: 600 }}>
+                              <Icon d={Icons.clock} size={13} color={PRIMARY} />
+                              Still Working
+                            </div>
+                          ) : (
+                            <span style={{ fontSize: 12, color: "#d1d5db", fontStyle: "italic" }}>No check-out</span>
+                          )}
+                        </td>
+
+                        {/* Work Hours */}
+                        <td style={{ padding: "14px 16px" }}>
+                          <div style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: "flex-start" }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 600, color: "#1a1d29", fontFamily: mono }}>
+                              <Icon d={Icons.timer} size={13} color="#9ca3af" />
+                              {fmtHours(a.workHours)}
+                            </div>
+                            {a.workHours > 8 && (
+                              <Badge tone="blue">
+                                <Icon d={Icons.trending} size={10} color={COLORS.blue.text} />
+                                Overtime
+                              </Badge>
+                            )}
+                          </div>
+                        </td>
+
+                        {/* NEW: Verification column */}
+                        <td style={{ padding: "14px 16px" }}>
+                          <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+                            <Badge tone={a.checkIn?.verificationMethod === "GPS" ? "green" : "blue"}>
+                              <Icon d={Icons.shield} size={10} color={a.checkIn?.verificationMethod === "GPS" ? COLORS.green.text : COLORS.blue.text} />
+                              {verificationLabel(a.checkIn?.verificationMethod)}
+                            </Badge>
+                            {a.checkOut?.verificationMethod && a.checkOut.verificationMethod !== a.checkIn?.verificationMethod && (
+                              <Badge tone="blue">
+                                <Icon d={Icons.shield} size={10} color={COLORS.blue.text} />
+                                Out: {verificationLabel(a.checkOut.verificationMethod)}
+                              </Badge>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+
+              {filtered.length === 0 && (
+                <div style={{ padding: 60, textAlign: "center" }}>
+                  <div style={{ display: "inline-flex", marginBottom: 12 }}>
+                    <IconChip tone="slate" size={48}><Icon d={Icons.search} size={22} color="#9ca3af" /></IconChip>
+                  </div>
+                  <div style={{ fontSize: 14, fontWeight: 600, color: "#374151", marginBottom: 4 }}>
+                    No matching records found
+                  </div>
+                  <div style={{ fontSize: 12.5, color: "#9ca3af" }}>
+                    {searchTerm ? "Try adjusting your search criteria" : "No attendance data available for the selected filters"}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </Card>
+      </main>
+
+      {/* ── Location Dialog (horizontal / wide layout) ────────────────────── */}
+      {locationDialogOpen && (
+        <div
+          onClick={closeLocation}
+          style={{
+            position: "fixed", inset: 0, background: "rgba(15, 23, 42, 0.5)",
+            backdropFilter: "blur(2px)", zIndex: 1000,
+            display: "flex", alignItems: "center", justifyContent: "center", padding: 20,
+            opacity: dialogReady ? 1 : 0, transition: "opacity 0.2s ease",
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              background: CARD_BG, borderRadius: 14,
+              width: "100%", maxWidth: 960,          // ← wider, landscape
+              maxHeight: "85vh",                      // ← never exceed viewport height
+              display: "flex", flexDirection: "column",
+              boxShadow: "0 20px 60px rgba(0,0,0,0.2)", overflow: "hidden",
+              transform: dialogReady ? "scale(1)" : "scale(0.96)",
+              transition: "transform 0.2s ease",
             }}
           >
-            <DialogTitle sx={{ borderBottom: `1px solid ${themeColors.border}`, pb: 2 }}>
-              <Stack direction="row" alignItems="center" spacing={1}>
-                <LocationOn sx={{ color: themeColors.accent }} />
-                <Typography variant="h6" sx={{ color: themeColors.textPrimary, fontWeight: 600 }}>
-                  Check-in Location Details
-                </Typography>
-              </Stack>
-            </DialogTitle>
-            <DialogContent sx={{ mt: 2 }}>
-              {selectedEmployee?.checkIn?.location && (
-                <Stack spacing={3}>
-                  <Box>
-                    <Typography variant="subtitle2" sx={{ color: themeColors.accent, mb: 1, fontWeight: 600 }}>
-                      Employee Information
-                    </Typography>
-                    <Typography variant="body1" sx={{ color: themeColors.textPrimary }}>
-                      {selectedEmployee.employee?.name} ({selectedEmployee.employee?.employeeId})
-                    </Typography>
-                  </Box>
-                  <Divider />
-                  <Box>
-                    <Typography variant="subtitle2" sx={{ color: themeColors.accent, mb: 1, fontWeight: 600 }}>
-                      Location Coordinates
-                    </Typography>
-                    <Typography variant="body1" sx={{ fontFamily: "monospace", color: themeColors.textPrimary }}>
-                      Latitude: {selectedEmployee.checkIn.location.latitude}
-                    </Typography>
-                    <Typography variant="body1" sx={{ fontFamily: "monospace", color: themeColors.textPrimary }}>
-                      Longitude: {selectedEmployee.checkIn.location.longitude}
-                    </Typography>
-                  </Box>
-                  <Box>
-                    <Typography variant="subtitle2" sx={{ color: themeColors.accent, mb: 1, fontWeight: 600 }}>
-                      Full Address
-                    </Typography>
-                    <Typography variant="body1" sx={{ color: themeColors.textPrimary }}>
-                      {selectedEmployee.checkIn.location.address}
-                    </Typography>
-                  </Box>
-                  <Box>
-                    <Typography variant="subtitle2" sx={{ color: themeColors.accent, mb: 1, fontWeight: 600 }}>
-                      Check-in Time
-                    </Typography>
-                    <Typography variant="body1" sx={{ color: themeColors.textPrimary }}>
-                      {formatDateTime(selectedEmployee.checkIn.time).date} at{" "}
-                      {formatDateTime(selectedEmployee.checkIn.time).time}
-                    </Typography>
-                  </Box>
-                </Stack>
-              )}
-            </DialogContent>
-            <DialogActions sx={{ p: 3, borderTop: `1px solid ${themeColors.border}` }}>
-              <Button
-                onClick={() => setLocationDialogOpen(false)}
-                sx={{ color: themeColors.textSecondary, borderRadius: '8px' }}
-              >
-                Close
-              </Button>
-              {selectedEmployee?.checkIn?.location && (
-                <ActionButton
-                  variant="contained"
-                  startIcon={<Map />}
-                  component={Link}
-                  href={getGoogleMapsUrl(
-                    selectedEmployee.checkIn.location.latitude,
-                    selectedEmployee.checkIn.location.longitude
+            {/* Dialog Header + toggle */}
+            <div style={{
+              padding: "16px 20px", borderBottom: "0.5px solid #f3f4f6",
+              display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap", flexShrink: 0,
+            }}>
+              <IconChip tone="blue" size={32}>
+                <Icon d={Icons.location} size={16} color={COLORS.blue.text} />
+              </IconChip>
+              <div style={{ fontSize: 15, fontWeight: 600, color: "#1a1d29", flex: 1 }}>
+                {locationMode === "checkIn" ? "Check-in Location" : "Check-out Location"}
+              </div>
+              <div style={{ display: "flex", gap: 4 }}>
+                {["checkIn", "checkOut"].map(m => {
+                  const has = selectedEmployee?.[m]?.location;
+                  const active = locationMode === m;
+                  return (
+                    <button
+                      key={m}
+                      disabled={!has}
+                      onClick={() => setLocationMode(m)}
+                      style={{
+                        ...btnGhost,
+                        height: 28, padding: "0 10px", fontSize: 11,
+                        background: active ? COLORS.blue.bg : "#fff",
+                        color: active ? COLORS.blue.text : (has ? "#6b7280" : "#d1d5db"),
+                        border: `0.5px solid ${active ? COLORS.blue.border : "#e5e7eb"}`,
+                        fontWeight: active ? 600 : 500,
+                        cursor: has ? "pointer" : "not-allowed",
+                        opacity: has ? 1 : 0.6,
+                      }}
+                    >
+                      {m === "checkIn" ? "Check-In" : "Check-Out"}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Dialog Body — two columns side by side */}
+            {activeLoc ? (
+              <div style={{
+                padding: 20, overflowY: "auto", flex: 1,
+                display: "grid",
+                gridTemplateColumns: "1fr 1fr",
+                gap: 24,
+                alignItems: "start",
+              }}>
+                {/* ── LEFT COLUMN ─────────────────────────────────────────── */}
+                <div>
+                  <SectionLabel>Employee Information</SectionLabel>
+                  <div style={{
+                    fontSize: 13, fontWeight: 600, color: "#1a1d29", marginBottom: 4,
+                    display: "flex", alignItems: "center", gap: 6,
+                  }}>
+                    {selectedEmployee.employee?.name}
+                    {selectedEmployee.employee?.role && (
+                      <span style={{
+                        fontSize: 9, fontWeight: 700, textTransform: "uppercase",
+                        letterSpacing: "0.05em", padding: "1px 5px", borderRadius: 4,
+                        background: selectedEmployee.employee.role === "hr"
+                          ? COLORS.purple?.bg || "#f3e8ff" : "#f3f4f6",
+                        color: selectedEmployee.employee.role === "hr"
+                          ? COLORS.purple?.text || "#7c3aed" : "#6b7280",
+                      }}>
+                        {selectedEmployee.employee.role}
+                      </span>
+                    )}
+                  </div>
+                  <div style={{ fontSize: 12, color: "#6b7280", fontFamily: mono }}>
+                    {selectedEmployee.employee?.employeeId} · {selectedEmployee.employee?.department}
+                  </div>
+
+                  {/* Matched location + distance */}
+                  {(activeLoc.matchedLocationName || activeLoc.distanceFromOffice != null) && (
+                    <div style={{
+                      marginTop: 16, padding: 12, background: "#f8fafc",
+                      borderRadius: 10, border: "0.5px solid #e5e7eb",
+                    }}>
+                      {activeLoc.matchedLocationName && (
+                        <div style={{
+                          fontSize: 12.5, color: "#1a1d29", fontWeight: 600,
+                          display: "flex", alignItems: "center", gap: 6,
+                        }}>
+                          <Icon d={Icons.location} size={13} color={PRIMARY} />
+                          Matched: {activeLoc.matchedLocationName}
+                        </div>
+                      )}
+                      {activeLoc.distanceFromOffice != null && (
+                        <div style={{ fontSize: 11.5, color: "#6b7280", marginTop: 4 }}>
+                          Distance from office: <strong>{activeLoc.distanceFromOffice} m</strong>
+                          {activeLoc.distanceFromOffice <= 100 && (
+                            <span style={{ color: COLORS.green.text, marginLeft: 6 }}>✓ Within geofence</span>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   )}
+
+                  <div style={{ marginTop: 20 }}>
+                    <SectionLabel>Location Coordinates</SectionLabel>
+                    <InfoRow label="Latitude" value={activeLoc.latitude ?? "—"} isMono />
+                    <InfoRow label="Longitude" value={activeLoc.longitude ?? "—"} isMono />
+                  </div>
+
+                  <div style={{ marginTop: 20 }}>
+                    <SectionLabel>{locationMode === "checkIn" ? "Check-in" : "Check-out"} Time</SectionLabel>
+                    <div style={{ fontSize: 12.5, color: "#374151" }}>
+                      {fmtDate(selectedEmployee?.[locationMode]?.time)} at {fmtTime(selectedEmployee?.[locationMode]?.time)}
+                    </div>
+                    {selectedEmployee?.[locationMode]?.rawTime && (
+                      <div style={{ fontSize: 11, color: "#9ca3af", fontFamily: mono, marginTop: 4 }}>
+                        Raw: {selectedEmployee[locationMode].rawTime}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* ── RIGHT COLUMN ────────────────────────────────────────── */}
+                <div>
+                  <SectionLabel>Full Address</SectionLabel>
+                  <div style={{
+                    fontSize: 12.5, color: "#374151", lineHeight: 1.5,
+                    padding: 12, background: "#f9fafb", borderRadius: 10,
+                    border: "0.5px solid #f3f4f6",
+                  }}>
+                    {activeLoc.address || "—"}
+                  </div>
+
+                  <div style={{ marginTop: 20 }}>
+                    <SectionLabel>Verification Details</SectionLabel>
+                    <InfoRow label="Method" value={verificationLabel(selectedEmployee?.[locationMode]?.verificationMethod)} />
+                    <InfoRow label="Punched From" value={selectedEmployee?.[locationMode]?.punchedFrom || "—"} />
+                    {(() => {
+                      const dev = parseDevice(selectedEmployee?.[locationMode]?.deviceInfo);
+                      if (!dev) return null;
+                      const summary = dev.raw
+                        ? dev.raw
+                        : [dev.platform, dev.language, dev.timezone, dev.screenResolution]
+                          .filter(Boolean).join(" · ");
+                      return summary ? <InfoRow label="Device" value={summary} /> : null;
+                    })()}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div style={{ padding: 40, textAlign: "center", color: "#9ca3af", fontSize: 13, flex: 1 }}>
+                No location data available for this {locationMode === "checkIn" ? "check-in" : "check-out"}.
+              </div>
+            )}
+
+            {/* Dialog Footer */}
+            <div style={{
+              padding: "14px 20px", borderTop: "0.5px solid #f3f4f6",
+              display: "flex", justifyContent: "flex-end", gap: 10, flexShrink: 0,
+            }}>
+              <button className="ds-btn-ghost" style={btnGhost} onClick={closeLocation}>
+                Close
+              </button>
+              {activeLoc?.latitude != null && activeLoc?.longitude != null && (
+                <a
+                  className="ds-btn-primary"
+                  style={{ ...btnPrimary, textDecoration: "none" }}
+                  href={gmapsUrl(activeLoc.latitude, activeLoc.longitude)}
                   target="_blank"
-                  sx={{ bgcolor: themeColors.accent, color: "#fff" }}
+                  rel="noopener noreferrer"
                 >
+                  <Icon d={Icons.map} size={13} color="#fff" />
                   Open in Google Maps
-                </ActionButton>
+                </a>
               )}
-            </DialogActions>
-          </Dialog>
-        </Box>
-      </Box>
-    </Box>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
   );
 };
 

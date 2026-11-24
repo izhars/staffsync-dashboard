@@ -1,151 +1,184 @@
-import React, { useEffect, useState, useContext } from 'react';
+// src/pages/HRFeedbackDashboard.js
+import React, { useEffect, useState, useContext, useCallback, useMemo } from 'react';
 import FeedbackApi from '../api/FeedbackApi';
-import Sidebar from '../component/Sidebar';
-import Navbar from '../component/Navbar';
 import { AdminContext } from '../context/AdminContext';
-import { useTheme } from '../context/ThemeContext';
+import {
+  GlobalStyles, Card, Badge, IconChip, Spinner,
+  PAGE_BG, CARD_BG, PRIMARY, COLORS, font, mono,
+  btnGhost, btnPrimary, inputStyle, selectStyle,
+} from '../designSystem';
 
+// ─── Inline SVG Icons ────────────────────────────────────────────────────────
+const Icon = ({ d, size = 16, color = "currentColor", style }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
+    stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"
+    style={{ flexShrink: 0, ...style }}>
+    {Array.isArray(d) ? d.map((p, i) => <path key={i} d={p} />) : <path d={d} />}
+  </svg>
+);
+
+const Icons = {
+  message: ["M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"],
+  chart: ["M18 20V10", "M12 20V4", "M6 20v-6"],
+  clipboard: ["M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2", "M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"],
+  download: ["M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4", "M7 10l5 5 5-5", "M12 15V3"],
+  refresh: ["M23 4v6h-6", "M1 20v-6h6", "M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"],
+  warning: ["M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z", "M12 9v4", "M12 17h.01"],
+  search: "M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z",
+  trash: ["M3 6h18", "M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6", "M10 11v6M14 11v6"],
+  check: "M20 6L9 17l-5-5",
+  cancel: "M18 6L6 18M6 6l12 12",
+  inbox: ["M22 12h-6l-2 3h-4l-2-3H2", "M5.45 5.11L2 12v6a2 2 0 002 2h16a2 2 0 002-2v-6l-3.45-6.89A2 2 0 0016.76 4H7.24a2 2 0 00-1.79 1.11z"],
+  calendar: "M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z",
+  user: ["M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2", "M12 11a4 4 0 100-8 4 4 0 000 8z"],
+  tag: ["M20.59 13.41l-7.17 7.17a2 2 0 01-2.83 0L2 12V2h10l8.59 8.59a2 2 0 010 2.82z", "M7 7h.01"],
+  send: ["M22 2L11 13", "M22 2l-7 20-4-9-9-4 20-7z"],
+  smile: ["M12 2a10 10 0 100 20 10 10 0 000-20z", "M8 14s1.5 2 4 2 4-2 4-2", "M9 9h.01", "M15 9h.01"],
+  frown: ["M12 2a10 10 0 100 20 10 10 0 000-20z", "M16 16s-1.5-2-4-2-4 2-4 2", "M9 9h.01", "M15 9h.01"],
+  meh: ["M12 2a10 10 0 100 20 10 10 0 000-20z", "M8 15h8", "M9 9h.01", "M15 9h.01"],
+};
+
+// ─── Constants ──────────────────────────────────────────────────────────────
+const SENTIMENT_TONE = { positive: 'green', negative: 'red', neutral: 'amber' };
+
+const SENTIMENT_LABEL = { positive: 'Positive', negative: 'Negative', neutral: 'Neutral' };
+
+const CATEGORY_OPTIONS = [
+  { value: 'work_environment', label: 'Work Environment' },
+  { value: 'management', label: 'Management' },
+  { value: 'benefits', label: 'Benefits' },
+  { value: 'other', label: 'Other' },
+];
+
+const TABS = [
+  { id: 'feedbacks', label: 'Feedbacks', icon: Icons.message },
+  { id: 'summary', label: 'Summary', icon: Icons.clipboard },
+  { id: 'analytics', label: 'Analytics', icon: Icons.chart },
+];
+
+// ─── Helpers ────────────────────────────────────────────────────────────────
+const fmtDateTime = (iso) => {
+  if (!iso) return '—';
+  try {
+    return new Date(iso).toLocaleDateString('en-US', {
+      year: 'numeric', month: 'long', day: 'numeric',
+      hour: '2-digit', minute: '2-digit',
+    });
+  } catch { return '—'; }
+};
+
+const fmtDate = (iso) => {
+  if (!iso) return '—';
+  try {
+    return new Date(iso).toLocaleDateString('en-US', {
+      weekday: 'short', month: 'short', day: 'numeric',
+    });
+  } catch { return '—'; }
+};
+
+const categoryLabel = (c) => {
+  if (!c) return '—';
+  return c.replace('_', ' ').replace(/\b\w/g, ch => ch.toUpperCase());
+};
+
+// ─── Main Component ─────────────────────────────────────────────────────────
 const HRFeedbackDashboard = () => {
-  // State management
+  const { admin, loading: adminLoading } = useContext(AdminContext) || {};
+
   const [feedbacks, setFeedbacks] = useState([]);
-  const [pagination, setPagination] = useState({
-    total: 0,
-    page: 1,
-    pages: 1,
-    count: 0
-  });
+  const [pagination, setPagination] = useState({ total: 0, page: 1, pages: 1, count: 0 });
   const [summary, setSummary] = useState(null);
   const [analytics, setAnalytics] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [activeTab, setActiveTab] = useState('feedbacks');
-  const [filters, setFilters] = useState({
-    category: '',
-    start: '',
-    end: '',
-    page: 1,
-    limit: 10
-  });
+  const [filters, setFilters] = useState({ category: '', start: '', end: '', page: 1, limit: 10 });
   const [responseMessage, setResponseMessage] = useState('');
   const [respondingTo, setRespondingTo] = useState(null);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  
-  // Get theme from context
-  const { isDarkMode } = useTheme();
-  const { admin, loading: adminLoading } = useContext(AdminContext) || {};
+  const [responding, setResponding] = useState(false);
+  const [error, setError] = useState(null);
+  const [success, setSuccess] = useState(null);
 
-  // Theme colors configuration
-  const themeColors = {
-    background: isDarkMode ? "#0f172a" : "#f8f9fa",
-    cardBg: isDarkMode ? "#1e293b" : "white",
-    textPrimary: isDarkMode ? "#e2e8f0" : "#1e293b",
-    textSecondary: isDarkMode ? "#94a3b8" : "#64748b",
-    border: isDarkMode ? "#334155" : "#e2e8f0",
-    accent: isDarkMode ? "#3b82f6" : "#2563eb",
-    success: '#10b981',
-    warning: '#f59e0b',
-    error: '#ef4444'
-  };
-
-  // Fetch all data
-  const fetchAllData = async () => {
+  // ─── Fetch ────────────────────────────────────────────────────────────────
+  const fetchAllData = useCallback(async () => {
     setLoading(true);
+    setError(null);
     try {
       const [feedbacksRes, summaryRes, analyticsRes] = await Promise.all([
         FeedbackApi.getAllFeedbacks(filters),
         FeedbackApi.getFeedbackSummary(),
-        FeedbackApi.getFeedbackAnalytics({
-          start: filters.start,
-          end: filters.end
-        })
+        FeedbackApi.getFeedbackAnalytics({ start: filters.start, end: filters.end }),
       ]);
 
-      const {
-        feedbacks = [],
-        count = 0,
-        total = 0,
-        page = 1,
-        pages = 1
-      } = feedbacksRes?.data || {};
-
+      const { feedbacks = [], count = 0, total = 0, page = 1, pages = 1 } = feedbacksRes?.data || {};
       setFeedbacks(feedbacks);
       setPagination({ count, total, page, pages });
 
-      // Summary
       const summaryData = summaryRes?.data?.summary || [];
       const totalFeedbacks = summaryRes?.data?.total || 0;
       setSummary({ summaryData, totalFeedbacks });
 
-      // Analytics
       const sentimentData = analyticsRes?.data?.sentiment || {};
       const dailyTrendData = analyticsRes?.data?.dailyTrend || [];
       setAnalytics({ sentimentData, dailyTrendData });
     } catch (err) {
       console.error("❌ Error fetching data:", err);
-      alert("Failed to load dashboard data");
+      setError("Failed to load dashboard data");
     } finally {
       setLoading(false);
     }
+  }, [filters]);
+
+  useEffect(() => { fetchAllData(); }, [filters.page, filters.limit]); // eslint-disable-line
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    await fetchAllData();
+    setTimeout(() => setRefreshing(false), 800);
   };
 
-  useEffect(() => {
-    fetchAllData();
-  }, [filters.page, filters.limit]);
-
-  // Filter and response handlers
+  // ─── Handlers ─────────────────────────────────────────────────────────────
   const handleFilterChange = (key, value) => {
     setFilters(prev => ({ ...prev, [key]: value, page: 1 }));
   };
 
-  const applyDateFilter = () => {
-    fetchAllData();
-  };
-
-  const sidebarWidth = sidebarCollapsed ? "80px" : "280px";
-
-  const handleMenuToggle = () => {
-    setSidebarCollapsed(prev => !prev);
-  };
+  const applyDateFilter = () => { fetchAllData(); };
 
   const clearFilters = () => {
-    setFilters({
-      category: '',
-      start: '',
-      end: '',
-      page: 1,
-      limit: 10
-    });
+    setFilters({ category: '', start: '', end: '', page: 1, limit: 10 });
   };
 
   const handleRespond = async (feedbackId) => {
     if (!responseMessage.trim()) {
-      alert('Please enter a response message');
+      setError('Please enter a response message');
       return;
     }
-
+    setResponding(true);
+    setError(null);
     try {
       await FeedbackApi.respondToFeedback(feedbackId, responseMessage);
-      alert('Response submitted successfully!');
+      setSuccess('Response submitted successfully!');
+      setTimeout(() => setSuccess(null), 3000);
       setResponseMessage('');
       setRespondingTo(null);
       fetchAllData();
     } catch (err) {
       console.error('Error responding to feedback:', err);
-      alert('Failed to submit response');
+      setError('Failed to submit response');
+    } finally {
+      setResponding(false);
     }
   };
 
   const handleExport = async (format) => {
     try {
       const response = await FeedbackApi.exportFeedbacks(format, {
-        category: filters.category,
-        start: filters.start,
-        end: filters.end
+        category: filters.category, start: filters.start, end: filters.end,
       });
-
       const blob = new Blob([response.data], {
         type: format === 'xlsx'
           ? 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-          : 'text/csv'
+          : 'text/csv',
       });
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -155,1086 +188,664 @@ const HRFeedbackDashboard = () => {
       link.click();
       document.body.removeChild(link);
       window.URL.revokeObjectURL(url);
-
-      alert(`Export completed! Downloaded as ${format.toUpperCase()}`);
+      setSuccess(`Exported as ${format.toUpperCase()}`);
+      setTimeout(() => setSuccess(null), 3000);
     } catch (err) {
       console.error('Export failed:', err);
-      alert('Export failed');
+      setError('Export failed');
     }
   };
 
-  // Enhanced Styles with dark mode support
-  const styles = {
-    container: {
-      padding: '24px',
-      background: isDarkMode 
-        ? 'linear-gradient(135deg, #0f172a 0%, #1e293b 100%)' 
-        : 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-      minHeight: '100vh',
-      fontFamily: "'Inter', 'Segoe UI', 'Roboto', sans-serif"
-    },
+  // ─── Derived ──────────────────────────────────────────────────────────────
+  const hasActiveFilters = !!(filters.category || filters.start || filters.end);
 
-    innerContainer: {
-      maxWidth: '1400px',
-      margin: '0 auto',
-      background: isDarkMode ? 'rgba(30, 41, 59, 0.95)' : 'rgba(255, 255, 255, 0.95)',
-      borderRadius: '20px',
-      padding: '32px',
-      backdropFilter: 'blur(20px)',
-      boxShadow: isDarkMode 
-        ? '0 25px 50px -12px rgba(0, 0, 0, 0.5)' 
-        : '0 25px 50px -12px rgba(0, 0, 0, 0.25)'
-    },
+  const sentimentCounts = useMemo(() => {
+    const counts = { positive: 0, negative: 0, neutral: 0 };
+    feedbacks.forEach(f => {
+      if (counts[f.sentiment] !== undefined) counts[f.sentiment]++;
+    });
+    return counts;
+  }, [feedbacks]);
 
-    header: {
-      display: 'flex',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      marginBottom: '32px',
-      paddingBottom: '24px',
-      borderBottom: `2px solid ${themeColors.border}`,
-    },
-
-    title: {
-      fontSize: '2.5rem',
-      fontWeight: '800',
-      margin: 0,
-      background: 'linear-gradient(90deg, #4f46e5, #7c3aed)',
-      WebkitBackgroundClip: 'text',
-      WebkitTextFillColor: 'transparent',
-      backgroundClip: 'text'
-    },
-
-    exportButtons: {
-      display: 'flex',
-      gap: '12px'
-    },
-
-    primaryButton: {
-      padding: '12px 24px',
-      background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-      color: '#fff',
-      border: 'none',
-      borderRadius: '12px',
-      cursor: 'pointer',
-      fontSize: '14px',
-      fontWeight: '600',
-      transition: 'all 0.3s ease',
-      boxShadow: '0 4px 15px rgba(102, 126, 234, 0.4)',
-      textShadow: '0 1px 2px rgba(0, 0, 0, 0.25)',
-    },
-
-    secondaryButton: {
-      padding: '12px 24px',
-      background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-      color: '#fff',
-      border: 'none',
-      borderRadius: '12px',
-      cursor: 'pointer',
-      fontSize: '14px',
-      fontWeight: '600',
-      transition: 'all 0.3s ease',
-      boxShadow: '0 4px 15px rgba(16, 185, 129, 0.4)',
-      textShadow: '0 1px 2px rgba(0, 0, 0, 0.25)',
-    },
-
-    card: {
-      background: themeColors.cardBg,
-      padding: '28px',
-      borderRadius: '16px',
-      boxShadow: isDarkMode 
-        ? '0 10px 25px -5px rgba(0, 0, 0, 0.3)' 
-        : '0 10px 25px -5px rgba(0, 0, 0, 0.1)',
-      marginBottom: '24px',
-      border: `1px solid ${themeColors.border}`,
-      transition: 'all 0.3s ease'
-    },
-
-    filterGrid: {
-      display: 'grid',
-      gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))',
-      gap: '20px',
-      marginBottom: '24px',
-      alignItems: 'end'
-    },
-
-    inputGroup: {
-      display: 'flex',
-      flexDirection: 'column'
-    },
-
-    label: {
-      display: 'block',
-      marginBottom: '8px',
-      fontWeight: '600',
-      fontSize: '14px',
-      color: themeColors.textPrimary
-    },
-
-    input: {
-      padding: '12px 16px',
-      border: `2px solid ${themeColors.border}`,
-      borderRadius: '10px',
-      fontSize: '14px',
-      transition: 'all 0.3s ease',
-      background: themeColors.cardBg,
-      color: themeColors.textPrimary,
-      ':focus': {
-        borderColor: '#667eea',
-        boxShadow: '0 0 0 3px rgba(102, 126, 234, 0.1)',
-        outline: 'none'
-      }
-    },
-
-    select: {
-      padding: '12px 16px',
-      border: `2px solid ${themeColors.border}`,
-      borderRadius: '10px',
-      fontSize: '14px',
-      background: themeColors.cardBg,
-      color: themeColors.textPrimary,
-      cursor: 'pointer',
-      transition: 'all 0.3s ease'
-    },
-
-    tabContainer: {
-      display: 'flex',
-      gap: '4px',
-      marginBottom: '24px',
-      background: isDarkMode ? '#334155' : '#f3f4f6',
-      padding: '4px',
-      borderRadius: '12px'
-    },
-
-    tab: {
-      padding: '12px 24px',
-      border: 'none',
-      borderRadius: '8px',
-      backgroundColor: 'transparent',
-      cursor: 'pointer',
-      fontWeight: '600',
-      fontSize: '14px',
-      color: themeColors.textSecondary,
-      transition: 'all 0.3s ease',
-      minWidth: '120px'
-    },
-
-    activeTab: {
-      padding: '12px 24px',
-      border: 'none',
-      borderRadius: '8px',
-      background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-      color: 'white',
-      cursor: 'pointer',
-      fontWeight: '600',
-      fontSize: '14px',
-      boxShadow: '0 4px 15px rgba(102, 126, 234, 0.4)',
-      minWidth: '120px'
-    },
-
-    feedbackCard: {
-      background: themeColors.cardBg,
-      padding: '24px',
-      borderRadius: '12px',
-      boxShadow: isDarkMode 
-        ? '0 4px 6px -1px rgba(0, 0, 0, 0.3)' 
-        : '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
-      marginBottom: '16px',
-      borderLeft: '4px solid #667eea',
-      transition: 'all 0.3s ease',
-      ':hover': {
-        transform: 'translateY(-2px)',
-        boxShadow: isDarkMode 
-          ? '0 10px 25px -5px rgba(0, 0, 0, 0.4)' 
-          : '0 10px 25px -5px rgba(0, 0, 0, 0.1)'
-      }
-    },
-
-    userInfo: {
-      fontWeight: '600',
-      marginBottom: '12px',
-      fontSize: '16px',
-      color: themeColors.textPrimary
-    },
-
-    category: {
-      display: 'inline-block',
-      padding: '4px 12px',
-      backgroundColor: isDarkMode ? '#3730a3' : '#ede9fe',
-      color: isDarkMode ? '#c7d2fe' : '#7c3aed',
-      borderRadius: '6px',
-      fontSize: '12px',
-      fontWeight: '600',
-      marginBottom: '12px'
-    },
-
-    messageBox: {
-      background: isDarkMode 
-        ? 'linear-gradient(135deg, #1e293b 0%, #334155 100%)' 
-        : 'linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%)',
-      padding: '16px',
-      borderRadius: '10px',
-      marginBottom: '12px',
-      fontSize: '14px',
-      lineHeight: '1.6',
-      border: `1px solid ${themeColors.border}`,
-      color: themeColors.textPrimary
-    },
-
-    timestamp: {
-      fontSize: '12px',
-      color: themeColors.textSecondary,
-      fontWeight: '500'
-    },
-
-    sentimentBadge: {
-      positive: {
-        display: 'inline-block',
-        padding: '6px 12px',
-        borderRadius: '20px',
-        fontSize: '12px',
-        fontWeight: '700',
-        backgroundColor: isDarkMode ? '#065f46' : '#d1fae5',
-        color: isDarkMode ? '#a7f3d0' : '#065f46',
-        marginLeft: '12px'
-      },
-      negative: {
-        display: 'inline-block',
-        padding: '6px 12px',
-        borderRadius: '20px',
-        fontSize: '12px',
-        fontWeight: '700',
-        backgroundColor: isDarkMode ? '#991b1b' : '#fee2e2',
-        color: isDarkMode ? '#fca5a5' : '#991b1b',
-        marginLeft: '12px'
-      },
-      neutral: {
-        display: 'inline-block',
-        padding: '6px 12px',
-        borderRadius: '20px',
-        fontSize: '12px',
-        fontWeight: '700',
-        backgroundColor: isDarkMode ? '#92400e' : '#fef3c7',
-        color: isDarkMode ? '#fcd34d' : '#92400e',
-        marginLeft: '12px'
-      }
-    },
-
-    responseBox: {
-      marginTop: '16px',
-      padding: '16px',
-      background: isDarkMode 
-        ? 'linear-gradient(135deg, #064e3b 0%, #065f46 100%)' 
-        : 'linear-gradient(135deg, #ecfdf5 0%, #f0fdf4 100%)',
-      borderRadius: '10px',
-      borderLeft: '4px solid #10b981'
-    },
-
-    responseTitle: {
-      fontWeight: '700',
-      fontSize: '14px',
-      color: isDarkMode ? '#a7f3d0' : '#065f46',
-      marginBottom: '8px'
-    },
-
-    responseMessage: {
-      fontSize: '14px',
-      color: isDarkMode ? '#d1fae5' : '#064e3b',
-      lineHeight: '1.5'
-    },
-
-    textarea: {
-      width: '100%',
-      minHeight: '100px',
-      padding: '12px',
-      border: `2px solid ${themeColors.border}`,
-      borderRadius: '10px',
-      fontSize: '14px',
-      marginBottom: '12px',
-      resize: 'vertical',
-      fontFamily: 'inherit',
-      transition: 'border-color 0.3s ease',
-      background: themeColors.cardBg,
-      color: themeColors.textPrimary
-    },
-
-    pagination: {
-      display: 'flex',
-      justifyContent: 'center',
-      alignItems: 'center',
-      gap: '16px',
-      marginTop: '32px'
-    },
-
-    paginationButton: {
-      padding: '10px 20px',
-      background: themeColors.cardBg,
-      border: `2px solid ${themeColors.border}`,
-      borderRadius: '10px',
-      cursor: 'pointer',
-      fontSize: '14px',
-      fontWeight: '600',
-      color: themeColors.textPrimary,
-      transition: 'all 0.3s ease'
-    },
-
-    paginationButtonActive: {
-      padding: '10px 20px',
-      background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-      border: '2px solid transparent',
-      borderRadius: '10px',
-      cursor: 'pointer',
-      fontSize: '14px',
-      fontWeight: '600',
-      color: 'white'
-    },
-
-    paginationInfo: {
-      fontSize: '14px',
-      fontWeight: '600',
-      color: themeColors.textPrimary
-    },
-
-    statsGrid: {
-      display: 'grid',
-      gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-      gap: '20px',
-      marginBottom: '32px'
-    },
-
-    statCard: {
-      textAlign: 'center',
-      padding: '24px',
-      borderRadius: '16px',
-      color: 'white',
-      position: 'relative',
-      overflow: 'hidden'
-    },
-
-    statNumber: {
-      fontSize: '3rem',
-      fontWeight: '800',
-      marginBottom: '8px'
-    },
-
-    statLabel: {
-      fontSize: '14px',
-      fontWeight: '600',
-      opacity: 0.9
-    },
-
-    table: {
-      width: '100%',
-      borderCollapse: 'collapse',
-      marginTop: '16px'
-    },
-
-    tableHeader: {
-      background: isDarkMode 
-        ? 'linear-gradient(135deg, #334155 0%, #475569 100%)' 
-        : 'linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%)',
-      fontWeight: '600'
-    },
-
-    tableCell: {
-      padding: '12px 16px',
-      textAlign: 'left',
-      borderBottom: `1px solid ${themeColors.border}`,
-      color: themeColors.textPrimary
-    },
-
-    tableCellCenter: {
-      padding: '12px 16px',
-      textAlign: 'center',
-      borderBottom: `1px solid ${themeColors.border}`,
-      color: themeColors.textPrimary
-    },
-
-    noData: {
-      textAlign: 'center',
-      padding: '60px 20px',
-      color: themeColors.textSecondary,
-      fontSize: '16px'
-    },
-
-    loadingOverlay: {
-      position: 'relative',
-      minHeight: '400px'
-    },
-
-    loadingSpinner: {
-      position: 'absolute',
-      top: '50%',
-      left: '50%',
-      transform: 'translate(-50%, -50%)',
-      display: 'flex',
-      flexDirection: 'column',
-      alignItems: 'center',
-      justifyContent: 'center',
-      zIndex: 10,
-      background: isDarkMode ? 'rgba(30, 41, 59, 0.95)' : 'rgba(255, 255, 255, 0.95)',
-      padding: '40px',
-      borderRadius: '20px',
-      boxShadow: isDarkMode 
-        ? '0 10px 25px -5px rgba(0, 0, 0, 0.4)' 
-        : '0 10px 25px -5px rgba(0, 0, 0, 0.1)'
-    },
-
-    spinnerIcon: {
-      width: '50px',
-      height: '50px',
-      border: `5px solid ${isDarkMode ? '#334155' : '#f3f4f6'}`,
-      borderTop: '5px solid #667eea',
-      borderRadius: '50%',
-      animation: 'spin 1s linear infinite',
-      marginBottom: '16px'
-    },
-
-    loadingText: {
-      fontSize: '16px',
-      fontWeight: '600',
-      color: themeColors.textPrimary
-    }
-  };
-
-  // Loading Component that overlays the content
-  const LoadingOverlay = () => (
-    <div style={styles.loadingOverlay}>
-      <div style={styles.loadingSpinner}>
-        <div style={styles.spinnerIcon}></div>
-        <div style={styles.loadingText}>Loading Dashboard...</div>
+  // ─── Guards ───────────────────────────────────────────────────────────────
+  if (adminLoading) {
+    return (
+      <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: PAGE_BG }}>
+        <GlobalStyles />
+        <Spinner size={30} />
       </div>
-    </div>
-  );
+    );
+  }
+
+  if (!admin || !admin.role) {
+    return (
+      <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: PAGE_BG }}>
+        <GlobalStyles />
+        <div style={{ background: CARD_BG, padding: 40, borderRadius: 12, textAlign: "center", border: "0.5px solid #f3f4f6", maxWidth: 340 }}>
+          <IconChip tone="red" size={44}>
+            <Icon d={Icons.warning} size={22} color={COLORS.red.text} />
+          </IconChip>
+          <h2 style={{ margin: "16px 0 6px 0", fontSize: 18, fontWeight: 700, color: "#1a1d29" }}>Access denied</h2>
+          <p style={{ color: "#6b7280", fontSize: 13, margin: 0 }}>You are not authorized to access this page.</p>
+        </div>
+      </div>
+    );
+  }
+
+  // ─── Render ───────────────────────────────────────────────────────────────
+  const metrics = [
+    { label: 'Total feedbacks', value: pagination.total || 0, icon: Icons.message, tone: 'blue', trend: 'All', sub: 'All records' },
+    { label: 'Positive', value: sentimentCounts.positive, icon: Icons.smile, tone: 'green', trend: 'Good', sub: 'On this page' },
+    { label: 'Negative', value: sentimentCounts.negative, icon: Icons.frown, tone: 'red', trend: 'Alert', sub: 'On this page' },
+    { label: 'Neutral', value: sentimentCounts.neutral, icon: Icons.meh, tone: 'amber', trend: 'Mid', sub: 'On this page' },
+  ];
 
   return (
-    <div style={{
-      display: "flex",
-      height: "100vh",
-      backgroundColor: themeColors.background,
-      color: themeColors.textPrimary
-    }}>
-      <Sidebar
-        isCollapsed={sidebarCollapsed}
-        onToggle={handleMenuToggle}
-        isDarkMode={isDarkMode}
-      />
+    <div className="ds-root" style={{ minHeight: "100vh", background: PAGE_BG, fontFamily: font }}>
+      <GlobalStyles />
 
-      <div style={{
-        flex: 1,
-        display: "flex",
-        flexDirection: "column",
-        marginLeft: sidebarWidth,
-        backgroundColor: themeColors.background
-      }}>
-        <Navbar
-          onMenuClick={handleMenuToggle}
-          isCollapsed={sidebarCollapsed}
-          isDarkMode={isDarkMode}
-          admin={admin}
-        />
-
-        {/* Main content - Shows loading overlay when loading */}
-        <main
+      {/* ── Sticky wrapper — full-width, PAGE_BG so scrolled content is hidden ── */}
+      <div
+        style={{
+          position: 'sticky',
+          top: 0,
+          zIndex: 10,
+          background: PAGE_BG,
+          padding: '12px 12px 0',
+        }}
+      >
+        {/* Inner rounded card */}
+        <div
           style={{
-            flex: 1,
-            overflow: 'auto',
-            padding: '30px',
-            paddingTop: '94px',
-            transition: 'all 0.3s ease',
-            position: 'relative'
+            background: CARD_BG,
+            border: '0.5px solid #f3f4f6',
+            borderRadius: 14,
+            boxShadow: '0 1px 3px rgba(15,23,42,0.04), 0 8px 24px rgba(15,23,42,0.04)',
           }}
         >
-          {/* Show loading overlay only when loading AND no data exists yet */}
-          {loading && !feedbacks.length && <LoadingOverlay />}
-
-          {/* Content - Always rendered but may be overlaid */}
-          <div style={{ opacity: loading && !feedbacks.length ? 0.3 : 1 }}>
-            <div style={styles.header}>
-              <h1 style={styles.title}>HR Feedback Dashboard</h1>
-              <div style={styles.exportButtons}>
-                <button
-                  style={styles.primaryButton}
-                  onClick={() => handleExport('csv')}
-                  disabled={loading}
-                  onMouseEnter={(e) => {
-                    if (!loading) {
-                      e.target.style.transform = 'translateY(-2px)';
-                      e.target.style.boxShadow = '0 8px 25px rgba(102, 126, 234, 0.6)';
-                    }
-                  }}
-                  onMouseLeave={(e) => {
-                    if (!loading) {
-                      e.target.style.transform = 'translateY(0)';
-                      e.target.style.boxShadow = '0 4px 15px rgba(102, 126, 234, 0.4)';
-                    }
-                  }}
-                >
-                  📊 Export CSV
-                </button>
-                <button
-                  style={styles.secondaryButton}
-                  onClick={() => handleExport('xlsx')}
-                  disabled={loading}
-                  onMouseEnter={(e) => {
-                    if (!loading) {
-                      e.target.style.transform = 'translateY(-2px)';
-                      e.target.style.boxShadow = '0 8px 25px rgba(16, 185, 129, 0.6)';
-                    }
-                  }}
-                  onMouseLeave={(e) => {
-                    if (!loading) {
-                      e.target.style.transform = 'translateY(0)';
-                      e.target.style.boxShadow = '0 4px 15px rgba(16, 185, 129, 0.4)';
-                    }
-                  }}
-                >
-                  📈 Export Excel
-                </button>
+          <div style={{ padding: '12px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <IconChip tone="blue" size={28}>
+                <Icon d={Icons.message} size={14} color={COLORS.blue.text} />
+              </IconChip>
+              <div>
+                <div style={{ fontSize: 15, fontWeight: 600, color: '#1a1d29' }}>HR feedback dashboard</div>
+                <div style={{ fontSize: 12, color: '#9ca3af' }}>Review, respond to, and analyze employee feedback</div>
               </div>
             </div>
 
-            {/* Filters */}
-            <div style={styles.card}>
-              <h3 style={{ 
-                marginTop: 0, 
-                color: themeColors.textPrimary, 
-                fontSize: '1.5rem', 
-                fontWeight: '700' 
-              }}>
-                🔍 Filter Options
-              </h3>
-              <div style={styles.filterGrid}>
-                <div style={styles.inputGroup}>
-                  <label style={styles.label}>Category</label>
-                  <select
-                    style={styles.select}
-                    value={filters.category}
-                    onChange={(e) => handleFilterChange('category', e.target.value)}
-                    disabled={loading}
-                  >
-                    <option value="">All Categories</option>
-                    <option value="work_environment">🏢 Work Environment</option>
-                    <option value="management">👥 Management</option>
-                    <option value="benefits">💼 Benefits</option>
-                    <option value="other">📝 Other</option>
-                  </select>
-                </div>
-
-                <div style={styles.inputGroup}>
-                  <label style={styles.label}>Start Date</label>
-                  <input
-                    type="date"
-                    style={styles.input}
-                    value={filters.start}
-                    onChange={(e) => handleFilterChange('start', e.target.value)}
-                    disabled={loading}
-                  />
-                </div>
-
-                <div style={styles.inputGroup}>
-                  <label style={styles.label}>End Date</label>
-                  <input
-                    type="date"
-                    style={styles.input}
-                    value={filters.end}
-                    onChange={(e) => handleFilterChange('end', e.target.value)}
-                    disabled={loading}
-                  />
-                </div>
-
-                <div style={styles.inputGroup}>
-                  <label style={styles.label}>Items per page</label>
-                  <select
-                    style={styles.select}
-                    value={filters.limit}
-                    onChange={(e) => handleFilterChange('limit', parseInt(e.target.value))}
-                    disabled={loading}
-                  >
-                    <option value={10}>10</option>
-                    <option value={20}>20</option>
-                    <option value={50}>50</option>
-                  </select>
-                </div>
-
-                <div style={{ display: 'flex', gap: '12px' }}>
-                  <button
-                    style={{
-                      ...styles.primaryButton,
-                      opacity: loading ? 0.6 : 1,
-                      cursor: loading ? 'not-allowed' : 'pointer'
-                    }}
-                    onClick={applyDateFilter}
-                    disabled={loading}
-                  >
-                    {loading ? 'Loading...' : 'Apply Filters'}
-                  </button>
-                  <button
-                    style={{
-                      ...styles.primaryButton,
-                      background: 'linear-gradient(135deg, #6b7280 0%, #4b5563 100%)',
-                      opacity: loading ? 0.6 : 1,
-                      cursor: loading ? 'not-allowed' : 'pointer'
-                    }}
-                    onClick={clearFilters}
-                    disabled={loading}
-                  >
-                    Clear
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Tabs */}
-            <div style={styles.tabContainer}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <Badge tone="blue" dot>{pagination.total || 0} total</Badge>
               <button
-                style={activeTab === 'feedbacks' ? styles.activeTab : styles.tab}
-                onClick={() => setActiveTab('feedbacks')}
-                disabled={loading}
+                className="ds-btn-ghost"
+                style={{ ...btnGhost, height: 32, padding: '0 12px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                onClick={handleRefresh}
+                disabled={refreshing || loading}
               >
-                📝 Feedbacks ({pagination.total || 0})
+                {refreshing ? <Spinner size={12} /> : <Icon d={Icons.refresh} size={12} />}
+                {refreshing ? "Refreshing…" : "Refresh"}
               </button>
               <button
-                style={activeTab === 'summary' ? styles.activeTab : styles.tab}
-                onClick={() => setActiveTab('summary')}
+                className="ds-btn-ghost"
+                style={{ ...btnGhost, height: 32, padding: '0 12px', fontSize: 12, color: COLORS.blue.text, background: COLORS.blue.bg, borderColor: COLORS.blue.border, display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                onClick={() => handleExport('csv')}
                 disabled={loading}
               >
-                📊 Summary
+                <Icon d={Icons.download} size={12} color={COLORS.blue.text} /> CSV
               </button>
               <button
-                style={activeTab === 'analytics' ? styles.activeTab : styles.tab}
-                onClick={() => setActiveTab('analytics')}
+                className="ds-btn-primary"
+                style={{ ...btnPrimary, height: 32, padding: '0 14px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                onClick={() => handleExport('xlsx')}
                 disabled={loading}
               >
-                📈 Analytics
+                <Icon d={Icons.download} size={12} color="#fff" /> Excel
               </button>
             </div>
-
-            {/* Feedbacks Tab */}
-            {activeTab === 'feedbacks' && (
-              <div style={styles.card}>
-                <h3 style={{ 
-                  marginTop: 0, 
-                  color: themeColors.textPrimary, 
-                  fontSize: '1.5rem', 
-                  fontWeight: '700' 
-                }}>
-                  💬 All Feedbacks
-                </h3>
-
-                {feedbacks.length === 0 && !loading ? (
-                  <div style={styles.noData}>
-                    <div style={{ fontSize: '4rem', marginBottom: '16px' }}>📭</div>
-                    No feedbacks found matching your filters.
-                  </div>
-                ) : (
-                  <>
-                    {feedbacks.map((feedback) => (
-                      <div
-                        key={feedback._id}
-                        style={styles.feedbackCard}
-                        onMouseEnter={(e) => {
-                          if (!loading) {
-                            e.currentTarget.style.transform = 'translateY(-2px)';
-                            e.currentTarget.style.boxShadow = isDarkMode 
-                              ? '0 10px 25px -5px rgba(0, 0, 0, 0.5)' 
-                              : '0 10px 25px -5px rgba(0, 0, 0, 0.15)';
-                          }
-                        }}
-                        onMouseLeave={(e) => {
-                          if (!loading) {
-                            e.currentTarget.style.transform = 'translateY(0)';
-                            e.currentTarget.style.boxShadow = isDarkMode 
-                              ? '0 4px 6px -1px rgba(0, 0, 0, 0.3)' 
-                              : '0 4px 6px -1px rgba(0, 0, 0, 0.1)';
-                          }
-                        }}
-                      >
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
-                          <div style={{ flex: 1 }}>
-                            <div style={styles.userInfo}>
-                              {feedback.isAnonymous ? '👤 Anonymous User' : `👨‍💼 ${feedback.userId?.email || 'Unknown User'}`}
-                              <span style={styles.sentimentBadge[feedback.sentiment]}>
-                                {feedback.sentiment === 'positive' ? '😊' : feedback.sentiment === 'negative' ? '😞' : '😐'}
-                                {feedback.sentiment?.toUpperCase()}
-                              </span>
-                            </div>
-
-                            <div style={styles.category}>
-                              📂 {feedback.category.replace('_', ' ').toUpperCase()}
-                            </div>
-
-                            <div style={styles.messageBox}>
-                              {feedback.message}
-                            </div>
-
-                            <div style={styles.timestamp}>
-                              📅 Submitted: {new Date(feedback.createdAt).toLocaleDateString('en-US', {
-                                year: 'numeric',
-                                month: 'long',
-                                day: 'numeric',
-                                hour: '2-digit',
-                                minute: '2-digit'
-                              })}
-                            </div>
-
-                            {feedback.adminResponse && (
-                              <div style={styles.responseBox}>
-                                <div style={styles.responseTitle}>
-                                  ✅ HR Response:
-                                </div>
-                                <div style={styles.responseMessage}>
-                                  {feedback.adminResponse.message}
-                                </div>
-                                <div style={{ 
-                                  fontSize: '12px', 
-                                  color: isDarkMode ? '#a7f3d0' : '#065f46', 
-                                  marginTop: '8px', 
-                                  fontWeight: '500' 
-                                }}>
-                                  📅 Responded: {new Date(feedback.adminResponse.respondedAt).toLocaleDateString()}
-                                </div>
-                              </div>
-                            )}
-                          </div>
-
-                          {!feedback.adminResponse && (
-                            <div style={{ marginLeft: '16px' }}>
-                              <button
-                                style={{
-                                  ...styles.primaryButton,
-                                  fontSize: '12px',
-                                  padding: '8px 16px',
-                                  background: respondingTo === feedback._id
-                                    ? 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)'
-                                    : 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
-                                  opacity: loading ? 0.6 : 1,
-                                  cursor: loading ? 'not-allowed' : 'pointer'
-                                }}
-                                onClick={() => setRespondingTo(respondingTo === feedback._id ? null : feedback._id)}
-                                disabled={loading}
-                              >
-                                {respondingTo === feedback._id ? '❌ Cancel' : '💬 Respond'}
-                              </button>
-                            </div>
-                          )}
-                        </div>
-
-                        {respondingTo === feedback._id && (
-                          <div style={{
-                            marginTop: '16px',
-                            padding: '20px',
-                            background: isDarkMode 
-                              ? 'linear-gradient(135deg, #1e293b 0%, #334155 100%)' 
-                              : 'linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%)',
-                            borderRadius: '12px',
-                            border: `2px solid ${themeColors.border}`
-                          }}>
-                            <textarea
-                              style={styles.textarea}
-                              placeholder="Enter your professional response here..."
-                              value={responseMessage}
-                              onChange={(e) => setResponseMessage(e.target.value)}
-                              onFocus={(e) => e.target.style.borderColor = '#667eea'}
-                              onBlur={(e) => e.target.style.borderColor = themeColors.border}
-                              disabled={loading}
-                            />
-                            <button
-                              style={{
-                                ...styles.primaryButton,
-                                opacity: loading ? 0.6 : 1,
-                                cursor: loading ? 'not-allowed' : 'pointer'
-                              }}
-                              onClick={() => handleRespond(feedback._id)}
-                              disabled={loading}
-                            >
-                              ✅ Submit Response
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    ))}
-
-                    {/* Enhanced Pagination */}
-                    {pagination.pages > 1 && (
-                      <div style={styles.pagination}>
-                        <button
-                          style={
-                            filters.page === 1 || loading
-                              ? { ...styles.paginationButton, opacity: 0.5, cursor: 'not-allowed' }
-                              : styles.paginationButton
-                          }
-                          disabled={filters.page === 1 || loading}
-                          onClick={() => handleFilterChange('page', filters.page - 1)}
-                        >
-                          ⬅️ Previous
-                        </button>
-
-                        <span style={styles.paginationInfo}>
-                          Page {filters.page} of {pagination.pages} ({pagination.total} total)
-                        </span>
-
-                        <button
-                          style={
-                            filters.page === pagination.pages || loading
-                              ? { ...styles.paginationButton, opacity: 0.5, cursor: 'not-allowed' }
-                              : styles.paginationButton
-                          }
-                          disabled={filters.page === pagination.pages || loading}
-                          onClick={() => handleFilterChange('page', filters.page + 1)}
-                        >
-                          Next ➡️
-                        </button>
-                      </div>
-                    )}
-                  </>
-                )}
-              </div>
-            )}
-
-            {/* Enhanced Summary Tab */}
-            {activeTab === 'summary' && summary && (
-              <div style={styles.card}>
-                <h3 style={{ 
-                  marginTop: 0, 
-                  color: themeColors.textPrimary, 
-                  fontSize: '1.5rem', 
-                  fontWeight: '700' 
-                }}>
-                  📊 Feedback Summary
-                </h3>
-                <div style={{
-                  fontSize: '18px',
-                  marginBottom: '24px',
-                  padding: '16px',
-                  background: isDarkMode 
-                    ? 'linear-gradient(135deg, #3730a3 0%, #4f46e5 100%)' 
-                    : 'linear-gradient(135deg, #ede9fe 0%, #f3e8ff 100%)',
-                  borderRadius: '12px',
-                  color: isDarkMode ? '#c7d2fe' : '#6b46c1',
-                  fontWeight: '700'
-                }}>
-                  🎯 Total Feedbacks: <strong>{summary.totalFeedbacks}</strong>
-                </div>
-
-                <div style={{ display: 'grid', gap: '16px' }}>
-                  {summary.summaryData?.map((item, index) => (
-                    <div key={item.category} style={{
-                      padding: '20px',
-                      background: isDarkMode 
-                        ? `linear-gradient(135deg, ${['#451a03', '#3730a3', '#450a0a', '#064e3b'][index % 4]
-                          } 0%, ${['#713f12', '#4f46e5', '#7f1d1d', '#065f46'][index % 4]
-                          } 100%)`
-                        : `linear-gradient(135deg, ${['#fef3c7', '#ddd6fe', '#fecaca', '#d1fae5'][index % 4]
-                          } 0%, ${['#fde68a', '#c4b5fd', '#fca5a5', '#a7f3d0'][index % 4]
-                          } 100%)`,
-                      borderRadius: '12px',
-                      borderLeft: `5px solid ${['#f59e0b', '#8b5cf6', '#ef4444', '#10b981'][index % 4]
-                        }`
-                    }}>
-                      <div style={{
-                        fontWeight: '700',
-                        fontSize: '18px',
-                        textTransform: 'capitalize',
-                        color: isDarkMode ? '#f8fafc' : '#1f2937',
-                        marginBottom: '8px'
-                      }}>
-                        {item.category.replace('_', ' ')} Feedback
-                      </div>
-                      <div style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center'
-                      }}>
-                        <span style={{ fontSize: '16px', fontWeight: '600', color: isDarkMode ? '#f8fafc' : '#1f2937' }}>
-                          📊 Count: {item.count}
-                        </span>
-                        <span style={{
-                          fontSize: '16px',
-                          fontWeight: '700',
-                          color: isDarkMode ? '#f8fafc' : '#1f2937',
-                          background: isDarkMode ? 'rgba(255, 255, 255, 0.2)' : 'rgba(255, 255, 255, 0.7)',
-                          padding: '4px 12px',
-                          borderRadius: '20px'
-                        }}>
-                          {item.percentage}
-                        </span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* Enhanced Analytics Tab */}
-            {activeTab === 'analytics' && analytics && (
-              <div style={styles.card}>
-                <h3 style={{ 
-                  marginTop: 0, 
-                  color: themeColors.textPrimary, 
-                  fontSize: '1.5rem', 
-                  fontWeight: '700' 
-                }}>
-                  📈 Feedback Analytics
-                </h3>
-
-                {/* Enhanced Sentiment Distribution */}
-                <div style={{ marginBottom: '40px' }}>
-                  <h4 style={{ 
-                    fontSize: '1.25rem', 
-                    fontWeight: '600', 
-                    marginBottom: '20px', 
-                    color: themeColors.textPrimary 
-                  }}>
-                    😊 Sentiment Distribution
-                  </h4>
-                  <div style={styles.statsGrid}>
-                    <div style={{
-                      ...styles.statCard,
-                      background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)'
-                    }}>
-                      <div style={styles.statNumber}>
-                        {analytics.sentimentData?.positive || 0}
-                      </div>
-                      <div style={styles.statLabel}>😊 Positive</div>
-                    </div>
-
-                    <div style={{
-                      ...styles.statCard,
-                      background: 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)'
-                    }}>
-                      <div style={styles.statNumber}>
-                        {analytics.sentimentData?.negative || 0}
-                      </div>
-                      <div style={styles.statLabel}>😞 Negative</div>
-                    </div>
-
-                    <div style={{
-                      ...styles.statCard,
-                      background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)'
-                    }}>
-                      <div style={styles.statNumber}>
-                        {analytics.sentimentData?.neutral || 0}
-                      </div>
-                      <div style={styles.statLabel}>😐 Neutral</div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Enhanced Daily Trend */}
-                <div>
-                  <h4 style={{ 
-                    fontSize: '1.25rem', 
-                    fontWeight: '600', 
-                    marginBottom: '20px', 
-                    color: themeColors.textPrimary 
-                  }}>
-                    📅 Daily Trend (Last 30 Days)
-                  </h4>
-                  {analytics.dailyTrendData?.length === 0 ? (
-                    <div style={styles.noData}>
-                      <div style={{ fontSize: '4rem', marginBottom: '16px' }}>📊</div>
-                      No trend data available for the selected period.
-                    </div>
-                  ) : (
-                    <div style={{ 
-                      overflowX: 'auto', 
-                      borderRadius: '12px', 
-                      border: `1px solid ${themeColors.border}` 
-                    }}>
-                      <table style={styles.table}>
-                        <thead>
-                          <tr style={styles.tableHeader}>
-                            <th style={styles.tableCell}>📅 Date</th>
-                            <th style={styles.tableCellCenter}>😊 Positive</th>
-                            <th style={styles.tableCellCenter}>😞 Negative</th>
-                            <th style={styles.tableCellCenter}>😐 Neutral</th>
-                            <th style={styles.tableCellCenter}>📊 Total</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {analytics.dailyTrendData?.map((day) => (
-                            <tr key={day._id} style={{ 
-                              ':hover': { 
-                                backgroundColor: isDarkMode ? '#334155' : '#f9fafb' 
-                              } 
-                            }}>
-                              <td style={styles.tableCell}>
-                                {new Date(day._id).toLocaleDateString('en-US', {
-                                  weekday: 'short',
-                                  month: 'short',
-                                  day: 'numeric'
-                                })}
-                              </td>
-                              <td style={{ ...styles.tableCellCenter, color: '#059669', fontWeight: '600' }}>
-                                {day.positive}
-                              </td>
-                              <td style={{ ...styles.tableCellCenter, color: '#dc2626', fontWeight: '600' }}>
-                                {day.negative}
-                              </td>
-                              <td style={{ ...styles.tableCellCenter, color: '#d97706', fontWeight: '600' }}>
-                                {day.neutral}
-                              </td>
-                              <td style={{ ...styles.tableCellCenter, fontWeight: '700', color: themeColors.textPrimary }}>
-                                {day.positive + day.negative + day.neutral}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
           </div>
-        </main>
+        </div>
       </div>
 
-      <style>
-        {`
-          @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
-          }
+      <main style={{ padding: '20px 12px 48px' }}>
 
-          .feedback-card:hover {
-            transform: translateY(-2px);
-          }
+        {/* ── Notifications ─────────────────────────────────────────────── */}
+        {error && (
+          <Card style={{ padding: 14, marginBottom: 16, display: 'flex', alignItems: 'center', gap: 12, borderColor: COLORS.red.border, background: COLORS.red.bg }}>
+            <Icon d={Icons.warning} size={16} color={COLORS.red.text} />
+            <span style={{ color: COLORS.red.text, fontSize: 12.5, flex: 1 }}>{error}</span>
+            <button
+              onClick={() => setError(null)}
+              style={{ background: 'none', border: 'none', color: COLORS.red.text, cursor: 'pointer', fontSize: 16 }}
+            >×</button>
+          </Card>
+        )}
+        {success && (
+          <Card style={{ padding: 14, marginBottom: 16, display: 'flex', alignItems: 'center', gap: 12, borderColor: COLORS.green.border, background: COLORS.green.bg }}>
+            <Icon d={Icons.check} size={16} color={COLORS.green.text} />
+            <span style={{ color: COLORS.green.text, fontSize: 12.5, flex: 1 }}>{success}</span>
+            <button
+              onClick={() => setSuccess(null)}
+              style={{ background: 'none', border: 'none', color: COLORS.green.text, cursor: 'pointer', fontSize: 16 }}
+            >×</button>
+          </Card>
+        )}
 
-          button:hover:not(:disabled) {
-            transform: translateY(-1px);
-          }
+        {/* ── Stats Cards ───────────────────────────────────────────────── */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16, marginBottom: 24 }}>
+          {metrics.map((m, idx) => (
+            <Card key={idx} delay={idx * 25} style={{ padding: 18 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+                <IconChip tone={m.tone} size={34}>
+                  <Icon d={m.icon} size={16} color={COLORS[m.tone]?.text || PRIMARY} />
+                </IconChip>
+                {m.trend && <Badge tone={m.tone}>{m.trend}</Badge>}
+              </div>
+              <div style={{ fontSize: 22, fontWeight: 700, color: '#1a1d29', fontFamily: mono, lineHeight: 1, marginBottom: 4 }}>
+                {m.value}
+              </div>
+              <div style={{ fontSize: 12.5, fontWeight: 600, color: '#374151', marginBottom: 2 }}>{m.label}</div>
+              <div style={{ fontSize: 11, color: '#9ca3af' }}>{m.sub}</div>
+            </Card>
+          ))}
+        </div>
 
-          input:focus, select:focus, textarea:focus {
-            border-color: #667eea !important;
-            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1) !important;
-            outline: none !important;
-          }
+        {/* ── Filters ───────────────────────────────────────────────────── */}
+        <Card style={{ padding: 18, marginBottom: 16 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 14, alignItems: 'end' }}>
+            <div>
+              <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#9ca3af', marginBottom: 6 }}>
+                Category
+              </label>
+              <select
+                style={{ ...inputStyle, cursor: 'pointer' }}
+                value={filters.category}
+                onChange={(e) => handleFilterChange('category', e.target.value)}
+                disabled={loading}
+              >
+                <option value="">All categories</option>
+                {CATEGORY_OPTIONS.map(c => (
+                  <option key={c.value} value={c.value}>{c.label}</option>
+                ))}
+              </select>
+            </div>
 
-          button:disabled {
-            cursor: not-allowed !important;
-            opacity: 0.6 !important;
-          }
+            <div>
+              <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#9ca3af', marginBottom: 6 }}>
+                Start date
+              </label>
+              <input
+                type="date"
+                style={inputStyle}
+                value={filters.start}
+                onChange={(e) => handleFilterChange('start', e.target.value)}
+                disabled={loading}
+              />
+            </div>
 
-          input:disabled, select:disabled, textarea:disabled {
-            background-color: ${isDarkMode ? '#334155' : '#f9fafb'} !important;
-            color: ${isDarkMode ? '#94a3b8' : '#9ca3af'} !important;
-            cursor: not-allowed !important;
-          }
+            <div>
+              <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#9ca3af', marginBottom: 6 }}>
+                End date
+              </label>
+              <input
+                type="date"
+                style={inputStyle}
+                value={filters.end}
+                onChange={(e) => handleFilterChange('end', e.target.value)}
+                disabled={loading}
+              />
+            </div>
 
-          @media (max-width: 768px) {
-            .filter-grid {
-              grid-template-columns: 1fr !important;
-            }
-            
-            .stats-grid {
-              grid-template-columns: 1fr !important;
-            }
-          }
-        `}
-      </style>
+            <div>
+              <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#9ca3af', marginBottom: 6 }}>
+                Per page
+              </label>
+              <select
+                style={{ ...inputStyle, cursor: 'pointer' }}
+                value={filters.limit}
+                onChange={(e) => handleFilterChange('limit', parseInt(e.target.value))}
+                disabled={loading}
+              >
+                <option value={10}>10</option>
+                <option value={20}>20</option>
+                <option value={50}>50</option>
+              </select>
+            </div>
+          </div>
+
+          <div style={{ marginTop: 14, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            {hasActiveFilters && (
+              <button className="ds-btn-ghost" style={btnGhost} onClick={clearFilters} disabled={loading}>
+                Clear filters
+              </button>
+            )}
+            <button className="ds-btn-primary" style={{ ...btnPrimary, display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={applyDateFilter} disabled={loading}>
+              <Icon d={Icons.search} size={12} color="#fff" /> Apply filters
+            </button>
+          </div>
+        </Card>
+
+        {/* ── Tabs ──────────────────────────────────────────────────────── */}
+        <Card style={{ padding: 14, marginBottom: 20 }}>
+          <div style={{ display: 'flex', gap: 4, background: '#f9fafb', padding: 4, borderRadius: 10, border: '0.5px solid #f3f4f6', flexWrap: 'wrap' }}>
+            {TABS.map(t => {
+              const active = activeTab === t.id;
+              const label = t.id === 'feedbacks'
+                ? `${t.label} (${pagination.total || 0})`
+                : t.label;
+              return (
+                <button
+                  key={t.id}
+                  onClick={() => setActiveTab(t.id)}
+                  disabled={loading}
+                  style={{
+                    ...btnGhost,
+                    flex: 1,
+                    minWidth: 130,
+                    height: 36,
+                    padding: '0 14px',
+                    background: active ? PRIMARY : 'transparent',
+                    color: active ? '#fff' : '#6b7280',
+                    border: active ? `0.5px solid ${PRIMARY}` : '0.5px solid transparent',
+                    fontWeight: active ? 600 : 500,
+                    justifyContent: 'center',
+                    display: 'inline-flex', alignItems: 'center', gap: 6,
+                  }}
+                >
+                  <Icon d={t.icon} size={13} color={active ? '#fff' : '#6b7280'} />
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        </Card>
+
+        {/* ── Content ───────────────────────────────────────────────────── */}
+        {loading ? (
+          <Card style={{ padding: 60, textAlign: 'center' }}>
+            <Spinner size={30} />
+            <p style={{ color: '#6b7280', fontSize: 13, marginTop: 12 }}>Loading dashboard…</p>
+          </Card>
+        ) : (
+          <>
+            {activeTab === 'feedbacks' && (
+              <FeedbacksTab
+                feedbacks={feedbacks}
+                pagination={pagination}
+                filters={filters}
+                loading={loading}
+                respondingTo={respondingTo}
+                responding={responding}
+                responseMessage={responseMessage}
+                onResponseMessageChange={setResponseMessage}
+                onToggleRespond={(id) => setRespondingTo(respondingTo === id ? null : id)}
+                onSubmitResponse={handleRespond}
+                onFilterChange={handleFilterChange}
+              />
+            )}
+
+            {activeTab === 'summary' && summary && (
+              <SummaryTab summary={summary} />
+            )}
+
+            {activeTab === 'analytics' && analytics && (
+              <AnalyticsTab analytics={analytics} />
+            )}
+          </>
+        )}
+      </main>
     </div>
+  );
+};
+
+// ─── Feedbacks Tab ──────────────────────────────────────────────────────────
+const FeedbacksTab = ({
+  feedbacks, pagination, filters, loading,
+  respondingTo, responding, responseMessage,
+  onResponseMessageChange, onToggleRespond, onSubmitResponse, onFilterChange,
+}) => {
+  if (feedbacks.length === 0) {
+    return (
+      <Card style={{ textAlign: 'center', padding: '56px 20px' }}>
+        <div style={{ display: 'inline-flex', marginBottom: 14 }}>
+          <IconChip tone="slate" size={48}>
+            <Icon d={Icons.inbox} size={22} color="#9ca3af" />
+          </IconChip>
+        </div>
+        <h3 style={{ color: '#1a1d29', marginBottom: 8, fontSize: 16, fontWeight: 600 }}>
+          No feedbacks found
+        </h3>
+        <p style={{ color: '#9ca3af', fontSize: 13, maxWidth: 400, margin: '0 auto' }}>
+          No feedbacks match the current filters. Try adjusting them.
+        </p>
+      </Card>
+    );
+  }
+
+  return (
+    <>
+      {feedbacks.map((feedback) => {
+        const tone = SENTIMENT_TONE[feedback.sentiment] || 'slate';
+        const c = COLORS[tone];
+        const SentIcon = feedback.sentiment === 'positive' ? Icons.smile
+          : feedback.sentiment === 'negative' ? Icons.frown
+          : Icons.meh;
+
+        return (
+          <Card key={feedback._id} style={{
+            padding: 20, marginBottom: 12, position: 'relative', overflow: 'hidden',
+          }}>
+            <div style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: 3, background: c.text }} />
+
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 16, flexWrap: 'wrap' }}>
+              <div style={{ flex: 1, minWidth: 260 }}>
+                {/* User + sentiment */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, flexWrap: 'wrap' }}>
+                  <IconChip tone={tone} size={34}>
+                    <Icon d={Icons.user} size={16} color={c.text} />
+                  </IconChip>
+                  <div style={{ fontSize: 13.5, fontWeight: 600, color: '#1a1d29' }}>
+                    {feedback.isAnonymous ? 'Anonymous User' : (feedback.userId?.fullName || 'Unknown User')}
+                  </div>
+                  <Badge tone={tone} dot>
+                    <Icon d={SentIcon} size={10} color={c.text} />
+                    {SENTIMENT_LABEL[feedback.sentiment] || 'Unknown'}
+                  </Badge>
+                </div>
+
+                {/* Category */}
+                <div style={{ marginBottom: 12 }}>
+                  <Badge tone="purple">
+                    <Icon d={Icons.tag} size={10} color={COLORS.purple.text} />
+                    {categoryLabel(feedback.category)}
+                  </Badge>
+                </div>
+
+                {/* Message */}
+                <div style={{
+                  padding: 14, background: '#f9fafb', borderRadius: 10,
+                  border: '0.5px solid #f3f4f6', fontSize: 13,
+                  lineHeight: 1.6, color: '#374151', marginBottom: 12,
+                }}>
+                  {feedback.message}
+                </div>
+
+                {/* Timestamp */}
+                <div style={{ fontSize: 11.5, color: '#9ca3af', display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <Icon d={Icons.calendar} size={11} color="#9ca3af" />
+                  Submitted: {fmtDateTime(feedback.createdAt)}
+                </div>
+
+                {/* HR response (if present) */}
+                {feedback.adminResponse && (
+                  <div style={{
+                    marginTop: 14, padding: 14,
+                    background: COLORS.green.bg, borderRadius: 10,
+                    border: `0.5px solid ${COLORS.green.border}`,
+                    borderLeft: `3px solid ${COLORS.green.text}`,
+                  }}>
+                    <div style={{
+                      fontSize: 12, fontWeight: 700, color: COLORS.green.text,
+                      marginBottom: 6, display: 'flex', alignItems: 'center', gap: 6,
+                    }}>
+                      <Icon d={Icons.check} size={12} color={COLORS.green.text} />
+                      HR response
+                    </div>
+                    <div style={{ fontSize: 13, color: COLORS.green.text, lineHeight: 1.5 }}>
+                      {feedback.adminResponse.message}
+                    </div>
+                    <div style={{ fontSize: 11, color: COLORS.green.text, opacity: 0.8, marginTop: 8 }}>
+                      Responded: {fmtDate(feedback.adminResponse.respondedAt)}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Respond button (only if no response yet) */}
+              {!feedback.adminResponse && (
+                <button
+                  onClick={() => onToggleRespond(feedback._id)}
+                  disabled={loading}
+                  style={{
+                    ...btnGhost,
+                    height: 32, padding: '0 12px', fontSize: 12,
+                    color: respondingTo === feedback._id ? COLORS.red.text : COLORS.blue.text,
+                    background: respondingTo === feedback._id ? COLORS.red.bg : COLORS.blue.bg,
+                    borderColor: respondingTo === feedback._id ? COLORS.red.border : COLORS.blue.border,
+                    display: 'inline-flex', alignItems: 'center', gap: 6,
+                  }}
+                >
+                  <Icon
+                    d={respondingTo === feedback._id ? Icons.cancel : Icons.send}
+                    size={12}
+                    color={respondingTo === feedback._id ? COLORS.red.text : COLORS.blue.text}
+                  />
+                  {respondingTo === feedback._id ? 'Cancel' : 'Respond'}
+                </button>
+              )}
+            </div>
+
+            {/* Response composer */}
+            {respondingTo === feedback._id && (
+              <div style={{
+                marginTop: 16, padding: 16,
+                background: '#f9fafb', borderRadius: 10,
+                border: '0.5px solid #f3f4f6',
+              }}>
+                <textarea
+                  rows={4}
+                  placeholder="Enter your professional response…"
+                  value={responseMessage}
+                  onChange={(e) => onResponseMessageChange(e.target.value)}
+                  disabled={responding}
+                  style={{
+                    ...inputStyle, width: '100%', height: 'auto',
+                    padding: 12, resize: 'vertical', fontFamily: font,
+                    marginBottom: 10,
+                  }}
+                />
+                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                  <button
+                    className="ds-btn-primary"
+                    style={{ ...btnPrimary, height: 32, padding: '0 14px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                    onClick={() => onSubmitResponse(feedback._id)}
+                    disabled={responding || !responseMessage.trim()}
+                  >
+                    {responding ? <Spinner size={12} color="#fff" accent="#fff" /> : <Icon d={Icons.send} size={12} color="#fff" />}
+                    {responding ? 'Submitting…' : 'Submit response'}
+                  </button>
+                </div>
+              </div>
+            )}
+          </Card>
+        );
+      })}
+
+      {/* Pagination */}
+      {pagination.pages > 1 && (
+        <Card style={{ padding: 14, marginTop: 16, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
+          <div style={{ fontSize: 12, color: '#9ca3af' }}>
+            Page {filters.page} of {pagination.pages} · {pagination.total} records
+          </div>
+          <div style={{ display: 'flex', gap: 4 }}>
+            <button
+              className="ds-btn-ghost"
+              style={{ ...btnGhost, height: 30, padding: '0 12px', fontSize: 12 }}
+              onClick={() => onFilterChange('page', filters.page - 1)}
+              disabled={filters.page === 1 || loading}
+            >
+              ← Prev
+            </button>
+            <button
+              className="ds-btn-ghost"
+              style={{ ...btnGhost, height: 30, padding: '0 12px', fontSize: 12 }}
+              onClick={() => onFilterChange('page', filters.page + 1)}
+              disabled={filters.page === pagination.pages || loading}
+            >
+              Next →
+            </button>
+          </div>
+        </Card>
+      )}
+    </>
+  );
+};
+
+// ─── Summary Tab ────────────────────────────────────────────────────────────
+const SummaryTab = ({ summary }) => (
+  <Card style={{ padding: 24 }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 20 }}>
+      <IconChip tone="purple" size={32}>
+        <Icon d={Icons.clipboard} size={15} color={COLORS.purple.text} />
+      </IconChip>
+      <div>
+        <div style={{ fontSize: 15, fontWeight: 700, color: '#1a1d29' }}>Feedback summary</div>
+        <div style={{ fontSize: 12, color: '#9ca3af' }}>By category</div>
+      </div>
+    </div>
+
+    <div style={{
+      padding: 18, borderRadius: 10, marginBottom: 20,
+      background: COLORS.purple.bg, border: `0.5px solid ${COLORS.purple.border}`,
+      display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
+    }}>
+      <span style={{ fontSize: 13.5, fontWeight: 600, color: COLORS.purple.text }}>
+        Total feedbacks received
+      </span>
+      <span style={{ fontSize: 24, fontWeight: 700, color: COLORS.purple.text, fontFamily: mono }}>
+        {summary.totalFeedbacks}
+      </span>
+    </div>
+
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>
+      {summary.summaryData?.map((item) => (
+        <div key={item.category} style={{
+          padding: 18, borderRadius: 10,
+          background: '#f9fafb', border: '0.5px solid #f3f4f6',
+        }}>
+          <div style={{ fontSize: 13, fontWeight: 700, color: '#1a1d29', textTransform: 'capitalize', marginBottom: 12 }}>
+            {item.category.replace('_', ' ')}
+          </div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontSize: 22, fontWeight: 700, color: '#1a1d29', fontFamily: mono }}>
+              {item.count}
+            </span>
+            <Badge tone="blue">{item.percentage}</Badge>
+          </div>
+        </div>
+      ))}
+    </div>
+  </Card>
+);
+
+// ─── Analytics Tab ──────────────────────────────────────────────────────────
+const AnalyticsTab = ({ analytics }) => {
+  const sentiment = analytics.sentimentData || {};
+  const sentimentStats = [
+    { label: 'Positive', value: sentiment.positive || 0, icon: Icons.smile, tone: 'green' },
+    { label: 'Negative', value: sentiment.negative || 0, icon: Icons.frown, tone: 'red' },
+    { label: 'Neutral', value: sentiment.neutral || 0, icon: Icons.meh, tone: 'amber' },
+  ];
+
+  const total = sentimentStats.reduce((s, x) => s + x.value, 0);
+
+  return (
+    <>
+      <Card style={{ padding: 24, marginBottom: 16 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 20 }}>
+          <IconChip tone="blue" size={32}>
+            <Icon d={Icons.chart} size={15} color={COLORS.blue.text} />
+          </IconChip>
+          <div>
+            <div style={{ fontSize: 15, fontWeight: 700, color: '#1a1d29' }}>Sentiment distribution</div>
+            <div style={{ fontSize: 12, color: '#9ca3af' }}>Across all feedbacks</div>
+          </div>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
+          {sentimentStats.map((s) => {
+            const pct = total > 0 ? (s.value / total) * 100 : 0;
+            return (
+              <Card key={s.label} style={{ padding: 18 }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+                  <IconChip tone={s.tone} size={34}>
+                    <Icon d={s.icon} size={16} color={COLORS[s.tone].text} />
+                  </IconChip>
+                  <Badge tone={s.tone}>{pct.toFixed(0)}%</Badge>
+                </div>
+                <div style={{ fontSize: 22, fontWeight: 700, color: '#1a1d29', fontFamily: mono, lineHeight: 1, marginBottom: 4 }}>
+                  {s.value}
+                </div>
+                <div style={{ fontSize: 12.5, fontWeight: 600, color: '#374151' }}>{s.label}</div>
+              </Card>
+            );
+          })}
+        </div>
+      </Card>
+
+      <Card style={{ padding: 24 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 20 }}>
+          <IconChip tone="blue" size={32}>
+            <Icon d={Icons.calendar} size={15} color={COLORS.blue.text} />
+          </IconChip>
+          <div>
+            <div style={{ fontSize: 15, fontWeight: 700, color: '#1a1d29' }}>Daily trend</div>
+            <div style={{ fontSize: 12, color: '#9ca3af' }}>Last 30 days</div>
+          </div>
+        </div>
+
+        {analytics.dailyTrendData?.length === 0 ? (
+          <div style={{ textAlign: 'center', padding: '40px 20px' }}>
+            <IconChip tone="slate" size={48}>
+              <Icon d={Icons.chart} size={22} color="#9ca3af" />
+            </IconChip>
+            <div style={{ marginTop: 14, fontSize: 14, fontWeight: 600, color: '#374151' }}>
+              No trend data available
+            </div>
+            <div style={{ marginTop: 4, fontSize: 12.5, color: '#9ca3af' }}>
+              No feedbacks in the selected period.
+            </div>
+          </div>
+        ) : (
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'separate', borderSpacing: 0, fontSize: 13, minWidth: 500 }}>
+              <thead>
+                <tr style={{ background: '#f9fafb' }}>
+                  {['Date', 'Positive', 'Negative', 'Neutral', 'Total'].map((h, idx) => (
+                    <th key={idx} style={{
+                      padding: '12px 16px', textAlign: idx === 0 ? 'left' : 'center',
+                      fontWeight: 600, color: '#9ca3af', fontSize: 11,
+                      textTransform: 'uppercase', letterSpacing: '0.06em',
+                      borderBottom: '0.5px solid #f3f4f6', whiteSpace: 'nowrap',
+                    }}>{h}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {analytics.dailyTrendData?.map((day) => (
+                  <tr key={day._id} style={{ borderBottom: '0.5px solid #f3f4f6' }}>
+                    <td style={{ padding: '12px 16px', color: '#1a1d29', fontWeight: 500, fontSize: 12.5 }}>
+                      {fmtDate(day._id)}
+                    </td>
+                    <td style={{ padding: '12px 16px', textAlign: 'center', color: COLORS.green.text, fontWeight: 600, fontFamily: mono }}>
+                      {day.positive}
+                    </td>
+                    <td style={{ padding: '12px 16px', textAlign: 'center', color: COLORS.red.text, fontWeight: 600, fontFamily: mono }}>
+                      {day.negative}
+                    </td>
+                    <td style={{ padding: '12px 16px', textAlign: 'center', color: COLORS.amber.text, fontWeight: 600, fontFamily: mono }}>
+                      {day.neutral}
+                    </td>
+                    <td style={{ padding: '12px 16px', textAlign: 'center', color: '#1a1d29', fontWeight: 700, fontFamily: mono }}>
+                      {day.positive + day.negative + day.neutral}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Card>
+    </>
   );
 };
 

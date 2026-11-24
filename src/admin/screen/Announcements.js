@@ -1,63 +1,134 @@
+// src/pages/Announcements.js
 import React, { useEffect, useState, useContext, useMemo, useCallback } from "react";
 import { AdminContext } from '../context/AdminContext';
 import AnnouncementApi from "../api/AnnouncementApi";
-import Sidebar from '../component/Sidebar';
-import Navbar from '../component/Navbar';
-import { useTheme } from '../context/ThemeContext'; // Import theme context
+import {
+  GlobalStyles, Card, Badge, IconChip, Spinner,
+  PAGE_BG, CARD_BG, PRIMARY, COLORS, font, mono,
+  btnGhost, btnPrimary, inputStyle, selectStyle,
+} from '../designSystem';
 
+// ─── Inline SVG Icons ────────────────────────────────────────────────────────
+const Icon = ({ d, size = 16, color = "currentColor", style }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
+    stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"
+    style={{ flexShrink: 0, ...style }}>
+    {Array.isArray(d) ? d.map((p, i) => <path key={i} d={p} />) : <path d={d} />}
+  </svg>
+);
+
+const Icons = {
+  megaphone: ["M3 11l18-5v12L3 14v-3z", "M11.6 16.8a3 3 0 11-5.8-1.6"],
+  plus: ["M12 5v14", "M5 12h14"],
+  trash: ["M3 6h18", "M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6", "M10 11v6M14 11v6"],
+  refresh: ["M23 4v6h-6", "M1 20v-6h6", "M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"],
+  warning: ["M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z", "M12 9v4", "M12 17h.01"],
+  inbox: ["M22 12h-6l-2 3h-4l-2-3H2", "M5.45 5.11L2 12v6a2 2 0 002 2h16a2 2 0 002-2v-6l-3.45-6.89A2 2 0 0016.76 4H7.24a2 2 0 00-1.79 1.11z"],
+  calendar: "M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z",
+  user: ["M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2", "M12 11a4 4 0 100-8 4 4 0 000 8z"],
+  tag: ["M20.59 13.41l-7.17 7.17a2 2 0 01-2.83 0L2 12V2h10l8.59 8.59a2 2 0 010 2.82z", "M7 7h.01"],
+};
+
+// ─── Constants ──────────────────────────────────────────────────────────────
+const PRIORITY_TONE = {
+  high: 'red',
+  medium: 'amber',
+  low: 'green',
+};
+
+const PRIORITY_LABEL = {
+  high: 'High',
+  medium: 'Medium',
+  low: 'Low',
+};
+
+const TYPE_OPTIONS = [
+  { value: 'general', label: 'General' },
+  { value: 'event', label: 'Event' },
+  { value: 'holiday', label: 'Holiday' },
+  { value: 'policy', label: 'Policy' },
+  { value: 'urgent', label: 'Urgent' },
+];
+
+const PRIORITY_OPTIONS = [
+  { value: 'low', label: 'Low' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'high', label: 'High' },
+];
+
+// ─── Helpers ────────────────────────────────────────────────────────────────
+const priorityTone = (p) => PRIORITY_TONE[p] || 'slate';
+const priorityLabel = (p) => PRIORITY_LABEL[p] || '—';
+
+const fmtDateTime = (iso) => {
+  if (!iso) return '—';
+  try {
+    return new Date(iso).toLocaleDateString('en-US', {
+      month: 'short', day: 'numeric', year: 'numeric',
+      hour: '2-digit', minute: '2-digit',
+    });
+  } catch { return '—'; }
+};
+
+// ─── Main Component ─────────────────────────────────────────────────────────
 const Announcements = () => {
-  const [announcements, setAnnouncements] = useState([]);
-  const [formData, setFormData] = useState({
-    title: "",
-    description: "",
-    type: "",
-    priority: "",
-  });
-  const [loading, setLoading] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const { isDarkMode } = useTheme();
   const { admin, loading: adminLoading } = useContext(AdminContext) || {};
 
-  /* ------------------------------------------------------------------ */
-  /* 1. FETCH + SORT                                                   */
-  /* ------------------------------------------------------------------ */
-  const fetchAnnouncements = async () => {
+  const [announcements, setAnnouncements] = useState([]);
+  const [formData, setFormData] = useState({
+    title: "", description: "", type: "", priority: "",
+  });
+  const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState(null);
+  const [success, setSuccess] = useState(null);
+  const [showCreate, setShowCreate] = useState(false);
+
+  // ─── Fetch ────────────────────────────────────────────────────────────────
+  const fetchAnnouncements = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await AnnouncementApi.getAll();               // <-- your API call
-      const list = res?.data?.announcements || [];              // <-- NEW PATH
-      // Sort newest first
+      setError(null);
+      const res = await AnnouncementApi.getAll();
+      const list = res?.data?.announcements || [];
       const sorted = list.sort(
         (a, b) => new Date(b.publishDate) - new Date(a.publishDate)
       );
       setAnnouncements(sorted);
     } catch (err) {
       console.error("Error fetching announcements:", err);
-      alert("Failed to load announcements");
+      setError("Failed to load announcements");
+      setAnnouncements([]);
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    fetchAnnouncements();
   }, []);
 
-  /* ------------------------------------------------------------------ */
-  /* 2. SUBMIT (with loading)                                          */
-  /* ------------------------------------------------------------------ */
+  useEffect(() => { fetchAnnouncements(); }, [fetchAnnouncements]);
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    await fetchAnnouncements();
+    setTimeout(() => setRefreshing(false), 800);
+  };
+
+  // ─── Actions ──────────────────────────────────────────────────────────────
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setLoading(true);
+    setSubmitting(true);
+    setError(null);
     try {
       await AnnouncementApi.create(formData);
-      alert("Announcement created successfully!");
+      setSuccess("Announcement created successfully!");
+      setTimeout(() => setSuccess(null), 3000);
       setFormData({ title: "", description: "", type: "", priority: "" });
+      setShowCreate(false);
       fetchAnnouncements();
     } catch (err) {
-      alert("Failed to create: " + err.message);
+      setError("Failed to create: " + err.message);
     } finally {
-      setLoading(false);
+      setSubmitting(false);
     }
   };
 
@@ -65,323 +136,399 @@ const Announcements = () => {
     if (!window.confirm("Delete this announcement?")) return;
     try {
       await AnnouncementApi.delete(id);
-      alert("Deleted!");
-      fetchAnnouncements();
+      setAnnouncements(prev => prev.filter(a => a._id !== id));
+      setSuccess("Announcement deleted");
+      setTimeout(() => setSuccess(null), 3000);
     } catch (err) {
-      alert("Delete failed: " + err.message);
+      setError("Delete failed: " + err.message);
     }
   };
 
-  /* ------------------------------------------------------------------ */
-  /* 3. THEMING (memoised)                                             */
-  /* ------------------------------------------------------------------ */
-  const themeColors = useMemo(() => ({
-    background: isDarkMode ? '#0f172a' : '#f8f9fa',
-    cardBg: isDarkMode ? '#1e293b' : 'white',
-    textPrimary: isDarkMode ? '#e2e8f0' : '#1e293b',
-    textSecondary: isDarkMode ? '#94a3b8' : '#64748b',
-    border: isDarkMode ? '#334155' : '#e2e8f0',
-    success: '#10b981',
-    warning: '#f59e0b',
-    error: '#ef4444',
-  }), [isDarkMode]);
+  // ─── Derived ──────────────────────────────────────────────────────────────
+  const stats = useMemo(() => {
+    const total = announcements.length;
+    const high = announcements.filter(a => a.priority === 'high').length;
+    const urgent = announcements.filter(a => a.type === 'urgent').length;
+    return { total, high, urgent };
+  }, [announcements]);
 
-  const getPriorityColor = useCallback((p) => {
-    switch (p) {
-      case 'high': return themeColors.error;
-      case 'medium': return themeColors.warning;
-      case 'low': return themeColors.success;
-      default: return '#6b7280';
-    }
-  }, [themeColors]);
-
-  const getPriorityText = (p) => {
-    switch (p) {
-      case 'high': return 'High';
-      case 'medium': return 'Medium';
-      case 'low': return 'Low';
-      default: return '—';
-    }
-  };
-
-  /* ------------------------------------------------------------------ */
-  /* 4. HELPERS – DATE & AUTHOR                                        */
-  /* ------------------------------------------------------------------ */
-  const formatDate = (iso) => {
-    const d = new Date(iso);
-    return d.toLocaleDateString('en-US', {
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  };
-
-  const sidebarWidth = sidebarCollapsed ? "80px" : "280px";
-
-  const handleMenuToggle = () => setSidebarCollapsed(p => !p);
-
-  /* ------------------------------------------------------------------ */
-  /* 5. EARLY RETURNS                                                  */
-  /* ------------------------------------------------------------------ */
+  // ─── Guards ───────────────────────────────────────────────────────────────
   if (adminLoading) {
-    return <div style={{ height: '100vh', display: 'grid', placeItems: 'center', background: themeColors.background, color: themeColors.textPrimary }}>Loading…</div>;
-  }
-  if (!admin?.role) {
-    return <div style={{ height: '100vh', display: 'grid', placeItems: 'center', background: themeColors.background, color: themeColors.textPrimary }}>Unauthorized</div>;
-  }
-
-  /* ------------------------------------------------------------------ */
-  /* 6. RENDER                                                         */
-  /* ------------------------------------------------------------------ */
-  return (
-    <div style={{
-      display: "flex",
-      height: "100vh",
-      backgroundColor: isDarkMode ? '#0f172a' : '#f8f9fa'
-    }}>
-      <Sidebar
-        isCollapsed={sidebarCollapsed}
-        onToggle={handleMenuToggle}
-        isDarkMode={isDarkMode} // Pass from context
-      />
-
-      <div style={{
-        flex: 1,
-        display: "flex",
-        flexDirection: "column",
-        marginLeft: sidebarWidth,
-        backgroundColor: isDarkMode ? '#0f172a' : '#f8f9fa'
-      }}>
-        <Navbar
-          onMenuClick={handleMenuToggle}
-          isCollapsed={sidebarCollapsed}
-          isDarkMode={isDarkMode} // Pass from context
-          // Remove onThemeToggle prop since Navbar now uses context directly
-          admin={admin}
-        />
-
-        <main style={{ flex: 1, overflow: 'auto', padding: '30px', paddingTop: '94px' }}>
-          {/* ---------- TITLE ---------- */}
-          <div style={{ marginBottom: '24px' }}>
-            <h1 style={{ fontSize: '32px', fontWeight: 700, color: themeColors.textPrimary, marginBottom: '8px' }}>
-              Announcements
-            </h1>
-            <p style={{ color: themeColors.textSecondary, fontSize: '16px' }}>
-              Create and manage announcements for your organization
-            </p>
-          </div>
-
-          {/* ---------- CREATE FORM ---------- */}
-          <div style={{
-            background: themeColors.cardBg,
-            borderRadius: '12px',
-            padding: '24px',
-            marginBottom: '30px',
-            boxShadow: isDarkMode ? "0 4px 6px rgba(0,0,0,.3)" : "0 1px 3px rgba(0,0,0,.1)",
-            border: isDarkMode ? `1px solid ${themeColors.border}` : 'none',
-          }}>
-            <h3 style={{ textAlign: 'center', marginBottom: '20px', color: themeColors.textPrimary, fontSize: '20px', fontWeight: 600 }}>
-              Add New Announcement
-            </h3>
-
-            <form onSubmit={handleSubmit} style={{ display: 'grid', gap: '16px', maxWidth: '500px', margin: '0 auto' }}>
-              <input
-                type="text"
-                placeholder="Title"
-                value={formData.title}
-                onChange={e => setFormData({ ...formData, title: e.target.value })}
-                required
-                style={inputStyle(themeColors)}
-              />
-              <textarea
-                placeholder="Description"
-                value={formData.description}
-                onChange={e => setFormData({ ...formData, description: e.target.value })}
-                required
-                rows={4}
-                style={inputStyle(themeColors, true)}
-              />
-              <select
-                value={formData.type}
-                onChange={e => setFormData({ ...formData, type: e.target.value })}
-                required
-                style={inputStyle(themeColors)}
-              >
-                <option value="">Select Type</option>
-                <option value="general">General</option>
-                <option value="event">Event</option>
-                <option value="holiday">Holiday</option>
-                <option value="policy">Policy</option>
-                <option value="urgent">Urgent</option>
-              </select>
-
-              <select
-                value={formData.priority}
-                onChange={e => setFormData({ ...formData, priority: e.target.value })}
-                required
-                style={inputStyle(themeColors)}
-              >
-                <option value="">Select Priority</option>
-                <option value="low">Low</option>
-                <option value="medium">Medium</option>
-                <option value="high">High</option>
-              </select>
-
-              <button
-                type="submit"
-                disabled={loading}
-                style={{
-                  ...btnStyle,
-                  opacity: loading ? .7 : 1,
-                  cursor: loading ? 'not-allowed' : 'pointer',
-                }}
-              >
-                {loading ? 'Creating…' : 'Create Announcement'}
-              </button>
-            </form>
-          </div>
-
-          {/* ---------- LIST TITLE ---------- */}
-          <div style={{ marginBottom: '24px' }}>
-            <h2 style={{ color: themeColors.textPrimary, fontSize: '24px', fontWeight: 600, marginBottom: '8px' }}>
-              All Announcements
-            </h2>
-            <p style={{ color: themeColors.textSecondary, fontSize: '14px' }}>
-              {announcements.length} announcement{announcements.length !== 1 ? 's' : ''} found
-            </p>
-          </div>
-
-          {/* ---------- LOADING / EMPTY / LIST ---------- */}
-          {loading ? (
-            <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: 200, color: themeColors.textSecondary }}>
-              Loading announcements…
-            </div>
-          ) : announcements.length === 0 ? (
-            <div style={{
-              textAlign: 'center',
-              padding: '60px 20px',
-              background: themeColors.cardBg,
-              borderRadius: '12px',
-              border: isDarkMode ? `1px solid ${themeColors.border}` : 'none',
-            }}>
-              <div style={{ fontSize: '48px', marginBottom: '16px' }}>No announcements</div>
-              <p style={{ color: themeColors.textSecondary }}>Create your first one above.</p>
-            </div>
-          ) : (
-            <div style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
-              gap: "20px",
-            }}>
-              {announcements.map(a => (
-                <div
-                  key={a._id}
-                  style={{
-                    border: `1px solid ${themeColors.border}`,
-                    borderRadius: "12px",
-                    padding: "20px",
-                    background: themeColors.cardBg,
-                    boxShadow: isDarkMode ? "0 2px 8px rgba(0,0,0,.2)" : "0 2px 8px rgba(0,0,0,.1)",
-                    transition: 'transform .2s, box-shadow .2s',
-                  }}
-                  onMouseEnter={e => {
-                    e.currentTarget.style.transform = 'translateY(-2px)';
-                    e.currentTarget.style.boxShadow = isDarkMode ? "0 8px 25px rgba(0,0,0,.3)" : "0 8px 25px rgba(0,0,0,.1)";
-                  }}
-                  onMouseLeave={e => {
-                    e.currentTarget.style.transform = '';
-                    e.currentTarget.style.boxShadow = isDarkMode ? "0 2px 8px rgba(0,0,0,.2)" : "0 2px 8px rgba(0,0,0,.1)";
-                  }}
-                >
-                  {/* PRIORITY BADGE */}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '12px' }}>
-                    <h3 style={{ margin: 0, fontSize: '18px', fontWeight: 600, color: themeColors.textPrimary, flex: 1 }}>
-                      {a.title}
-                    </h3>
-                    <span style={{
-                      background: `${getPriorityColor(a.priority)}20`,
-                      color: getPriorityColor(a.priority),
-                      padding: '4px 8px',
-                      borderRadius: '6px',
-                      fontSize: '11px',
-                      fontWeight: 600,
-                      textTransform: 'uppercase',
-                    }}>
-                      {getPriorityText(a.priority)}
-                    </span>
-                  </div>
-
-                  {/* DATE + AUTHOR */}
-                  <div style={{ fontSize: '13px', color: themeColors.textSecondary, marginBottom: '8px' }}>
-                    <div>Published: {formatDate(a.publishDate)}</div>
-                    <div>By: <strong style={{ color: themeColors.textPrimary }}>{a.createdBy.fullName}</strong></div>
-                  </div>
-
-                  {/* DESCRIPTION */}
-                  <p style={{ fontSize: '14px', color: themeColors.textSecondary, lineHeight: 1.5, marginBottom: '12px' }}>
-                    {a.description}
-                  </p>
-
-                  {/* TYPE + DELETE */}
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '13px', color: themeColors.textSecondary }}>
-                    <span style={{ textTransform: 'capitalize' }}>
-                      Type: <strong style={{ color: themeColors.textPrimary }}>{a.type}</strong>
-                    </span>
-                    <button
-                      onClick={() => handleDelete(a._id)}
-                      aria-label={`Delete ${a.title}`}
-                      style={{
-                        background: themeColors.error,
-                        color: '#fff',
-                        border: 'none',
-                        padding: '6px 12px',
-                        borderRadius: '6px',
-                        cursor: 'pointer',
-                        fontSize: '12px',
-                        fontWeight: 500,
-                        transition: 'background .2s',
-                      }}
-                      onMouseEnter={e => e.target.style.background = '#dc2626'}
-                      onMouseLeave={e => e.target.style.background = themeColors.error}
-                    >
-                      Delete
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </main>
+    return (
+      <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: PAGE_BG }}>
+        <GlobalStyles />
+        <Spinner size={30} />
       </div>
+    );
+  }
+
+  if (!admin || !admin.role) {
+    return (
+      <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: PAGE_BG }}>
+        <GlobalStyles />
+        <div style={{ background: CARD_BG, padding: 40, borderRadius: 12, textAlign: "center", border: "0.5px solid #f3f4f6", maxWidth: 340 }}>
+          <IconChip tone="red" size={44}>
+            <Icon d={Icons.warning} size={22} color={COLORS.red.text} />
+          </IconChip>
+          <h2 style={{ margin: "16px 0 6px 0", fontSize: 18, fontWeight: 700, color: "#1a1d29" }}>Access denied</h2>
+          <p style={{ color: "#6b7280", fontSize: 13, margin: 0 }}>You are not authorized to access this page.</p>
+        </div>
+      </div>
+    );
+  }
+
+  // ─── Render ───────────────────────────────────────────────────────────────
+  const metrics = [
+    { label: 'Total announcements', value: stats.total, icon: Icons.megaphone, tone: 'blue', trend: 'All', sub: 'All records' },
+    { label: 'High priority', value: stats.high, icon: Icons.warning, tone: 'red', trend: 'Alert', sub: 'Needs attention' },
+    { label: 'Urgent type', value: stats.urgent, icon: Icons.plus, tone: 'amber', trend: 'Urgent', sub: 'Time-sensitive' },
+  ];
+
+  return (
+    <div className="ds-root" style={{ minHeight: "100vh", background: PAGE_BG, fontFamily: font }}>
+      <GlobalStyles />
+
+      {/* ── Sticky wrapper — full-width, PAGE_BG so scrolled content is hidden ── */}
+      <div
+        style={{
+          position: 'sticky',
+          top: 0,
+          zIndex: 10,
+          background: PAGE_BG,
+          padding: '12px 12px 0',
+        }}
+      >
+        {/* Inner rounded card */}
+        <div
+          style={{
+            background: CARD_BG,
+            border: '0.5px solid #f3f4f6',
+            borderRadius: 14,
+            boxShadow: '0 1px 3px rgba(15,23,42,0.04), 0 8px 24px rgba(15,23,42,0.04)',
+          }}
+        >
+          <div style={{ padding: '12px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <IconChip tone="blue" size={28}>
+                <Icon d={Icons.megaphone} size={14} color={COLORS.blue.text} />
+              </IconChip>
+              <div>
+                <div style={{ fontSize: 15, fontWeight: 600, color: '#1a1d29' }}>Announcements</div>
+                <div style={{ fontSize: 12, color: '#9ca3af' }}>Create and manage announcements for your organization</div>
+              </div>
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <Badge tone="blue" dot>{stats.total} total</Badge>
+              <button
+                className="ds-btn-ghost"
+                style={{ ...btnGhost, height: 32, padding: '0 12px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                onClick={handleRefresh}
+                disabled={refreshing || loading}
+              >
+                {refreshing ? <Spinner size={12} /> : <Icon d={Icons.refresh} size={12} />}
+                {refreshing ? "Refreshing…" : "Refresh"}
+              </button>
+              <button
+                className="ds-btn-primary"
+                style={{ ...btnPrimary, height: 32, padding: '0 14px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                onClick={() => setShowCreate(s => !s)}
+              >
+                <Icon d={Icons.plus} size={12} color="#fff" />
+                {showCreate ? 'Hide form' : 'New announcement'}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <main style={{ padding: '20px 12px 48px' }}>
+
+        {/* ── Stats Cards ───────────────────────────────────────────────── */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16, marginBottom: 24 }}>
+          {metrics.map((m, idx) => (
+            <Card key={idx} delay={idx * 25} style={{ padding: 18 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+                <IconChip tone={m.tone} size={34}>
+                  <Icon d={m.icon} size={16} color={COLORS[m.tone]?.text || PRIMARY} />
+                </IconChip>
+                {m.trend && <Badge tone={m.tone}>{m.trend}</Badge>}
+              </div>
+              <div style={{ fontSize: 22, fontWeight: 700, color: '#1a1d29', fontFamily: mono, lineHeight: 1, marginBottom: 4 }}>
+                {m.value}
+              </div>
+              <div style={{ fontSize: 12.5, fontWeight: 600, color: '#374151', marginBottom: 2 }}>{m.label}</div>
+              <div style={{ fontSize: 11, color: '#9ca3af' }}>{m.sub}</div>
+            </Card>
+          ))}
+        </div>
+
+        {/* ── Notifications ─────────────────────────────────────────────── */}
+        {error && (
+          <Card style={{ padding: 14, marginBottom: 16, display: 'flex', alignItems: 'center', gap: 12, borderColor: COLORS.red.border, background: COLORS.red.bg }}>
+            <Icon d={Icons.warning} size={16} color={COLORS.red.text} />
+            <span style={{ color: COLORS.red.text, fontSize: 12.5, flex: 1 }}>{error}</span>
+            <button
+              onClick={() => setError(null)}
+              style={{ background: 'none', border: 'none', color: COLORS.red.text, cursor: 'pointer', fontSize: 16 }}
+            >×</button>
+          </Card>
+        )}
+        {success && (
+          <Card style={{ padding: 14, marginBottom: 16, display: 'flex', alignItems: 'center', gap: 12, borderColor: COLORS.green.border, background: COLORS.green.bg }}>
+            <Icon d={Icons.megaphone} size={16} color={COLORS.green.text} />
+            <span style={{ color: COLORS.green.text, fontSize: 12.5, flex: 1 }}>{success}</span>
+            <button
+              onClick={() => setSuccess(null)}
+              style={{ background: 'none', border: 'none', color: COLORS.green.text, cursor: 'pointer', fontSize: 16 }}
+            >×</button>
+          </Card>
+        )}
+
+        {/* ── Create Form ───────────────────────────────────────────────── */}
+        {showCreate && (
+          <Card style={{ padding: 24, marginBottom: 24 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 20 }}>
+              <IconChip tone="blue" size={32}>
+                <Icon d={Icons.plus} size={15} color={COLORS.blue.text} />
+              </IconChip>
+              <div>
+                <div style={{ fontSize: 15, fontWeight: 700, color: '#1a1d29' }}>New announcement</div>
+                <div style={{ fontSize: 12, color: '#9ca3af' }}>Publish an update to your team</div>
+              </div>
+            </div>
+
+            <form onSubmit={handleSubmit} style={{ display: 'grid', gap: 16 }}>
+              <div>
+                <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#9ca3af', marginBottom: 6 }}>
+                  Title *
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g., Q4 all-hands meeting"
+                  value={formData.title}
+                  onChange={e => setFormData({ ...formData, title: e.target.value })}
+                  required
+                  style={inputStyle}
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#9ca3af', marginBottom: 6 }}>
+                  Description *
+                </label>
+                <textarea
+                  placeholder="What do you want to announce?"
+                  value={formData.description}
+                  onChange={e => setFormData({ ...formData, description: e.target.value })}
+                  required
+                  rows={4}
+                  style={{ ...inputStyle, height: 'auto', padding: 12, resize: 'vertical', fontFamily: font }}
+                />
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16 }}>
+                <div>
+                  <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#9ca3af', marginBottom: 6 }}>
+                    Type *
+                  </label>
+                  <select
+                    value={formData.type}
+                    onChange={e => setFormData({ ...formData, type: e.target.value })}
+                    required
+                    style={{ ...inputStyle, cursor: 'pointer' }}
+                  >
+                    <option value="">Select type</option>
+                    {TYPE_OPTIONS.map(t => (
+                      <option key={t.value} value={t.value}>{t.label}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#9ca3af', marginBottom: 6 }}>
+                    Priority *
+                  </label>
+                  <select
+                    value={formData.priority}
+                    onChange={e => setFormData({ ...formData, priority: e.target.value })}
+                    required
+                    style={{ ...inputStyle, cursor: 'pointer' }}
+                  >
+                    <option value="">Select priority</option>
+                    {PRIORITY_OPTIONS.map(p => (
+                      <option key={p.value} value={p.value}>{p.label}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+                <button
+                  type="button"
+                  className="ds-btn-ghost"
+                  style={btnGhost}
+                  onClick={() => setShowCreate(false)}
+                  disabled={submitting}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="ds-btn-primary"
+                  style={{ ...btnPrimary, display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                  disabled={submitting}
+                >
+                  {submitting ? <Spinner size={12} color="#fff" accent="#fff" /> : <Icon d={Icons.plus} size={12} color="#fff" />}
+                  {submitting ? 'Creating…' : 'Create announcement'}
+                </button>
+              </div>
+            </form>
+          </Card>
+        )}
+
+        {/* ── List ─────────────────────────────────────────────────────── */}
+        {loading ? (
+          <Card style={{ padding: 60, textAlign: 'center' }}>
+            <Spinner size={30} />
+            <p style={{ color: '#6b7280', fontSize: 13, marginTop: 12 }}>Loading announcements…</p>
+          </Card>
+        ) : announcements.length === 0 ? (
+          <Card style={{ textAlign: 'center', padding: '56px 20px' }}>
+            <div style={{ display: 'inline-flex', marginBottom: 14 }}>
+              <IconChip tone="slate" size={48}>
+                <Icon d={Icons.inbox} size={22} color="#9ca3af" />
+              </IconChip>
+            </div>
+            <h3 style={{ color: '#1a1d29', marginBottom: 8, fontSize: 16, fontWeight: 600 }}>
+              No announcements yet
+            </h3>
+            <p style={{ color: '#9ca3af', fontSize: 13, maxWidth: 400, margin: '0 auto 18px' }}>
+              Publish your first announcement to get started.
+            </p>
+            <button
+              className="ds-btn-primary"
+              style={{ ...btnPrimary, display: 'inline-flex', alignItems: 'center', gap: 6 }}
+              onClick={() => setShowCreate(true)}
+            >
+              <Icon d={Icons.plus} size={12} color="#fff" /> New announcement
+            </button>
+          </Card>
+        ) : (
+          <div style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fill, minmax(340px, 1fr))",
+            gap: 16,
+          }}>
+            {announcements.map(a => (
+              <AnnouncementCard
+                key={a._id}
+                announcement={a}
+                onDelete={() => handleDelete(a._id)}
+              />
+            ))}
+          </div>
+        )}
+      </main>
     </div>
   );
 };
 
-/* ------------------------------------------------------------------ */
-/* Helper styles (kept inline for brevity)                           */
-/* ------------------------------------------------------------------ */
-const inputStyle = (t, textarea = false) => ({
-  padding: "12px",
-  borderRadius: "8px",
-  border: `1px solid ${t.border}`,
-  background: t.cardBg,
-  color: t.textPrimary,
-  fontSize: "14px",
-  resize: textarea ? 'vertical' : 'none',
-});
+// ─── Announcement Card ──────────────────────────────────────────────────────
+const AnnouncementCard = ({ announcement: a, onDelete }) => {
+  const pTone = priorityTone(a.priority);
+  const pColor = COLORS[pTone]?.text || COLORS.slate.text;
 
-const btnStyle = {
-  padding: "12px",
-  border: "none",
-  borderRadius: "8px",
-  background: "#007bff",
-  color: "#fff",
-  fontWeight: 600,
-  cursor: "pointer",
-  fontSize: "14px",
-  transition: "background .2s",
+  return (
+    <Card
+      style={{
+        padding: 20, position: 'relative', overflow: 'hidden',
+        display: 'flex', flexDirection: 'column', gap: 14,
+      }}
+      onMouseEnter={(e) => {
+        e.currentTarget.style.transform = 'translateY(-2px)';
+        e.currentTarget.style.boxShadow = '0 8px 24px rgba(15,23,42,0.08)';
+      }}
+      onMouseLeave={(e) => {
+        e.currentTarget.style.transform = 'translateY(0)';
+        e.currentTarget.style.boxShadow = 'none';
+      }}
+    >
+      <div style={{
+        position: 'absolute', top: 0, bottom: 0, left: 0,
+        width: 3, background: pColor,
+      }} />
+
+      {/* Header */}
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+          <IconChip tone={pTone} size={40}>
+            <Icon d={Icons.megaphone} size={18} color={pColor} />
+          </IconChip>
+          <div style={{ minWidth: 0 }}>
+            <div style={{
+              fontSize: 14.5, fontWeight: 700, color: '#1a1d29',
+              overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+            }}>
+              {a.title}
+            </div>
+            <div style={{ marginTop: 4 }}>
+              <Badge tone={pTone} dot>{priorityLabel(a.priority)} priority</Badge>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Description */}
+      {a.description && (
+        <p style={{
+          fontSize: 13, color: '#6b7280', margin: 0, lineHeight: 1.55,
+          display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical',
+          overflow: 'hidden',
+        }}>
+          {a.description}
+        </p>
+      )}
+
+      {/* Meta */}
+      <div style={{
+        display: 'grid', gap: 6, padding: 12, background: '#f9fafb',
+        borderRadius: 10, border: '0.5px solid #f3f4f6',
+      }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11.5, color: '#6b7280' }}>
+          <Icon d={Icons.calendar} size={11} color="#9ca3af" />
+          <span>Published: <strong style={{ color: '#374151' }}>{fmtDateTime(a.publishDate)}</strong></span>
+        </div>
+        {a.createdBy?.fullName && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11.5, color: '#6b7280' }}>
+            <Icon d={Icons.user} size={11} color="#9ca3af" />
+            <span>By: <strong style={{ color: '#374151' }}>{a.createdBy.fullName}</strong></span>
+          </div>
+        )}
+        {a.type && (
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 11.5, color: '#6b7280' }}>
+            <Icon d={Icons.tag} size={11} color="#9ca3af" />
+            <span>Type: <strong style={{ color: '#374151', textTransform: 'capitalize' }}>{a.type}</strong></span>
+          </div>
+        )}
+      </div>
+
+      {/* Footer: delete */}
+      <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+        <button
+          onClick={onDelete}
+          style={{
+            ...btnGhost, height: 28, padding: '0 10px', fontSize: 11.5,
+            color: COLORS.red.text, background: COLORS.red.bg, borderColor: COLORS.red.border,
+            display: 'inline-flex', alignItems: 'center', gap: 5,
+          }}
+          aria-label={`Delete ${a.title}`}
+        >
+          <Icon d={Icons.trash} size={11} color={COLORS.red.text} /> Delete
+        </button>
+      </div>
+    </Card>
+  );
 };
 
 export default Announcements;

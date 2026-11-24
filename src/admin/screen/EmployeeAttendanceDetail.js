@@ -1,1347 +1,825 @@
 // src/pages/EmployeeAttendanceDetail.js
-import React, { useState, useEffect, useContext, useMemo } from "react";
-import { useParams, useNavigate } from "react-router-dom";
-import { AdminContext } from "../context/AdminContext";
-import AttendanceApi from "../api/AttendanceApi";
-import Sidebar from "../component/Sidebar";
-import Navbar from "../component/Navbar";
+import React, { useEffect, useMemo, useState } from "react";
+import { useNavigate, useParams, useLocation } from "react-router-dom";
+import AttendanceReportApi from "../api/AttendanceReportApi";
 import {
-    format,
-    parseISO,
-    startOfMonth,
-    endOfMonth,
-    eachDayOfInterval,
-    isSameDay,
-    addMonths,
-    subMonths,
-    getMonth,
-    getYear,
-    isToday,
-    getDay
-} from "date-fns";
-import LocationCell from "../component/LocationCell";
-import { Line } from 'react-chartjs-2';
-import { useTheme } from '../context/ThemeContext';
-import {
-    Chart as ChartJS,
-    CategoryScale,
-    LinearScale,
-    PointElement,
-    LineElement,
-    Title,
-    Tooltip,
-    Legend,
-    Filler
-} from 'chart.js';
+  HoursComparisonChart,
+  PunchInComparisonChart,
+} from "../component/AttendanceTimingChart";
 
-ChartJS.register(
-    CategoryScale,
-    LinearScale,
-    PointElement,
-    LineElement,
-    Title,
-    Tooltip,
-    Legend,
-    Filler
+// ─── Shared design system ───────────────────────────────────────────────────
+import {
+  font,
+  mono,
+  COLORS,
+  PAGE_BG,
+  CARD_BG,
+  PRIMARY,
+  Badge,
+  IconChip,
+  Spinner,
+  btnGhost,
+} from "../designSystem"; // adjust path to match your tokens file location
+
+// ─── Inline SVG Icons ───────────────────────────────────────────────────────
+const Icon = ({ d, size = 16, color = "currentColor", style }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
+    stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"
+    style={{ flexShrink: 0, ...style }}>
+    {Array.isArray(d) ? d.map((p, i) => <path key={i} d={p} />) : <path d={d} />}
+  </svg>
 );
 
-const EmployeeAttendanceDetail = () => {
-    const { employeeId } = useParams();
-    const navigate = useNavigate();
-
-    // UI State
-    const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-    const { isDarkMode } = useTheme();
-    const { admin, loading: adminLoading } = useContext(AdminContext) || {};
-
-    // Data State
-    const [attendanceData, setAttendanceData] = useState([]);
-    const [employee, setEmployee] = useState(null);
-    const [loading, setLoading] = useState(false);
-    const [monthlyStats, setMonthlyStats] = useState({
-        totalDays: 0,
-        presentDays: 0,
-        absentDays: 0,
-        lateDays: 0,
-        averageWorkHours: 0,
-        totalWorkHours: 0
-    });
-
-    // Calendar State
-    const [currentMonth, setCurrentMonth] = useState(new Date());
-    const [selectedDay, setSelectedDay] = useState(null);
-
-    const sidebarWidth = sidebarCollapsed ? "80px" : "280px";
-
-    const themeColors = {
-        background: isDarkMode ? "#0f172a" : "#f8fafc",
-        cardBg: isDarkMode ? "#1e293b" : "#ffffff",
-        cardBgSecondary: isDarkMode ? "#2d3748" : "#f8fafc",
-        textPrimary: isDarkMode ? "#f1f5f9" : "#1e293b",
-        textSecondary: isDarkMode ? "#cbd5e1" : "#64748b",
-        textMuted: isDarkMode ? "#94a3b8" : "#94a3b8",
-        border: isDarkMode ? "#334155" : "#e2e8f0",
-        borderLight: isDarkMode ? "#475569" : "#f1f5f9",
-        success: "#10b981",
-        warning: "#f59e0b",
-        error: "#ef4444",
-        primary: "#3b82f6",
-        accent: isDarkMode ? "#6366f1" : "#4f46e5",
-        gradient: isDarkMode
-            ? "linear-gradient(135deg, #0f172a 0%, #1e293b 100%)"
-            : "linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%)",
-        overlay: isDarkMode ? "rgba(15, 23, 42, 0.8)" : "rgba(248, 250, 252, 0.8)",
-    };
-
-    const handleMenuToggle = () => setSidebarCollapsed((p) => !p);
-
-    // Fetch attendance data with month/year parameters
-    // Fetch attendance data with month/year parameters
-    const fetchEmployeeAttendance = async (month = null, year = null) => {
-        if (!employeeId) return;
-
-        setLoading(true);
-        try {
-            // Get month and year for API parameters
-            const targetMonth = month || getMonth(currentMonth) + 1; // JavaScript months are 0-indexed
-            const targetYear = year || getYear(currentMonth);
-
-            // Call API with month and year parameters
-            const result = await AttendanceApi.getAttendanceRecords(`employee/${employeeId}`, {
-                month: targetMonth,
-                year: targetYear
-            });
-
-            const responseData = result.data || result;
-            if (result.success) {
-                const attendanceArray = responseData.attendance || [];
-                setAttendanceData(attendanceArray);
-
-                // Set employee info from response
-                if (responseData.employee) {
-                    setEmployee(responseData.employee);
-                } else if (attendanceArray.length > 0 && attendanceArray[0].employee) {
-                    // Fallback to first record if employee data is nested
-                    setEmployee(attendanceArray[0].employee);
-                }
-
-                // Calculate monthly stats from the stats object returned by API
-                if (responseData.stats) {
-                    setMonthlyStats({
-                        totalDays: responseData.stats.totalDays || 0,
-                        presentDays: responseData.stats.present || 0,
-                        absentDays: responseData.stats.absent || 0,
-                        lateDays: responseData.stats.lateCount || 0,
-                        averageWorkHours: attendanceArray.length > 0
-                            ? responseData.stats.totalWorkHours / (responseData.stats.present || 1)
-                            : 0,
-                        totalWorkHours: responseData.stats.totalWorkHours || 0
-                    });
-                } else {
-                    calculateMonthlyStats(attendanceArray);
-                }
-            } else {
-                console.error("Failed to fetch attendance:", result.message);
-                setAttendanceData([]);
-            }
-        } catch (error) {
-            console.error("Error fetching employee attendance:", error);
-            setAttendanceData([]);
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    const calculateMonthlyStats = (data) => {
-        if (!data || data.length === 0) {
-            setMonthlyStats({
-                totalDays: 0,
-                presentDays: 0,
-                absentDays: 0,
-                lateDays: 0,
-                averageWorkHours: 0,
-                totalWorkHours: 0
-            });
-            return;
-        }
-
-        const presentDays = data.filter(record => record.status === 'present').length;
-        const lateDays = data.filter(record => record.isLate).length;
-        const totalWorkHours = data.reduce((sum, record) => sum + (record.workHours || 0), 0);
-        const averageWorkHours = presentDays > 0 ? totalWorkHours / presentDays : 0;
-
-        setMonthlyStats({
-            totalDays: data.length,
-            presentDays,
-            absentDays: data.length - presentDays,
-            lateDays,
-            averageWorkHours,
-            totalWorkHours
-        });
-    };
-
-    // Memoized attendance data by date with proper date handling
-    const attendanceByDate = useMemo(() => {
-        return attendanceData.reduce((map, record) => {
-            if (record.date) {
-                // Create date in local timezone for proper comparison
-                const dateObj = new Date(record.date);
-                const normalizedDate = new Date(dateObj.getFullYear(), dateObj.getMonth(), dateObj.getDate());
-                const dateKey = format(normalizedDate, 'yyyy-MM-dd');
-                map[dateKey] = record;
-            }
-            return map;
-        }, {});
-    }, [attendanceData]);
-
-    // Calendar days for current month
-    const calendarDays = useMemo(() => {
-        return eachDayOfInterval({
-            start: startOfMonth(currentMonth),
-            end: endOfMonth(currentMonth),
-        });
-    }, [currentMonth]);
-
-    useEffect(() => {
-        fetchEmployeeAttendance();
-    }, [employeeId, currentMonth]); // Refetch when month changes
-
-    // Calendar Navigation
-    const goToPreviousMonth = () => {
-        setCurrentMonth(subMonths(currentMonth, 1));
-        setSelectedDay(null);
-    };
-
-    const goToNextMonth = () => {
-        setCurrentMonth(addMonths(currentMonth, 1));
-        setSelectedDay(null);
-    };
-
-    const goToToday = () => {
-        setCurrentMonth(new Date());
-        setSelectedDay(null);
-    };
-
-    // Helper functions
-    const formatTime = (timeString) => {
-        if (!timeString) return "-";
-        try {
-            const date = timeString.includes("T")
-                ? parseISO(timeString)
-                : new Date(timeString.replace(" ", "T"));
-            return format(date, "HH:mm");
-        } catch {
-            return timeString;
-        }
-    };
-
-    const formatWorkHours = (hours) => {
-        if (!hours || hours === 0) return "0h 0m";
-        const totalMinutes = Math.round(hours * 60);
-        const h = Math.floor(totalMinutes / 60);
-        const m = totalMinutes % 60;
-        return `${h}h ${m}m`;
-    };
-
-    const formatDate = (dateString) => {
-        try {
-            return format(new Date(dateString), "MMM dd, yyyy");
-        } catch {
-            return dateString;
-        }
-    };
-
-    const statusConfig = {
-        present: {
-            bg: isDarkMode ? "linear-gradient(135deg, #065f46, #047857)" : "linear-gradient(135deg, #dcfce7, #bbf7d0)",
-            color: isDarkMode ? "#10b981" : "#059669",
-            text: "Present",
-            icon: "✅",
-        },
-        absent: {
-            bg: isDarkMode ? "linear-gradient(135deg, #7f1d1d, #991b1b)" : "linear-gradient(135deg, #fecaca, #fca5a5)",
-            color: isDarkMode ? "#ef4444" : "#dc2626",
-            text: "Absent",
-            icon: "❌",
-        },
-        "on-leave": {
-            bg: isDarkMode ? "linear-gradient(135deg, #92400e, #b45309)" : "linear-gradient(135deg, #fed7aa, #fdba74)",
-            color: isDarkMode ? "#f59e0b" : "#d97706",
-            text: "On Leave",
-            icon: "🏖️",
-        },
-        "half-day": {
-            bg: isDarkMode ? "linear-gradient(135deg, #78350f, #92400e)" : "linear-gradient(135deg, #fde68a, #fcd34d)",
-            color: isDarkMode ? "#ca8a04" : "#a16207",
-            text: "Half Day",
-            icon: "🕒",
-        },
-        holiday: {
-            bg: isDarkMode ? "linear-gradient(135deg, #1e3a8a, #3730a3)" : "linear-gradient(135deg, #bfdbfe, #93c5fd)",
-            color: isDarkMode ? "#60a5fa" : "#2563eb",
-            text: "Public Holiday",
-            icon: "🎉",
-        },
-        "combo-off": {
-            bg: isDarkMode ? "linear-gradient(135deg, #4b5563, #6b7280)" : "linear-gradient(135deg, #d1d5db, #9ca3af)",
-            color: isDarkMode ? "#9ca3af" : "#6b7280",
-            text: "Combo Off",
-            icon: "🛑",
-        },
-        "weekly-off": {
-            bg: isDarkMode ? "linear-gradient(135deg, #374151, #4b5563)" : "linear-gradient(135deg, #f3f4f6, #e5e7eb)",
-            color: isDarkMode ? "#9ca3af" : "#6b7280",
-            text: "Weekly Off",
-            icon: "🗓️",
-        },
-        "non-working-day": {
-            bg: isDarkMode ? "linear-gradient(135deg, #374151, #4b5563)" : "linear-gradient(135deg, #f3f4f6, #e5e7eb)",
-            color: isDarkMode ? "#9ca3af" : "#6b7280",
-            text: "Non-working Day",
-            icon: "🚫",
-        },
-    };
-
-    // Prepare chart data
-    const prepareChartData = () => {
-        const last30Days = attendanceData
-            .filter(record => record.status === 'present')
-            .slice(0, 30)
-            .reverse();
-
-        return {
-            labels: last30Days.map(record => {
-                try {
-                    return format(new Date(record.date), 'MM/dd');
-                } catch {
-                    return 'N/A';
-                }
-            }),
-            datasets: [
-                {
-                    label: 'Work Hours',
-                    data: last30Days.map(record => record.workHours || 0),
-                    borderColor: themeColors.primary,
-                    backgroundColor: `${themeColors.primary}15`,
-                    tension: 0.4,
-                    fill: true,
-                    pointBackgroundColor: themeColors.primary,
-                    pointBorderColor: themeColors.cardBg,
-                    pointBorderWidth: 2,
-                    pointRadius: 4,
-                },
-                {
-                    label: 'Late Minutes',
-                    data: last30Days.map(record => record.isLate ? (record.lateBy || 0) / 60 : 0),
-                    borderColor: themeColors.warning,
-                    backgroundColor: `${themeColors.warning}15`,
-                    tension: 0.4,
-                    fill: false,
-                    borderDash: [5, 5],
-                    pointBackgroundColor: themeColors.warning,
-                    pointBorderColor: themeColors.cardBg,
-                    pointBorderWidth: 2,
-                    pointRadius: 4,
-                }
-            ]
-        };
-    };
-
-    // Calendar day click handler
-    const onDayClick = (day) => {
-        const dayKey = format(day, 'yyyy-MM-dd');
-
-        // Find matching record
-        const record = Object.values(attendanceByDate).find(att => {
-            if (!att.date) return false;
-            const attDate = new Date(att.date);
-            const normalizedAttDate = new Date(attDate.getFullYear(), attDate.getMonth(), attDate.getDate());
-            const normalizedDay = new Date(day.getFullYear(), day.getMonth(), day.getDate());
-            return normalizedAttDate.getTime() === normalizedDay.getTime();
-        });
-
-        if (record) {
-            setSelectedDay(record);
-        } else {
-            // Check if it's in attendance data but maybe with different date format
-            const foundRecord = attendanceData.find(att => {
-                if (!att.date) return false;
-                try {
-                    const attDate = new Date(att.date);
-                    return format(attDate, 'yyyy-MM-dd') === dayKey;
-                } catch {
-                    return false;
-                }
-            });
-
-            if (foundRecord) {
-                setSelectedDay(foundRecord);
-            } else {
-                // No record found
-                const dayOfWeek = getDay(day);
-                const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
-
-                setSelectedDay({
-                    date: day.toISOString(),
-                    status: isWeekend ? 'weekly-off' : 'absent',
-                    noRecord: true,
-                    workHours: 0,
-                    checkIn: { time: null },
-                    checkOut: { time: null },
-                    isLate: false
-                });
-            }
-        }
-    };
-
-    // Close selected day details
-    const closeSelectedDay = () => {
-        setSelectedDay(null);
-    };
-
-    if (adminLoading || loading) {
-        return (
-            <div style={{
-                height: "100vh",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                background: themeColors.background,
-                color: themeColors.textPrimary,
-            }}>
-                <div style={{ textAlign: "center" }}>
-                    <div style={{
-                        width: "48px",
-                        height: "48px",
-                        border: `3px solid ${themeColors.border}`,
-                        borderTop: `3px solid ${themeColors.primary}`,
-                        borderRadius: "50%",
-                        animation: "spin 1s linear infinite",
-                        margin: "0 auto 20px",
-                    }} />
-                    <p style={{ fontSize: "16px", color: themeColors.textSecondary }}>Loading employee details...</p>
-                </div>
-            </div>
-        );
-    }
-
-    return (
-        <div style={{
-            display: "flex",
-            minHeight: "100vh",
-            background: themeColors.background
-        }}>
-            <Sidebar
-                isCollapsed={sidebarCollapsed}
-                onToggle={handleMenuToggle}
-                isDarkMode={isDarkMode}
-            />
-
-            <div style={{
-                flex: 1,
-                display: "flex",
-                flexDirection: "column",
-                marginLeft: sidebarWidth,
-                transition: "margin-left 0.3s ease",
-                background: themeColors.background
-            }}>
-                <Navbar
-                    onMenuClick={handleMenuToggle}
-                    isCollapsed={sidebarCollapsed}
-                    isDarkMode={isDarkMode}
-                    admin={admin}
-                />
-
-                {/* Page Content */}
-                <main style={{
-                    flex: 1,
-                    overflow: "auto",
-                    padding: "24px",
-                    paddingTop: "88px",
-                    background: themeColors.background,
-                }}>
-                    {/* Back Button & Header */}
-                    <div style={{ marginBottom: "32px" }}>
-                        <button
-                            onClick={() => navigate(-1)}
-                            style={{
-                                background: "transparent",
-                                color: themeColors.primary,
-                                padding: "10px 16px",
-                                borderRadius: "8px",
-                                border: `1px solid ${themeColors.primary}30`,
-                                cursor: "pointer",
-                                fontSize: "14px",
-                                fontWeight: "500",
-                                display: "flex",
-                                alignItems: "center",
-                                gap: "8px",
-                                marginBottom: "20px",
-                                transition: "all 0.2s ease",
-                                backdropFilter: "blur(10px)",
-                            }}
-                            onMouseOver={(e) => {
-                                e.target.style.background = `${themeColors.primary}15`;
-                                e.target.style.transform = "translateX(-4px)";
-                            }}
-                            onMouseOut={(e) => {
-                                e.target.style.background = "transparent";
-                                e.target.style.transform = "translateX(0)";
-                            }}
-                        >
-                            ← Back to Attendance
-                        </button>
-
-                        {employee && (
-                            <div style={{
-                                background: themeColors.gradient,
-                                borderRadius: "20px",
-                                padding: "32px",
-                                color: themeColors.textPrimary,
-                                boxShadow: isDarkMode
-                                    ? "0 20px 25px -5px rgba(0, 0, 0, 0.3), 0 10px 10px -5px rgba(0, 0, 0, 0.2)"
-                                    : "0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)",
-                                border: `1px solid ${themeColors.border}`,
-                                position: "relative",
-                                overflow: "hidden"
-                            }}>
-                                <div style={{
-                                    position: "absolute",
-                                    top: 0,
-                                    right: 0,
-                                    width: "200px",
-                                    height: "200px",
-                                    background: "radial-gradient(circle, rgba(99, 102, 241, 0.1) 0%, transparent 70%)",
-                                    borderRadius: "50%",
-                                    transform: "translate(30%, -30%)"
-                                }} />
-                                <h1 style={{
-                                    fontSize: "32px",
-                                    fontWeight: "800",
-                                    margin: "0 0 8px 0",
-                                    background: "linear-gradient(135deg, #3b82f6, #8b5cf6)",
-                                    WebkitBackgroundClip: "text",
-                                    WebkitTextFillColor: "transparent",
-                                    backgroundClip: "text",
-                                }}>
-                                    📊 {employee.fullName || `${employee.firstName} ${employee.lastName}`}
-                                </h1>
-                                <div style={{
-                                    display: "flex",
-                                    gap: "16px",
-                                    flexWrap: "wrap",
-                                    fontSize: "15px",
-                                    opacity: 0.9
-                                }}>
-                                    <span style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                                        🆔 Employee ID: {employee.employeeId}
-                                    </span>
-                                    <span style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                                        📧 {employee.email}
-                                    </span>
-                                    <span style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                                        📅 Viewing: {format(currentMonth, 'MMMM yyyy')}
-                                    </span>
-                                </div>
-                            </div>
-                        )}
-                    </div>
-
-                    {/* Stats Cards */}
-                    <div style={{
-                        display: "grid",
-                        gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))",
-                        gap: "24px",
-                        marginBottom: "40px",
-                    }}>
-                        {[
-                            {
-                                label: "Total Days",
-                                value: monthlyStats.totalDays,
-                                icon: "📋",
-                                color: themeColors.primary,
-                                trend: "Current Month",
-                            },
-                            {
-                                label: "Present Days",
-                                value: monthlyStats.presentDays,
-                                icon: "✅",
-                                color: themeColors.success,
-                                trend: `${Math.round((monthlyStats.presentDays / monthlyStats.totalDays) * 100) || 0}%`,
-                            },
-                            {
-                                label: "Late Days",
-                                value: monthlyStats.lateDays,
-                                icon: "⏰",
-                                color: themeColors.warning,
-                                trend: `${Math.round((monthlyStats.lateDays / monthlyStats.presentDays) * 100) || 0}% of presents`,
-                            },
-                            {
-                                label: "Total Work Hours",
-                                value: formatWorkHours(monthlyStats.totalWorkHours),
-                                icon: "⏱️",
-                                color: themeColors.accent,
-                                trend: `${formatWorkHours(monthlyStats.averageWorkHours)} avg/day`,
-                            },
-                        ].map((stat, idx) => (
-                            <div key={idx} style={{
-                                background: themeColors.cardBg,
-                                borderRadius: "16px",
-                                padding: "24px",
-                                boxShadow: isDarkMode
-                                    ? "0 4px 6px rgba(0, 0, 0, 0.1)"
-                                    : "0 2px 8px rgba(0, 0, 0, 0.06)",
-                                border: `1px solid ${themeColors.borderLight}`,
-                                transition: "all 0.3s ease",
-                                position: "relative",
-                                overflow: "hidden"
-                            }}
-                                onMouseOver={(e) => {
-                                    e.currentTarget.style.transform = "translateY(-4px)";
-                                    e.currentTarget.style.boxShadow = isDarkMode
-                                        ? "0 12px 25px rgba(0, 0, 0, 0.2)"
-                                        : "0 12px 25px rgba(0, 0, 0, 0.1)";
-                                }}
-                                onMouseOut={(e) => {
-                                    e.currentTarget.style.transform = "translateY(0)";
-                                    e.currentTarget.style.boxShadow = isDarkMode
-                                        ? "0 4px 6px rgba(0, 0, 0, 0.1)"
-                                        : "0 2px 8px rgba(0, 0, 0, 0.06)";
-                                }}
-                            >
-                                <div style={{
-                                    display: "flex",
-                                    alignItems: "center",
-                                    justifyContent: "space-between",
-                                    marginBottom: "12px"
-                                }}>
-                                    <div style={{
-                                        width: "48px",
-                                        height: "48px",
-                                        borderRadius: "12px",
-                                        background: `${stat.color}15`,
-                                        display: "flex",
-                                        alignItems: "center",
-                                        justifyContent: "center",
-                                        fontSize: "20px"
-                                    }}>
-                                        {stat.icon}
-                                    </div>
-                                    <span style={{
-                                        fontSize: "12px",
-                                        fontWeight: "600",
-                                        color: stat.color,
-                                        background: `${stat.color}15`,
-                                        padding: "4px 8px",
-                                        borderRadius: "12px"
-                                    }}>
-                                        {stat.trend}
-                                    </span>
-                                </div>
-                                <div style={{
-                                    fontSize: "28px",
-                                    fontWeight: "800",
-                                    color: stat.color,
-                                    marginBottom: "4px"
-                                }}>
-                                    {stat.value}
-                                </div>
-                                <div style={{
-                                    fontSize: "13px",
-                                    fontWeight: "600",
-                                    color: themeColors.textSecondary,
-                                    textTransform: "uppercase",
-                                    letterSpacing: "0.05em"
-                                }}>
-                                    {stat.label}
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-
-                    {/* Main Content Grid */}
-                    <div style={{
-                        display: "grid",
-                        gridTemplateColumns: "1fr 400px",
-                        gap: "24px",
-                        alignItems: "start"
-                    }}>
-                        {/* Left Column - Chart & Calendar */}
-                        <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
-                            {/* Chart Section */}
-                            {attendanceData.filter(record => record.status === 'present').length > 0 && (
-                                <div style={{
-                                    background: themeColors.cardBg,
-                                    borderRadius: "20px",
-                                    padding: "24px",
-                                    boxShadow: isDarkMode
-                                        ? "0 4px 6px rgba(0, 0, 0, 0.1)"
-                                        : "0 2px 8px rgba(0, 0, 0, 0.06)",
-                                    border: `1px solid ${themeColors.borderLight}`,
-                                }}>
-                                    <div style={{
-                                        display: "flex",
-                                        justifyContent: "space-between",
-                                        alignItems: "center",
-                                        marginBottom: "20px"
-                                    }}>
-                                        <h3 style={{
-                                            color: themeColors.textPrimary,
-                                            margin: 0,
-                                            fontSize: "18px",
-                                            fontWeight: "700",
-                                        }}>
-                                            📈 Attendance Trend (Present Days)
-                                        </h3>
-                                        <div style={{
-                                            display: "flex",
-                                            gap: "8px",
-                                            fontSize: "12px",
-                                            color: themeColors.textSecondary
-                                        }}>
-                                            <span style={{ display: "flex", alignItems: "center", gap: "4px" }}>
-                                                <div style={{ width: "8px", height: "8px", background: themeColors.primary, borderRadius: "50%" }} />
-                                                Work Hours
-                                            </span>
-                                            <span style={{ display: "flex", alignItems: "center", gap: "4px" }}>
-                                                <div style={{ width: "8px", height: "8px", background: themeColors.warning, borderRadius: "50%" }} />
-                                                Late Hours
-                                            </span>
-                                        </div>
-                                    </div>
-                                    <div style={{
-                                        width: "100%",
-                                        height: "300px",
-                                        position: "relative"
-                                    }}>
-                                        <Line
-                                            data={prepareChartData()}
-                                            options={{
-                                                responsive: true,
-                                                maintainAspectRatio: false,
-                                                plugins: {
-                                                    legend: {
-                                                        display: false
-                                                    },
-                                                    tooltip: {
-                                                        backgroundColor: themeColors.cardBg,
-                                                        titleColor: themeColors.textPrimary,
-                                                        bodyColor: themeColors.textPrimary,
-                                                        borderColor: themeColors.border,
-                                                        borderWidth: 1,
-                                                        padding: 12,
-                                                        boxShadow: "0 4px 12px rgba(0, 0, 0, 0.1)",
-                                                        callbacks: {
-                                                            label: function (context) {
-                                                                let label = context.dataset.label || '';
-                                                                if (label) {
-                                                                    label += ': ';
-                                                                }
-                                                                if (context.dataset.label === 'Work Hours') {
-                                                                    label += context.parsed.y.toFixed(1) + 'h';
-                                                                } else {
-                                                                    label += context.parsed.y.toFixed(0) + 'm';
-                                                                }
-                                                                return label;
-                                                            }
-                                                        }
-                                                    }
-                                                },
-                                                scales: {
-                                                    y: {
-                                                        beginAtZero: true,
-                                                        ticks: {
-                                                            color: themeColors.textSecondary,
-                                                            callback: function (value) {
-                                                                return value + 'h';
-                                                            }
-                                                        },
-                                                        grid: {
-                                                            color: themeColors.borderLight,
-                                                            borderDash: [4, 4]
-                                                        }
-                                                    },
-                                                    x: {
-                                                        ticks: { color: themeColors.textSecondary },
-                                                        grid: {
-                                                            color: themeColors.borderLight,
-                                                            borderDash: [4, 4]
-                                                        }
-                                                    }
-                                                },
-                                                interaction: {
-                                                    intersect: false,
-                                                    mode: 'index'
-                                                }
-                                            }}
-                                        />
-                                    </div>
-                                </div>
-                            )}
-
-                            {/* Calendar Section */}
-                            <div style={{
-                                background: themeColors.cardBg,
-                                borderRadius: "20px",
-                                overflow: "hidden",
-                                boxShadow: isDarkMode
-                                    ? "0 4px 6px rgba(0, 0, 0, 0.1)"
-                                    : "0 2px 8px rgba(0, 0, 0, 0.06)",
-                                border: `1px solid ${themeColors.borderLight}`,
-                            }}>
-                                {/* Calendar Header */}
-                                <div style={{
-                                    padding: "24px",
-                                    borderBottom: `1px solid ${themeColors.borderLight}`,
-                                    display: "flex",
-                                    justifyContent: "space-between",
-                                    alignItems: "center"
-                                }}>
-                                    <h3 style={{
-                                        color: themeColors.textPrimary,
-                                        margin: 0,
-                                        fontSize: "18px",
-                                        fontWeight: "700",
-                                    }}>
-                                        📅 Attendance Calendar - {format(currentMonth, 'MMMM yyyy')}
-                                    </h3>
-                                    <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
-                                        <button
-                                            onClick={goToPreviousMonth}
-                                            style={{
-                                                padding: "10px 12px",
-                                                borderRadius: "10px",
-                                                border: `1px solid ${themeColors.border}`,
-                                                background: themeColors.cardBgSecondary,
-                                                color: themeColors.textPrimary,
-                                                cursor: "pointer",
-                                                fontSize: "16px",
-                                                fontWeight: "600",
-                                                transition: "all 0.2s ease"
-                                            }}
-                                            onMouseOver={(e) => e.target.style.background = themeColors.borderLight}
-                                            onMouseOut={(e) => e.target.style.background = themeColors.cardBgSecondary}
-                                        >
-                                            ‹
-                                        </button>
-                                        <span style={{
-                                            fontSize: "16px",
-                                            fontWeight: "700",
-                                            color: themeColors.textPrimary,
-                                            minWidth: "140px",
-                                            textAlign: "center"
-                                        }}>
-                                            {format(currentMonth, 'MMMM yyyy')}
-                                        </span>
-                                        <button
-                                            onClick={goToNextMonth}
-                                            style={{
-                                                padding: "10px 12px",
-                                                borderRadius: "10px",
-                                                border: `1px solid ${themeColors.border}`,
-                                                background: themeColors.cardBgSecondary,
-                                                color: themeColors.textPrimary,
-                                                cursor: "pointer",
-                                                fontSize: "16px",
-                                                fontWeight: "600",
-                                                transition: "all 0.2s ease"
-                                            }}
-                                            onMouseOver={(e) => e.target.style.background = themeColors.borderLight}
-                                            onMouseOut={(e) => e.target.style.background = themeColors.cardBgSecondary}
-                                        >
-                                            ›
-                                        </button>
-                                        <button
-                                            onClick={goToToday}
-                                            style={{
-                                                padding: "10px 16px",
-                                                borderRadius: "10px",
-                                                border: `1px solid ${themeColors.primary}`,
-                                                background: themeColors.primary,
-                                                color: "white",
-                                                cursor: "pointer",
-                                                fontSize: "14px",
-                                                fontWeight: "600",
-                                                transition: "all 0.2s ease",
-                                                marginLeft: "8px"
-                                            }}
-                                            onMouseOver={(e) => {
-                                                e.target.style.background = themeColors.accent;
-                                                e.target.style.borderColor = themeColors.accent;
-                                            }}
-                                            onMouseOut={(e) => {
-                                                e.target.style.background = themeColors.primary;
-                                                e.target.style.borderColor = themeColors.primary;
-                                            }}
-                                        >
-                                            Today
-                                        </button>
-                                    </div>
-                                </div>
-
-                                {/* Calendar Grid */}
-                                <div style={{ padding: "20px" }}>
-                                    <div style={{
-                                        display: 'grid',
-                                        gridTemplateColumns: 'repeat(7, 1fr)',
-                                        gap: '8px',
-                                        fontSize: '14px',
-                                    }}>
-                                        {/* Weekday Headers */}
-                                        {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(dow => (
-                                            <div key={dow} style={{
-                                                fontWeight: '700',
-                                                textAlign: 'center',
-                                                color: themeColors.textSecondary,
-                                                fontSize: '12px',
-                                                padding: '12px 0',
-                                                textTransform: 'uppercase',
-                                                letterSpacing: '0.05em'
-                                            }}>
-                                                {dow}
-                                            </div>
-                                        ))}
-
-                                        {/* Calendar Days */}
-                                        {calendarDays.map((day) => {
-                                            const dayKey = format(day, 'yyyy-MM-dd');
-                                            const dayOfWeek = getDay(day);
-                                            const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
-
-                                            // Find matching attendance record
-                                            let record = null;
-                                            let status = isWeekend ? 'weekly-off' : 'non-working-day';
-
-                                            // Try to find exact match
-                                            for (const att of attendanceData) {
-                                                if (att.date) {
-                                                    try {
-                                                        const attDate = new Date(att.date);
-                                                        const normalizedAttDate = new Date(
-                                                            attDate.getFullYear(),
-                                                            attDate.getMonth(),
-                                                            attDate.getDate()
-                                                        );
-                                                        const normalizedDay = new Date(
-                                                            day.getFullYear(),
-                                                            day.getMonth(),
-                                                            day.getDate()
-                                                        );
-
-                                                        if (normalizedAttDate.getTime() === normalizedDay.getTime()) {
-                                                            record = att;
-                                                            status = att.status || status;
-                                                            break;
-                                                        }
-                                                    } catch (e) {
-                                                        // Skip invalid dates
-                                                    }
-                                                }
-                                            }
-
-                                            const config = statusConfig[status] || statusConfig['non-working-day'];
-                                            const isSelected = selectedDay && selectedDay.date &&
-                                                format(new Date(selectedDay.date), 'yyyy-MM-dd') === dayKey;
-                                            const isCurrentMonth = getMonth(day) === getMonth(currentMonth);
-                                            const isTodayDate = isToday(day);
-
-                                            return (
-                                                <div
-                                                    key={dayKey}
-                                                    onClick={() => onDayClick(day)}
-                                                    style={{
-                                                        aspectRatio: '1',
-                                                        display: 'flex',
-                                                        flexDirection: 'column',
-                                                        alignItems: 'center',
-                                                        justifyContent: 'center',
-                                                        borderRadius: '12px',
-                                                        cursor: 'pointer',
-                                                        border: isSelected ? `3px solid ${themeColors.accent}` :
-                                                            isTodayDate ? `2px solid ${themeColors.primary}` : 'none',
-                                                        background: config.bg,
-                                                        color: config.color,
-                                                        opacity: isCurrentMonth ? 1 : 0.3,
-                                                        transition: 'all 0.2s ease',
-                                                        position: 'relative',
-                                                        fontWeight: '600',
-                                                        fontSize: '14px',
-                                                        userSelect: 'none',
-                                                        boxShadow: isSelected ? `0 4px 12px ${themeColors.accent}40` : 'none',
-                                                        transform: isSelected ? 'scale(1.05)' : 'scale(1)'
-                                                    }}
-                                                    title={record ?
-                                                        `${config.text}${record.isLate ? ' (Late)' : ''}` :
-                                                        `${config.text}`}
-                                                    onMouseOver={(e) => {
-                                                        if (!isSelected) {
-                                                            e.currentTarget.style.transform = 'scale(1.05)';
-                                                            e.currentTarget.style.boxShadow = '0 4px 12px rgba(0, 0, 0, 0.15)';
-                                                        }
-                                                    }}
-                                                    onMouseOut={(e) => {
-                                                        if (!isSelected) {
-                                                            e.currentTarget.style.transform = 'scale(1)';
-                                                            e.currentTarget.style.boxShadow = 'none';
-                                                        }
-                                                    }}
-                                                >
-                                                    <div style={{
-                                                        fontSize: '15px',
-                                                        lineHeight: 1,
-                                                        marginBottom: '4px'
-                                                    }}>
-                                                        {format(day, 'd')}
-                                                    </div>
-                                                    <div style={{ fontSize: '16px' }}>
-                                                        {config?.icon}
-                                                    </div>
-                                                    {record?.isLate && (
-                                                        <div style={{
-                                                            position: 'absolute',
-                                                            top: '4px',
-                                                            right: '4px',
-                                                            width: '8px',
-                                                            height: '8px',
-                                                            backgroundColor: themeColors.warning,
-                                                            borderRadius: '50%',
-                                                            border: `1px solid ${themeColors.cardBg}`
-                                                        }} />
-                                                    )}
-                                                    {isTodayDate && !isSelected && (
-                                                        <div style={{
-                                                            position: 'absolute',
-                                                            bottom: '2px',
-                                                            width: '4px',
-                                                            height: '4px',
-                                                            backgroundColor: themeColors.primary,
-                                                            borderRadius: '50%',
-                                                        }} />
-                                                    )}
-                                                </div>
-                                            );
-                                        })}
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Right Column - Status Legend & Day Details */}
-                        <div style={{ display: "flex", flexDirection: "column", gap: "24px", position: "sticky", top: "100px" }}>
-                            {/* Status Legend */}
-                            <div style={{
-                                background: themeColors.cardBg,
-                                borderRadius: "20px",
-                                padding: "24px",
-                                boxShadow: isDarkMode
-                                    ? "0 4px 6px rgba(0, 0, 0, 0.1)"
-                                    : "0 2px 8px rgba(0, 0, 0, 0.06)",
-                                border: `1px solid ${themeColors.borderLight}`,
-                            }}>
-                                <h4 style={{
-                                    marginBottom: "20px",
-                                    fontWeight: "700",
-                                    color: themeColors.textPrimary,
-                                    fontSize: "16px"
-                                }}>
-                                    Status Legend
-                                </h4>
-                                <div style={{
-                                    display: "flex",
-                                    flexDirection: "column",
-                                    gap: "8px"
-                                }}>
-                                    {Object.entries(statusConfig).map(([key, { bg, color, text, icon }]) => (
-                                        <div key={key} style={{
-                                            display: "flex",
-                                            alignItems: "center",
-                                            gap: "12px",
-                                            padding: "12px 16px",
-                                            background: bg,
-                                            color: color,
-                                            borderRadius: "12px",
-                                            fontWeight: "600",
-                                            fontSize: "14px",
-                                            userSelect: "none",
-                                            transition: "transform 0.2s ease"
-                                        }}
-                                            onMouseOver={(e) => e.currentTarget.style.transform = "translateX(4px)"}
-                                            onMouseOut={(e) => e.currentTarget.style.transform = "translateX(0)"}
-                                        >
-                                            <span style={{ fontSize: "18px", width: "24px" }}>{icon}</span>
-                                            <span>{text}</span>
-                                        </div>
-                                    ))}
-                                </div>
-                            </div>
-
-                            {/* Selected Day Details */}
-                            {selectedDay ? (
-                                <div style={{
-                                    background: themeColors.cardBg,
-                                    borderRadius: "20px",
-                                    padding: "24px",
-                                    boxShadow: isDarkMode
-                                        ? "0 8px 25px rgba(0, 0, 0, 0.2)"
-                                        : "0 8px 25px rgba(0, 0, 0, 0.1)",
-                                    border: `2px solid ${themeColors.accent}`,
-                                    position: 'sticky',
-                                    top: "100px"
-                                }}>
-                                    <div style={{
-                                        display: "flex",
-                                        justifyContent: "space-between",
-                                        alignItems: "flex-start",
-                                        marginBottom: "20px"
-                                    }}>
-                                        <h3 style={{
-                                            margin: 0,
-                                            color: themeColors.textPrimary,
-                                            fontSize: "18px",
-                                            fontWeight: "700"
-                                        }}>
-                                            📋 Day Details
-                                        </h3>
-                                        <button
-                                            onClick={closeSelectedDay}
-                                            style={{
-                                                background: "none",
-                                                border: "none",
-                                                fontSize: "20px",
-                                                cursor: "pointer",
-                                                color: themeColors.textSecondary,
-                                                padding: "4px",
-                                                borderRadius: "6px",
-                                                transition: "all 0.2s ease"
-                                            }}
-                                            onMouseOver={(e) => {
-                                                e.target.style.background = themeColors.borderLight;
-                                                e.target.style.color = themeColors.textPrimary;
-                                            }}
-                                            onMouseOut={(e) => {
-                                                e.target.style.background = "none";
-                                                e.target.style.color = themeColors.textSecondary;
-                                            }}
-                                        >
-                                            ×
-                                        </button>
-                                    </div>
-
-                                    <div style={{
-                                        marginBottom: "20px",
-                                        padding: "16px",
-                                        background: themeColors.cardBgSecondary,
-                                        borderRadius: "12px",
-                                        textAlign: "center"
-                                    }}>
-                                        <div style={{
-                                            fontSize: "15px",
-                                            fontWeight: "600",
-                                            color: themeColors.textSecondary,
-                                            marginBottom: "4px"
-                                        }}>
-                                            {selectedDay.date ? format(new Date(selectedDay.date), 'EEEE') : 'Unknown Day'}
-                                        </div>
-                                        <div style={{
-                                            fontSize: "18px",
-                                            fontWeight: "700",
-                                            color: themeColors.textPrimary
-                                        }}>
-                                            {selectedDay.date ? format(new Date(selectedDay.date), 'MMM dd, yyyy') : 'Unknown Date'}
-                                        </div>
-                                    </div>
-
-                                    {selectedDay.noRecord ? (
-                                        <div style={{
-                                            textAlign: 'center',
-                                            color: themeColors.textSecondary,
-                                            padding: '40px 20px'
-                                        }}>
-                                            <div style={{
-                                                fontSize: '64px',
-                                                marginBottom: '16px',
-                                                opacity: 0.5
-                                            }}>
-                                                {statusConfig[selectedDay.status]?.icon || '📄'}
-                                            </div>
-                                            <div style={{
-                                                display: 'inline-flex',
-                                                alignItems: 'center',
-                                                gap: '10px',
-                                                padding: '12px 20px',
-                                                background: statusConfig[selectedDay.status]?.bg || themeColors.cardBgSecondary,
-                                                color: statusConfig[selectedDay.status]?.color || themeColors.textSecondary,
-                                                borderRadius: '12px',
-                                                fontWeight: '700',
-                                                fontSize: '15px',
-                                                marginBottom: '16px'
-                                            }}>
-                                                {statusConfig[selectedDay.status]?.icon}
-                                                {statusConfig[selectedDay.status]?.text || selectedDay.status}
-                                            </div>
-                                            <p style={{
-                                                margin: 0,
-                                                fontSize: "15px",
-                                                fontWeight: "500"
-                                            }}>
-                                                No detailed attendance record for this day
-                                            </p>
-                                        </div>
-                                    ) : (
-                                        <div style={{
-                                            display: 'flex',
-                                            flexDirection: 'column',
-                                            gap: '16px'
-                                        }}>
-                                            <div style={{
-                                                display: 'inline-flex',
-                                                alignItems: 'center',
-                                                gap: '10px',
-                                                padding: '12px 20px',
-                                                background: statusConfig[selectedDay.status]?.bg || statusConfig.absent.bg,
-                                                color: statusConfig[selectedDay.status]?.color || statusConfig.absent.color,
-                                                borderRadius: '12px',
-                                                fontWeight: '700',
-                                                fontSize: '15px',
-                                                alignSelf: 'flex-start'
-                                            }}>
-                                                {statusConfig[selectedDay.status]?.icon}
-                                                {statusConfig[selectedDay.status]?.text || selectedDay.status}
-                                            </div>
-
-                                            <div style={{
-                                                display: 'grid',
-                                                gridTemplateColumns: '1fr 1fr',
-                                                gap: '16px'
-                                            }}>
-                                                <DetailCard
-                                                    label="Check In"
-                                                    value={formatTime(selectedDay.checkIn?.time)}
-                                                    themeColors={themeColors}
-                                                />
-                                                <DetailCard
-                                                    label="Check Out"
-                                                    value={formatTime(selectedDay.checkOut?.time)}
-                                                    themeColors={themeColors}
-                                                />
-                                                <DetailCard
-                                                    label="Work Hours"
-                                                    value={formatWorkHours(selectedDay.workHours)}
-                                                    themeColors={themeColors}
-                                                    highlight
-                                                />
-                                                <DetailCard
-                                                    label="Late By"
-                                                    value={selectedDay.isLate ?
-                                                        `⚠️ ${selectedDay.lateBy ? `${selectedDay.lateBy}m` : 'Yes'}` :
-                                                        '✅ On Time'}
-                                                    themeColors={themeColors}
-                                                    warning={selectedDay.isLate}
-                                                />
-                                                {selectedDay.isShortAttendance && (
-                                                    <DetailCard
-                                                        label="Short Attendance"
-                                                        value={`⚠️ Short by ${selectedDay.shortByMinutes} min`}
-                                                        themeColors={themeColors}
-                                                        warning
-                                                    />
-                                                )}
-                                                {selectedDay.holidayName && (
-                                                    <DetailCard
-                                                        label="Holiday"
-                                                        value={selectedDay.holidayName}
-                                                        themeColors={themeColors}
-                                                        highlight
-                                                    />
-                                                )}
-                                                {selectedDay.comboOffStatus && (
-                                                    <DetailCard
-                                                        label="Combo Off Status"
-                                                        value={selectedDay.comboOffStatus}
-                                                        themeColors={themeColors}
-                                                    />
-                                                )}
-                                            </div>
-
-                                            {selectedDay.checkIn?.location?.address && (
-                                                <div>
-                                                    <div style={{
-                                                        fontSize: '13px',
-                                                        color: themeColors.textSecondary,
-                                                        marginBottom: '8px',
-                                                        fontWeight: '600'
-                                                    }}>
-                                                        Location
-                                                    </div>
-                                                    <LocationCell
-                                                        address={selectedDay.checkIn.location.address}
-                                                        isDarkMode={isDarkMode}
-                                                    />
-                                                </div>
-                                            )}
-                                        </div>
-                                    )}
-                                </div>
-                            ) : (
-                                <div style={{
-                                    background: themeColors.cardBg,
-                                    borderRadius: "20px",
-                                    padding: "40px 24px",
-                                    textAlign: 'center',
-                                    color: themeColors.textSecondary,
-                                    boxShadow: isDarkMode
-                                        ? "0 4px 6px rgba(0, 0, 0, 0.1)"
-                                        : "0 2px 8px rgba(0, 0, 0, 0.06)",
-                                    border: `1px solid ${themeColors.borderLight}`,
-                                    fontStyle: 'italic'
-                                }}>
-                                    <div style={{ fontSize: "48px", marginBottom: "16px", opacity: 0.5 }}>👆</div>
-                                    <p style={{ margin: 0, fontSize: "15px" }}>
-                                        Click on any day to view detailed attendance information
-                                    </p>
-                                </div>
-                            )}
-                        </div>
-                    </div>
-                </main>
-            </div>
-
-            {/* Animations */}
-            <style jsx>{`
-                @keyframes spin {
-                    to { transform: rotate(360deg); }
-                }
-            `}</style>
-        </div>
-    );
+const Icons = {
+  arrowLeft: ["M19 12H5", "M12 19l-7-7 7-7"],
+  check: "M20 6L9 17l-5-5",
+  x: ["M18 6L6 18", "M6 6l12 12"],
+  half: ["M12 2a10 10 0 100 20 10 10 0 000-20z", "M12 2v20"],
+  leave: ["M12 2a10 10 0 100 20 10 10 0 000-20z", "M12 6v6l4 2"],
+  clock: ["M12 2a10 10 0 100 20 10 10 0 000-20z", "M12 6v6l4 2"],
+  hourglass: ["M6 2h12", "M6 22h12", "M6 2v4a6 6 0 006 6 6 6 0 006-6V2", "M6 22v-4a6 6 0 016-6 6 6 0 016 6v4"],
+  calendar: "M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z",
+  refresh: ["M23 4v6h-6", "M1 20v-6h6", "M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"],
+  alert: ["M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z", "M12 9v4", "M12 17h.01"],
+  users: ["M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2", "M9 11a4 4 0 100-8 4 4 0 000 8z", "M23 21v-2a4 4 0 00-3-3.87", "M16 3.13a4 4 0 010 7.75"],
+  building: ["M4 7h16a2 2 0 012 2v10a2 2 0 01-2 2H4a2 2 0 01-2-2V9a2 2 0 012-2z", "M16 7V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v2"],
+  chart: ["M18 20V10", "M12 20V4", "M6 20v-6"],
+  chevronLeft: "M15 18l-6-6 6-6",
+  chevronRight: "M9 18l6-6-6-6",
+  mapPin: ["M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z", "M12 10a3 3 0 100-6 3 3 0 000 6z"],
+  logout: ["M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4", "M16 17l5-5-5-5", "M21 12H9"],
+  gift: ["M20 12v10H4V12", "M2 7h20v5H2z", "M12 22V7", "M12 7H7.5a2.5 2.5 0 010-5C11 2 12 7 12 7z", "M12 7h4.5a2.5 2.5 0 000-5C13 2 12 7 12 7z"],
+  download: ["M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4", "M7 10l5 5 5-5", "M12 15V3"],
+  close: ["M18 6L6 18", "M6 6l12 12"],
 };
 
-// Helper component for detail cards
-const DetailCard = ({ label, value, themeColors, highlight = false, warning = false }) => (
-    <div style={{
-        background: themeColors.cardBgSecondary,
-        borderRadius: "10px",
-        padding: "12px",
-        border: `1px solid ${themeColors.borderLight}`
-    }}>
-        <div style={{
-            fontSize: '12px',
-            color: themeColors.textSecondary,
-            marginBottom: '6px',
-            fontWeight: '600'
-        }}>
-            {label}
-        </div>
-        <div style={{
-            fontSize: '16px',
-            fontWeight: '700',
-            color: warning ? themeColors.warning :
-                highlight ? themeColors.primary : themeColors.textPrimary,
-            fontFamily: 'monospace'
-        }}>
-            {value}
-        </div>
+// ─── Page-local card style (builds on shared tokens) ────────────────────────
+const cardStyle = {
+  background: CARD_BG,
+  border: "0.5px solid #f3f4f6",
+  borderRadius: 14,
+  boxShadow: "0 1px 2px rgba(15,23,42,0.04)",
+};
+
+// ─── Page-specific small component ──────────────────────────────────────────
+const StatCard = ({ label, value, icon, tone, sub }) => {
+  const c = COLORS[tone] || COLORS.slate;
+  return (
+    <div style={{ ...cardStyle, padding: 16 }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
+        <IconChip tone={tone} size={32}>
+          <Icon d={icon} size={15} color={c.text} />
+        </IconChip>
+      </div>
+      <div style={{ fontSize: 20, fontWeight: 700, color: "#1a1d29", fontFamily: mono, lineHeight: 1, marginBottom: 4 }}>
+        {value}
+      </div>
+      <div style={{ fontSize: 12, fontWeight: 600, color: "#374151", marginBottom: 2 }}>{label}</div>
+      <div style={{ fontSize: 10.5, color: "#9ca3af" }}>{sub}</div>
     </div>
-);
+  );
+};
+
+// ─── Constants ──────────────────────────────────────────────────────────────
+const MONTHS = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December"
+].map((label, i) => ({ value: i + 1, label }));
+
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+const formatHours = (hours) => {
+  const totalMinutes = Math.round(Number(hours || 0) * 60);
+  const h = Math.floor(totalMinutes / 60);
+  const m = totalMinutes % 60;
+  return `${h}h ${String(m).padStart(2, "0")}m`;
+};
+
+const formatTime = (iso) => {
+  if (!iso) return "—";
+  try {
+    return new Date(iso).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  } catch {
+    return "—";
+  }
+};
+
+// ─── Status → Visual Mapping ────────────────────────────────────────────────
+const STATUS_META = {
+  present: { tone: "green", label: "Present", icon: Icons.check },
+  absent: { tone: "red", label: "Absent", icon: Icons.x },
+  "half-day": { tone: "amber", label: "Half Day", icon: Icons.half },
+  halfDay: { tone: "amber", label: "Half Day", icon: Icons.half },
+  leave: { tone: "blue", label: "Leave", icon: Icons.leave },
+  "on-leave": { tone: "blue", label: "On Leave", icon: Icons.leave },
+  holiday: { tone: "purple", label: "Holiday", icon: Icons.calendar },
+  "weekly-off": { tone: "slate", label: "Weekly Off", icon: Icons.clock },
+  weeklyOff: { tone: "slate", label: "Weekly Off", icon: Icons.clock },
+  "non-working": { tone: "slate", label: "Non Working", icon: Icons.clock },
+  comboOff: { tone: "amber", label: "Combo Off", icon: Icons.hourglass },
+  "combo-off": { tone: "amber", label: "Combo Off", icon: Icons.hourglass },
+  "public-holiday": { tone: "purple", label: "Public Holiday", icon: Icons.calendar },
+};
+
+const getStatusMeta = (status) => {
+  if (!status) return { tone: "slate", label: "Unknown", icon: Icons.clock };
+  const key = String(status).toLowerCase();
+  return STATUS_META[key] || STATUS_META[status] || { tone: "slate", label: status, icon: Icons.clock };
+};
+
+const HolidayCellContent = ({ rec, tone, c }) => {
+  const img = rec?.holidayImage;
+  const thumb = img?.thumbnail || img?.preview || img?.url || null;
+  const [imageError, setImageError] = React.useState(false);
+
+  return (
+    <div
+      style={{
+        position: "relative",
+        display: "flex",
+        flexDirection: "column",
+        gap: 4,
+        marginTop: 2,
+        padding: 6,
+        borderRadius: 8,
+        background: "rgba(255, 255, 255, 0.45)",
+        backdropFilter: "blur(8px)",
+        WebkitBackdropFilter: "blur(8px)",
+        border: `0.5px solid ${c.border}`,
+        boxShadow: "0 2px 8px rgba(15, 23, 42, 0.04)",
+        overflow: "hidden",
+      }}
+    >
+      {thumb && !imageError && (
+        <div
+          style={{
+            position: "absolute",
+            inset: -12,
+            backgroundImage: `url(${thumb})`,
+            backgroundSize: "cover",
+            backgroundPosition: "center",
+            filter: "blur(18px)",
+            opacity: 0.12,
+            zIndex: 0,
+            pointerEvents: "none",
+          }}
+        />
+      )}
+
+      <div style={{ position: "relative", zIndex: 1, display: "flex", flexDirection: "column", gap: 4 }}>
+        {thumb && !imageError ? (
+          <div style={{
+            width: "100%", height: 48, borderRadius: 6, overflow: "hidden",
+            background: "#f1f5f9", border: "0.5px solid rgba(0,0,0,0.06)",
+          }}>
+            <img
+              src={thumb}
+              alt={rec.holidayName || "Holiday"}
+              onError={() => setImageError(true)}
+              style={{ width: "100%", height: "100%", display: "block", objectFit: "cover", objectPosition: "center" }}
+            />
+          </div>
+        ) : (
+          <div style={{
+            width: "100%", height: 48, borderRadius: 6,
+            background: c.bg, border: `0.5px dashed ${c.border}`,
+            display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden",
+          }}>
+            <Icon d={Icons.gift} size={18} color={c.text} />
+          </div>
+        )}
+
+        <div style={{
+          fontSize: 10.5, fontWeight: 700, color: c.text,
+          whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", lineHeight: 1.2,
+        }}>
+          {rec.holidayName || "Holiday"}
+        </div>
+
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 3, alignItems: "center" }}>
+          {rec.holidayType && (
+            <span style={{
+              fontSize: 8.5, fontWeight: 600, color: c.text,
+              background: "rgba(255,255,255,0.7)", padding: "1px 5px", borderRadius: 6,
+              border: `0.5px solid ${c.border}`, textTransform: "uppercase", letterSpacing: "0.02em",
+            }}>
+              {rec.holidayType}
+            </span>
+          )}
+
+          {rec.holidayCategory && (
+            <span style={{
+              fontSize: 8.5, fontWeight: 600,
+              color: rec.isRestrictedHoliday ? COLORS.amber.text : c.text,
+              background: rec.isRestrictedHoliday ? COLORS.amber.bg : "rgba(255,255,255,0.7)",
+              padding: "1px 5px", borderRadius: 6,
+              border: `0.5px solid ${rec.isRestrictedHoliday ? COLORS.amber.border : c.border}`,
+              textTransform: "uppercase", letterSpacing: "0.02em",
+            }}>
+              {rec.holidayCategory}
+              {rec.holidayMaxAllowed ? ` · ${rec.holidayMaxAllowed}` : ""}
+            </span>
+          )}
+        </div>
+
+        {rec.holidayDescription && (
+          <div style={{
+            fontSize: 8.5, color: "#64748b", lineHeight: 1.25,
+            display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical",
+            overflow: "hidden", marginTop: 1,
+          }}>
+            {rec.holidayDescription}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+// ─── Export Modal ───────────────────────────────────────────────────────────
+const ExportModal = ({
+  open, onClose, mode, setMode, month, setMonth, year, setYear, years, onConfirm, exporting, error,
+}) => {
+  if (!open) return null;
+
+  const overlay = {
+    position: "fixed", inset: 0, background: "rgba(15,23,42,0.45)",
+    zIndex: 1000, display: "flex", alignItems: "center", justifyContent: "center",
+    padding: 16, backdropFilter: "blur(2px)", WebkitBackdropFilter: "blur(2px)",
+  };
+
+  const modal = {
+    width: "100%", maxWidth: 440, background: CARD_BG, borderRadius: 16,
+    boxShadow: "0 20px 50px rgba(15,23,42,0.18)", overflow: "hidden", fontFamily: font,
+  };
+
+  const labelStyle = {
+    display: "block", fontSize: 11.5, fontWeight: 600, color: "#374151", marginBottom: 6,
+  };
+
+  const inputStyle = {
+    width: "100%", height: 38, padding: "0 12px", borderRadius: 8,
+    border: "0.5px solid #e5e7eb", background: "#fff", fontSize: 13,
+    fontFamily: font, color: "#1a1d29", outline: "none", boxSizing: "border-box",
+  };
+
+  return (
+    <div style={overlay} onClick={onClose}>
+      <div style={modal} onClick={(e) => e.stopPropagation()}>
+        <div style={{
+          padding: "16px 20px", borderBottom: "0.5px solid #f3f4f6",
+          display: "flex", alignItems: "center", justifyContent: "space-between",
+        }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            <IconChip tone="blue" size={32}>
+              <Icon d={Icons.download} size={15} color={COLORS.blue.text} />
+            </IconChip>
+            <div>
+              <div style={{ fontSize: 14, fontWeight: 700, color: "#1a1d29" }}>Export attendance</div>
+              <div style={{ fontSize: 11.5, color: "#9ca3af", marginTop: 2 }}>Download as Excel (.xlsx)</div>
+            </div>
+          </div>
+          <button onClick={onClose} style={{
+            width: 28, height: 28, borderRadius: 6, border: "none", background: "transparent",
+            cursor: "pointer", color: "#6b7280", display: "flex", alignItems: "center", justifyContent: "center",
+          }}>
+            <Icon d={Icons.close} size={14} />
+          </button>
+        </div>
+
+        <div style={{ padding: 20, display: "flex", flexDirection: "column", gap: 14 }}>
+          <div>
+            <span style={labelStyle}>Export range</span>
+            <div style={{ display: "flex", gap: 6, background: "#f8fafc", padding: 3, borderRadius: 8 }}>
+              {[{ key: "monthly", label: "Monthly" }, { key: "yearly", label: "Yearly" }].map((tab) => (
+                <button key={tab.key} onClick={() => setMode(tab.key)} style={{
+                  flex: 1, padding: "8px 12px", borderRadius: 6, border: "none",
+                  background: mode === tab.key ? CARD_BG : "transparent",
+                  color: mode === tab.key ? PRIMARY : "#64748b",
+                  fontSize: 12.5, fontWeight: 600, cursor: "pointer", fontFamily: font,
+                  boxShadow: mode === tab.key ? "0 1px 3px rgba(15,23,42,0.08)" : "none",
+                  transition: "all 0.15s ease",
+                }}>
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {mode === "monthly" && (
+            <div>
+              <span style={labelStyle}>Month</span>
+              <select value={month} onChange={(e) => setMonth(Number(e.target.value))} style={inputStyle}>
+                {MONTHS.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
+              </select>
+            </div>
+          )}
+
+          <div>
+            <span style={labelStyle}>Year</span>
+            <select value={year} onChange={(e) => setYear(Number(e.target.value))} style={inputStyle}>
+              {years.map((y) => <option key={y} value={y}>{y}</option>)}
+            </select>
+          </div>
+
+          {error && (
+            <div style={{
+              padding: 10, borderRadius: 8, background: COLORS.red.bg,
+              border: `0.5px solid ${COLORS.red.border}`, color: COLORS.red.text,
+              fontSize: 12, display: "flex", alignItems: "center", gap: 8,
+            }}>
+              <Icon d={Icons.alert} size={13} color={COLORS.red.text} />
+              <span>{error}</span>
+            </div>
+          )}
+        </div>
+
+        <div style={{
+          padding: "12px 20px", borderTop: "0.5px solid #f3f4f6",
+          display: "flex", justifyContent: "flex-end", gap: 8, background: "#fafbfc",
+        }}>
+          <button onClick={onClose} disabled={exporting} style={{ ...btnGhost, height: 36, padding: "0 16px" }}>
+            Cancel
+          </button>
+          <button onClick={onConfirm} disabled={exporting} style={{
+            ...btnGhost, height: 36, padding: "0 16px", background: PRIMARY, color: "#fff",
+            borderColor: PRIMARY, opacity: exporting ? 0.7 : 1,
+            cursor: exporting ? "wait" : "pointer",
+          }}>
+            {exporting ? <Spinner size={13} /> : <Icon d={Icons.download} size={13} color="#fff" />}
+            {exporting ? "Exporting…" : "Download"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ─── Main Component ─────────────────────────────────────────────────────────
+const EmployeeAttendanceDetail = () => {
+  const navigate = useNavigate();
+  const { employeeId } = useParams();
+  const location = useLocation();
+
+  const routeState = location.state || {};
+  const now = new Date();
+
+  const [month, setMonth] = useState(routeState.month || now.getMonth() + 1);
+  const [year, setYear] = useState(routeState.year || now.getFullYear());
+
+  const [employee, setEmployee] = useState(routeState.employee || null);
+  const [stats, setStats] = useState(null);
+  const [attendance, setAttendance] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState("");
+
+  // ── Export state ──────────────────────────────────────────────────────
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportMode, setExportMode] = useState("monthly");
+  const [exportMonth, setExportMonth] = useState(month);
+  const [exportYear, setExportYear] = useState(year);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
+
+  const years = Array.from({ length: 5 }, (_, i) => now.getFullYear() - i);
+  const selectedMonthName = MONTHS.find((m) => m.value === Number(month))?.label || "";
+
+  // ─── Fetch employee attendance ─────────────────────────────────────────
+  const fetchAttendance = async () => {
+    if (!employeeId) return;
+    try {
+      setLoading(true);
+      setError("");
+      const response = await AttendanceReportApi.getEmployeeAttendance(employeeId, { month, year });
+      if (response?.success) {
+        setEmployee(response.employee || null);
+        setStats(response.stats || null);
+        setAttendance(response.attendance || []);
+      } else {
+        setAttendance([]);
+        setStats(null);
+        setError(response?.message || "Failed to load employee attendance.");
+      }
+    } catch (err) {
+      console.error("Employee attendance error:", err);
+      setAttendance([]);
+      setStats(null);
+      setError(err?.message || "Something went wrong while loading employee attendance.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!employeeId) return;
+    let cancelled = false;
+
+    (async () => {
+      try {
+        setLoading(true);
+        setError("");
+        const response = await AttendanceReportApi.getEmployeeAttendance(employeeId, { month, year });
+        if (cancelled) return;
+        if (response?.success) {
+          setEmployee(response.employee || null);
+          setStats(response.stats || null);
+          setAttendance(response.attendance || []);
+        } else {
+          setAttendance([]);
+          setStats(null);
+          setError(response?.message || "Failed to load employee attendance.");
+        }
+      } catch (err) {
+        if (cancelled) return;
+        console.error("Employee attendance error:", err);
+        setAttendance([]);
+        setStats(null);
+        setError(err?.message || "Something went wrong while loading employee attendance.");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+
+    return () => { cancelled = true; };
+  }, [employeeId, month, year]);
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    await fetchAttendance();
+    setTimeout(() => setRefreshing(false), 800);
+  };
+
+  const openExport = () => {
+    setExportError("");
+    setExportMode("monthly");
+    setExportMonth(Number(month));
+    setExportYear(Number(year));
+    setExportOpen(true);
+  };
+
+  const handleExport = async () => {
+    if (!employeeId) return;
+    try {
+      setExporting(true);
+      setExportError("");
+      await AttendanceReportApi.exportEmployeeAttendance(employeeId, {
+        mode: exportMode,
+        month: exportMode === "monthly" ? exportMonth : undefined,
+        year: exportYear,
+        format: "xlsx",
+      });
+      setExportOpen(false);
+    } catch (err) {
+      console.error("Export error:", err);
+      setExportError(err?.message || "Failed to export attendance.");
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  // ─── Build calendar grid ───────────────────────────────────────────────
+  const calendarDays = useMemo(() => {
+    const firstDay = new Date(year, month - 1, 1);
+    const daysInMonth = new Date(year, month, 0).getDate();
+    const startWeekday = firstDay.getDay();
+
+    const byDate = {};
+    (attendance || []).forEach((rec) => {
+      if (rec?.date) byDate[rec.date] = rec;
+    });
+
+    const cells = [];
+
+    for (let i = 0; i < startWeekday; i++) {
+      cells.push({ type: "blank", key: `blank-${i}` });
+    }
+
+    for (let d = 1; d <= daysInMonth; d++) {
+      const dateStr = `${year}-${String(month).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+      cells.push({
+        type: "day",
+        key: dateStr,
+        day: d,
+        date: dateStr,
+        record: byDate[dateStr] || null,
+      });
+    }
+
+    const remainder = cells.length % 7;
+    if (remainder !== 0) {
+      for (let i = 0; i < 7 - remainder; i++) {
+        cells.push({ type: "blank", key: `blank-end-${i}` });
+      }
+    }
+
+    return cells;
+  }, [year, month, attendance]);
+
+  // ─── Derived metrics ───────────────────────────────────────────────────
+  const metrics = useMemo(() => {
+    if (!stats) return [];
+    return [
+      { label: "Present", value: stats.present ?? 0, icon: Icons.check, tone: "green", sub: "Days present" },
+      { label: "Absent", value: stats.absent ?? 0, icon: Icons.x, tone: "red", sub: "Days absent" },
+      { label: "Half Day", value: stats.halfDay ?? 0, icon: Icons.half, tone: "amber", sub: "Half days" },
+      { label: "On Leave", value: stats.onLeave ?? 0, icon: Icons.leave, tone: "blue", sub: "Approved leaves" },
+      { label: "Late", value: stats.lateCount ?? 0, icon: Icons.clock, tone: "amber", sub: "Late check-ins" },
+      { label: "Work Hours", value: formatHours(stats.totalWorkHours ?? 0), icon: Icons.hourglass, tone: "slate", sub: "Total hours" },
+    ];
+  }, [stats]);
+
+  const officeTiming = useMemo(() => ({
+    start: employee?.officeStartTime || "09:00",
+    end: employee?.officeEndTime || "18:00",
+  }), [employee]);
+
+  const [chartView, setChartView] = useState("hours");
+
+  const prevMonth = () => {
+    if (month === 1) { setMonth(12); setYear((y) => y - 1); }
+    else setMonth((m) => m - 1);
+  };
+  const nextMonth = () => {
+    if (month === 12) { setMonth(1); setYear((y) => y + 1); }
+    else setMonth((m) => m + 1);
+  };
+
+  // ─── Render ────────────────────────────────────────────────────────────
+  return (
+    <div style={{ minHeight: "100vh", background: PAGE_BG, fontFamily: font, color: "#1a1d29" }}>
+      <style>{`
+        @keyframes attendanceSpin { to { transform: rotate(360deg); } }
+        .cal-cell { transition: transform 0.1s ease, box-shadow 0.12s ease; }
+        .cal-cell:hover { transform: translateY(-1px); box-shadow: 0 4px 10px rgba(15,23,42,0.06); }
+      `}</style>
+
+      {/* Full-width wrapper — mirrors AttendancePage's `main` padding (12px sides).
+          No maxWidth / margin:auto so content stretches between sidebar and edge. */}
+      <div style={{ padding: "0 12px" }}>
+
+        {/* ── Sticky header ──────────────────────────────────────────── */}
+        <div style={{
+          position: "sticky",
+          top: 0,
+          zIndex: 10,
+          paddingTop: 12,
+          // PAGE_BG so scrolling content is hidden behind the sticky header
+          background: PAGE_BG,
+        }}>
+          <div style={{
+            background: CARD_BG,
+            border: "0.5px solid #f3f4f6",
+            borderRadius: 14,
+            boxShadow: "0 1px 3px rgba(15,23,42,0.04), 0 8px 24px rgba(15,23,42,0.04)",
+          }}>
+            <div style={{ padding: "12px 18px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                <button onClick={() => navigate(-1)} style={{ ...btnGhost, padding: "0 10px", height: 32 }} title="Back">
+                  <Icon d={Icons.arrowLeft} size={14} />
+                </button>
+                <IconChip tone="blue" size={28}>
+                  <Icon d={Icons.users} size={14} color={COLORS.blue.text} />
+                </IconChip>
+                <div>
+                  <div style={{ fontSize: 15, fontWeight: 600, color: "#1a1d29" }}>
+                    {employee?.email?.split("@")[0] || "Employee"} attendance
+                  </div>
+                  <div style={{ fontSize: 12, color: "#9ca3af" }}>
+                    {employee?.employeeId || "—"}
+                    {employee?.designation ? ` · ${employee.designation}` : ""}
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                <button onClick={prevMonth} style={{ ...btnGhost, padding: "0 10px", height: 32 }} title="Previous month">
+                  <Icon d={Icons.chevronLeft} size={14} />
+                </button>
+                <Badge tone="blue">
+                  <Icon d={Icons.calendar} size={10} color={COLORS.blue.text} />
+                  {selectedMonthName} {year}
+                </Badge>
+                <button onClick={nextMonth} style={{ ...btnGhost, padding: "0 10px", height: 32 }} title="Next month">
+                  <Icon d={Icons.chevronRight} size={14} />
+                </button>
+                <button onClick={handleRefresh} disabled={refreshing || loading} style={{ ...btnGhost, height: 32, padding: "0 12px", fontSize: 12 }}>
+                  {refreshing ? <Spinner size={12} /> : <Icon d={Icons.refresh} size={12} />}
+                  {refreshing ? "Refreshing…" : "Refresh"}
+                </button>
+                <button onClick={openExport} style={{
+                  ...btnGhost, height: 32, padding: "0 12px", fontSize: 12,
+                  color: PRIMARY, borderColor: COLORS.blue.border, background: COLORS.blue.bg,
+                }} title="Export attendance as Excel">
+                  <Icon d={Icons.download} size={12} />
+                  Export
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* ── Main content ──────────────────────────────────────────────
+            No maxWidth / margin here — inherits the shared container.
+            Horizontal padding comes from the container above.         */}
+        <main style={{ padding: "20px 0 48px" }}>
+          {/* Error */}
+          {error && (
+            <div style={{
+              ...cardStyle, padding: 14, marginBottom: 20, display: "flex", alignItems: "center", gap: 12,
+              borderColor: COLORS.red.border, background: COLORS.red.bg,
+            }}>
+              <Icon d={Icons.alert} size={16} color={COLORS.red.text} />
+              <span style={{ color: COLORS.red.text, fontSize: 12.5, flex: 1 }}>{error}</span>
+              <button onClick={() => setError("")} style={{ background: "none", border: "none", color: COLORS.red.text, cursor: "pointer", fontSize: 16 }}>×</button>
+            </div>
+          )}
+
+          {/* Stat Cards */}
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12, marginBottom: 22 }}>
+            {metrics.map((m, idx) => <StatCard key={idx} {...m} />)}
+          </div>
+
+          {/* Calendar Card */}
+          <div style={{ ...cardStyle, overflow: "hidden", marginBottom: 20 }}>
+            <div style={{ padding: "16px 20px", borderBottom: "0.5px solid #f3f4f6", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 15, flexWrap: "wrap" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                <IconChip tone="purple" size={30}>
+                  <Icon d={Icons.calendar} size={14} color={COLORS.purple.text} />
+                </IconChip>
+                <div>
+                  <div style={{ fontSize: 14, fontWeight: 600, color: "#1a1d29" }}>Monthly calendar</div>
+                  <div style={{ fontSize: 11.5, color: "#9ca3af", marginTop: 2 }}>Day-wise attendance for {selectedMonthName} {year}</div>
+                </div>
+              </div>
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                <Badge tone="green">Present</Badge>
+                <Badge tone="red">Absent</Badge>
+                <Badge tone="amber">Half / Late</Badge>
+                <Badge tone="blue">Leave</Badge>
+                <Badge tone="purple">Holiday</Badge>
+                <Badge tone="slate">Off</Badge>
+              </div>
+            </div>
+
+            {loading ? (
+              <div style={{ minHeight: 380, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 12, color: "#6b7280", fontSize: 13 }}>
+                <Spinner size={28} />
+                Loading attendance…
+              </div>
+            ) : (
+              <div style={{ padding: 16 }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 8, marginBottom: 8 }}>
+                  {WEEKDAYS.map((wd) => (
+                    <div key={wd} style={{
+                      textAlign: "center", fontSize: 11, fontWeight: 700, color: "#9ca3af",
+                      textTransform: "uppercase", letterSpacing: "0.05em", padding: "6px 0",
+                    }}>
+                      {wd}
+                    </div>
+                  ))}
+                </div>
+
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 8 }}>
+                  {calendarDays.map((cell) => {
+                    if (cell.type === "blank") return <div key={cell.key} style={{ minHeight: 96 }} />;
+
+                    const rec = cell.record;
+                    const meta = rec ? getStatusMeta(rec.status) : null;
+                    const tone = meta?.tone || "slate";
+                    const c = COLORS[tone];
+                    const isHoliday = rec && String(rec.status).toLowerCase() === "holiday";
+                    const minHeight = isHoliday ? 150 : 96;
+
+                    return (
+                      <div key={cell.key} className="cal-cell" style={{
+                        minHeight, borderRadius: 10, padding: 10,
+                        background: rec ? c.bg : "#fafafa",
+                        border: `0.5px solid ${rec ? c.border : "#f3f4f6"}`,
+                        display: "flex", flexDirection: "column", justifyContent: "space-between",
+                      }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+                          <span style={{ fontSize: 12, fontWeight: 700, color: rec ? c.text : "#9ca3af", fontFamily: mono }}>
+                            {cell.day}
+                          </span>
+                          {rec && <Icon d={meta.icon} size={12} color={c.text} />}
+                        </div>
+
+                        {rec ? (
+                          isHoliday ? (
+                            <HolidayCellContent rec={rec} tone={tone} c={c} />
+                          ) : (
+                            <div style={{ display: "flex", flexDirection: "column", gap: 3 }}>
+                              <div style={{ fontSize: 10.5, fontWeight: 700, color: c.text, textTransform: "uppercase", letterSpacing: "0.03em" }}>
+                                {meta.label}
+                              </div>
+                              {rec.status === "present" && (
+                                <>
+                                  <div style={{ fontSize: 10, color: "#64748b", fontFamily: mono }}>
+                                    {formatTime(rec.checkIn?.time)} – {formatTime(rec.checkOut?.time)}
+                                  </div>
+                                  <div style={{ fontSize: 10, color: "#64748b", fontFamily: mono }}>
+                                    {formatHours(rec.workHours)}
+                                  </div>
+                                  {rec.isLate && (
+                                    <div style={{ fontSize: 9.5, color: COLORS.amber.text, fontWeight: 700 }}>
+                                      Late{rec.lateBy ? ` · ${rec.lateBy}m` : ""}
+                                    </div>
+                                  )}
+                                </>
+                              )}
+                              {rec.status === "absent" && (
+                                <div style={{ fontSize: 10, color: "#94a3b8" }}>No check-in</div>
+                              )}
+                            </div>
+                          )
+                        ) : (
+                          <div style={{ fontSize: 10, color: "#cbd5e1" }}>—</div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Timing analysis */}
+          {!loading && attendance.length > 0 && (
+            <div style={{ ...cardStyle, marginBottom: 20, overflow: "hidden" }}>
+              <div style={{ padding: "16px 20px", borderBottom: "0.5px solid #f3f4f6", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 15, flexWrap: "wrap" }}>
+                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <IconChip tone="blue" size={30}>
+                    <Icon d={Icons.chart} size={14} color={COLORS.blue.text} />
+                  </IconChip>
+                  <div>
+                    <div style={{ fontSize: 14, fontWeight: 600, color: "#1a1d29" }}>Timing analysis</div>
+                    <div style={{ fontSize: 11.5, color: "#9ca3af", marginTop: 2 }}>
+                      Office: {officeTiming.start} – {officeTiming.end} · {selectedMonthName} {year}
+                    </div>
+                  </div>
+                </div>
+
+                <div style={{ display: "flex", gap: 4, background: "#f8fafc", padding: 3, borderRadius: 8 }}>
+                  {[{ key: "hours", label: "Hours" }, { key: "punchin", label: "Punch-In" }].map((tab) => (
+                    <button key={tab.key} onClick={() => setChartView(tab.key)} style={{
+                      padding: "6px 14px", borderRadius: 6, border: "none",
+                      background: chartView === tab.key ? CARD_BG : "transparent",
+                      color: chartView === tab.key ? PRIMARY : "#64748b",
+                      fontSize: 12, fontWeight: 600, cursor: "pointer", fontFamily: font,
+                      boxShadow: chartView === tab.key ? "0 1px 3px rgba(15,23,42,0.08)" : "none",
+                      transition: "all 0.15s ease",
+                    }}>
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {chartView === "hours" ? (
+                <HoursComparisonChart
+                  attendance={attendance}
+                  officeStart={officeTiming.start}
+                  officeEnd={officeTiming.end}
+                  month={month}
+                  year={year}
+                />
+              ) : (
+                <PunchInComparisonChart attendance={attendance} officeStart={officeTiming.start} />
+              )}
+            </div>
+          )}
+
+          {/* Empty state */}
+          {!loading && attendance.length === 0 && !error && (
+            <div style={{ ...cardStyle, padding: 40, textAlign: "center" }}>
+              <IconChip tone="slate" size={48}>
+                <Icon d={Icons.calendar} size={22} color="#9ca3af" />
+              </IconChip>
+              <h3 style={{ margin: "16px 0 8px 0", fontSize: 16, fontWeight: 600, color: "#1a1d29" }}>No records found</h3>
+              <p style={{ margin: 0, color: "#9ca3af", fontSize: 13 }}>No attendance data for {selectedMonthName} {year}.</p>
+            </div>
+          )}
+        </main>
+      </div>
+
+      {/* Export modal — outside the container so it stays a full-screen overlay */}
+      <ExportModal
+        open={exportOpen}
+        onClose={() => !exporting && setExportOpen(false)}
+        mode={exportMode}
+        setMode={setExportMode}
+        month={exportMonth}
+        setMonth={setExportMonth}
+        year={exportYear}
+        setYear={setExportYear}
+        years={years}
+        onConfirm={handleExport}
+        exporting={exporting}
+        error={exportError}
+      />
+    </div>
+  );
+};
 
 export default EmployeeAttendanceDetail;

@@ -1,15 +1,15 @@
 // src/components/ChatMediaGallery.jsx
 import React, { useState } from 'react';
 
-const ChatMediaGallery = ({ messages, onClose, isDarkMode }) => {
+const ChatMediaGallery = ({ messages, onClose }) => {
     const [selectedType, setSelectedType] = useState('all');
     
     const themeColors = {
-        background: isDarkMode ? "#0f172a" : "#f8f9fa",
-        cardBg: isDarkMode ? "#1e293b" : "white",
-        textPrimary: isDarkMode ? "#e2e8f0" : "#1e293b",
-        textSecondary: isDarkMode ? "#94a3b8" : "#64748b",
-        border: isDarkMode ? "#334155" : "#e2e8f0",
+        background: "#f8f9fa",
+        cardBg: "white",
+        textPrimary: "#1e293b",
+        textSecondary: "#64748b",
+        border: "#e2e8f0",
     };
 
     const attachments = messages
@@ -192,7 +192,7 @@ const ChatMediaGallery = ({ messages, onClose, isDarkMode }) => {
                                 >
                                     <div style={{
                                         aspectRatio: '1',
-                                        backgroundColor: isDarkMode ? '#2d3748' : '#f3f4f6',
+                                        backgroundColor: '#f3f4f6',
                                         borderRadius: '8px',
                                         overflow: 'hidden',
                                         position: 'relative',

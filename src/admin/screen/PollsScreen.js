@@ -1,61 +1,88 @@
-import React, { useEffect, useState, useContext } from "react";
+// src/pages/PollScreen.js
+import React, { useEffect, useState, useContext, useCallback, useMemo } from "react";
+import { useNavigate } from "react-router-dom";
 import PollApi from "../api/PollApi";
-import Sidebar from '../component/Sidebar';
-import Navbar from '../component/Navbar';
 import { AdminContext } from '../context/AdminContext';
-import { useNavigate } from 'react-router-dom'; // Add this import
-import { useTheme } from '../context/ThemeContext'; // Import theme context
+import {
+  GlobalStyles, Card, Badge, IconChip, Spinner,
+  PAGE_BG, CARD_BG, PRIMARY, COLORS, font, mono,
+  btnGhost, btnPrimary, inputStyle, selectStyle,
+} from '../designSystem';
 
+// ─── Inline SVG Icons ────────────────────────────────────────────────────────
+const Icon = ({ d, size = 16, color = "currentColor", style }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
+    stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"
+    style={{ flexShrink: 0, ...style }}>
+    {Array.isArray(d) ? d.map((p, i) => <path key={i} d={p} />) : <path d={d} />}
+  </svg>
+);
+
+const Icons = {
+  vote: ["M9 12l2 2 4-4", "M21 12c0 4.97-4.03 9-9 9s-9-4.03-9-9 4.03-9 9-9c1.66 0 3.22.45 4.56 1.24"],
+  plus: ["M12 5v14", "M5 12h14"],
+  edit: ["M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7", "M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"],
+  trash: ["M3 6h18", "M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6", "M10 11v6M14 11v6"],
+  eye: ["M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z", "M12 15a3 3 0 100-6 3 3 0 000 6z"],
+  chart: ["M18 20V10", "M12 20V4", "M6 20v-6"],
+  check: "M20 6L9 17l-5-5",
+  cancel: "M18 6L6 18M6 6l12 12",
+  refresh: ["M23 4v6h-6", "M1 20v-6h6", "M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"],
+  warning: ["M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z", "M12 9v4", "M12 17h.01"],
+  inbox: ["M22 12h-6l-2 3h-4l-2-3H2", "M5.45 5.11L2 12v6a2 2 0 002 2h16a2 2 0 002-2v-6l-3.45-6.89A2 2 0 0016.76 4H7.24a2 2 0 00-1.79 1.11z"],
+  calendar: "M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z",
+  users: ["M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2", "M9 11a4 4 0 100-8 4 4 0 000 8z", "M23 21v-2a4 4 0 00-3-3.87", "M16 3.13a4 4 0 010 7.75"],
+  tag: ["M20.59 13.41l-7.17 7.17a2 2 0 01-2.83 0L2 12V2h10l8.59 8.59a2 2 0 010 2.82z", "M7 7h.01"],
+  lock: ["M5 11h14a2 2 0 012 2v7a2 2 0 01-2 2H5a2 2 0 01-2-2v-7a2 2 0 012-2z", "M7 11V7a5 5 0 0110 0v4"],
+  layers: ["M12 2L2 7l10 5 10-5-10-5z", "M2 17l10 5 10-5", "M2 12l10 5 10-5"],
+};
+
+// ─── Helpers ────────────────────────────────────────────────────────────────
+const fmtDate = (d) => {
+  if (!d) return '—';
+  try {
+    return new Date(d).toLocaleDateString('en-US', {
+      year: 'numeric', month: 'short', day: 'numeric',
+    });
+  } catch { return '—'; }
+};
+
+const fmtDateTime = (d) => {
+  if (!d) return '—';
+  try {
+    return new Date(d).toLocaleString('en-US', {
+      month: 'short', day: 'numeric',
+      hour: '2-digit', minute: '2-digit',
+    });
+  } catch { return '—'; }
+};
+
+// ─── Main Component ─────────────────────────────────────────────────────────
 const PollScreen = () => {
-  const navigate = useNavigate(); // Add this hook
-
-  // UI states
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const { isDarkMode } = useTheme();
+  const navigate = useNavigate();
   const { admin, loading: adminLoading } = useContext(AdminContext) || {};
 
-
-  // Poll states
   const [polls, setPolls] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
-  const [form, setForm] = useState({
-    q: "",
-    opts: "",
-    exp: "",
-    multi: false,
-    anon: true,
-  });
+  const [success, setSuccess] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  const [form, setForm] = useState({ q: "", opts: "", exp: "", multi: false, anon: true });
   const [options, setOptions] = useState([]);
   const [activeTab, setActiveTab] = useState("create");
   const [editingPoll, setEditingPoll] = useState(null);
   const [editingOptionIndex, setEditingOptionIndex] = useState(null);
   const [editOptionText, setEditOptionText] = useState("");
 
-  // Focus states for proper styling
-  const [focusedInput, setFocusedInput] = useState(null);
-
-  // Theme configuration
-  const themeColors = {
-    background: isDarkMode ? "#0f172a" : "#f8fafc",
-    cardBg: isDarkMode ? "#1e293b" : "white",
-    textPrimary: isDarkMode ? "#e2e8f0" : "#1e293b",
-    textSecondary: isDarkMode ? "#94a3b8" : "#64748b",
-    border: isDarkMode ? "#334155" : "#e2e8f0",
-    accent: isDarkMode ? "#3b82f6" : "#2563eb",
-    success: isDarkMode ? "#10b981" : "#059669",
-    warning: isDarkMode ? "#f59e0b" : "#d97706",
-  };
-
-  const sidebarWidth = sidebarCollapsed ? "80px" : "280px";
-
-  // ───── Fetch Polls ─────
-  const fetchPolls = async () => {
+  // ─── Fetch ────────────────────────────────────────────────────────────────
+  const fetchPolls = useCallback(async () => {
     try {
       setLoading(true);
+      setError("");
       const res = await PollApi.getAll();
-      const pollsData =
-        res?.data?.data?.polls || res?.data?.polls || res?.polls || [];
+      const pollsData = res?.data?.data?.polls || res?.data?.polls || res?.polls || [];
       setPolls(pollsData);
     } catch (err) {
       console.error("Error fetching polls:", err);
@@ -63,24 +90,27 @@ const PollScreen = () => {
     } finally {
       setLoading(false);
     }
+  }, []);
+
+  useEffect(() => { if (admin) fetchPolls(); }, [admin, fetchPolls]);
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    await fetchPolls();
+    setTimeout(() => setRefreshing(false), 800);
   };
 
-  const handleViewResults = (pollId) => {
-    navigate(`/poll-results/${pollId}`);
-  };
-
-  // ───── Option Management ─────
+  // ─── Options Management ───────────────────────────────────────────────────
   const addOption = () => {
-    const trimmedOption = form.opts.trim();
-    if (trimmedOption && !options.includes(trimmedOption)) {
-      setOptions([...options, trimmedOption]);
+    const trimmed = form.opts.trim();
+    if (trimmed && !options.includes(trimmed)) {
+      setOptions([...options, trimmed]);
       setForm({ ...form, opts: "" });
     }
   };
 
   const removeOption = (index) => {
-    const newOptions = options.filter((_, i) => i !== index);
-    setOptions(newOptions);
+    setOptions(options.filter((_, i) => i !== index));
     if (editingOptionIndex === index) {
       setEditingOptionIndex(null);
       setEditOptionText("");
@@ -94,9 +124,9 @@ const PollScreen = () => {
 
   const saveEditedOption = () => {
     if (editOptionText.trim() && editingOptionIndex !== null) {
-      const newOptions = [...options];
-      newOptions[editingOptionIndex] = editOptionText.trim();
-      setOptions(newOptions);
+      const next = [...options];
+      next[editingOptionIndex] = editOptionText.trim();
+      setOptions(next);
       setEditingOptionIndex(null);
       setEditOptionText("");
     }
@@ -107,55 +137,74 @@ const PollScreen = () => {
     setEditOptionText("");
   };
 
-  const handleKeyPress = (e) => {
+  const handleKeyDown = (e) => {
     if (e.key === 'Enter') {
       e.preventDefault();
       addOption();
     }
   };
 
-  // ───── Focus Handlers ─────
-  const handleInputFocus = (inputName) => {
-    setFocusedInput(inputName);
+  // ─── Create / Update / Delete ─────────────────────────────────────────────
+  const resetForm = () => {
+    setForm({ q: "", opts: "", exp: "", multi: false, anon: true });
+    setOptions([]);
+    setEditingPoll(null);
   };
 
-  const handleInputBlur = () => {
-    setFocusedInput(null);
-  };
+  const buildPayload = () => ({
+    q: form.q,
+    opts: options,
+    exp: form.exp || undefined,
+    multi: form.multi,
+    anon: form.anon,
+  });
 
-  // ───── Create Poll ─────
   const handleSubmit = async (e) => {
     e.preventDefault();
-
     if (options.length < 2) {
-      alert("Please add at least 2 options for your poll");
+      setError("Please add at least 2 options for your poll");
       return;
     }
-
+    setSubmitting(true);
+    setError(null);
     try {
-      const data = {
-        q: form.q,
-        opts: options,
-        exp: form.exp || undefined,
-        multi: form.multi,
-        anon: form.anon,
-      };
-
-      const res = await PollApi.create(data);
-
-      // Reset form and show success
-      setForm({ q: "", opts: "", exp: "", multi: false, anon: true });
-      setOptions([]);
+      await PollApi.create(buildPayload());
+      setSuccess(editingPoll ? "Poll updated!" : "Poll created!");
+      setTimeout(() => setSuccess(null), 3000);
+      resetForm();
       fetchPolls();
       setActiveTab("view");
-
     } catch (err) {
       console.error("Error creating poll:", err);
-      alert("Failed to create poll");
+      setError("Failed to create poll");
+    } finally {
+      setSubmitting(false);
     }
   };
 
-  // ───── Edit Poll ─────
+  const handleUpdatePoll = async (e) => {
+    e.preventDefault();
+    if (options.length < 2) {
+      setError("Please add at least 2 options for your poll");
+      return;
+    }
+    setSubmitting(true);
+    setError(null);
+    try {
+      await PollApi.update(editingPoll._id, buildPayload());
+      setSuccess("Poll updated!");
+      setTimeout(() => setSuccess(null), 3000);
+      resetForm();
+      fetchPolls();
+      setActiveTab("view");
+    } catch (err) {
+      console.error("Error updating poll:", err);
+      setError("Failed to update poll");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   const startEditPoll = (poll) => {
     setEditingPoll(poll);
     setForm({
@@ -169,854 +218,594 @@ const PollScreen = () => {
     setActiveTab("create");
   };
 
-  const handleUpdatePoll = async (e) => {
-    e.preventDefault();
-
-    if (options.length < 2) {
-      alert("Please add at least 2 options for your poll");
-      return;
-    }
-
-    try {
-      const data = {
-        q: form.q,
-        opts: options,
-        exp: form.exp || undefined,
-        multi: form.multi,
-        anon: form.anon,
-      };
-
-      const res = await PollApi.update(editingPoll._id, data);
-
-      // Reset form and show success
-      setForm({ q: "", opts: "", exp: "", multi: false, anon: true });
-      setOptions([]);
-      setEditingPoll(null);
-      fetchPolls();
-      setActiveTab("view");
-
-    } catch (err) {
-      console.error("Error updating poll:", err);
-      alert("Failed to update poll");
-    }
-  };
-
   const cancelEdit = () => {
-    setEditingPoll(null);
-    setForm({ q: "", opts: "", exp: "", multi: false, anon: true });
-    setOptions([]);
+    resetForm();
+    setActiveTab("view");
   };
 
-  // ───── Delete Poll ─────
   const handleDeletePoll = async (pollId) => {
     if (!window.confirm('Are you sure you want to delete this poll? This action cannot be undone.')) return;
-
     try {
       await PollApi.delete(pollId);
-      setPolls(polls.filter(poll => poll._id !== pollId));
+      setPolls(polls.filter(p => p._id !== pollId));
     } catch (err) {
       console.error("Error deleting poll:", err);
-      alert("Failed to delete poll");
+      setError("Failed to delete poll");
     }
   };
 
-  const handleMenuToggle = () => {
-    setSidebarCollapsed(prev => !prev);
-  };
+  const handleViewResults = (pollId) => navigate(`/poll-results/${pollId}`);
 
-  // Load data on component mount
-  useEffect(() => {
-    if (admin) {
-      fetchPolls();
-    }
-  }, [admin]);
+  // ─── Derived ──────────────────────────────────────────────────────────────
+  const stats = useMemo(() => {
+    const total = polls.length;
+    const totalVotes = polls.reduce((s, p) => s + (p.totalVotes || 0), 0);
+    const active = polls.filter(p => !p.expiresAt || new Date(p.expiresAt) > new Date()).length;
+    return { total, totalVotes, active };
+  }, [polls]);
 
-  // Loading / Unauthorized states
+  // ─── Guards ───────────────────────────────────────────────────────────────
   if (adminLoading) {
     return (
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        height: '100vh',
-        backgroundColor: themeColors.background,
-        color: themeColors.textPrimary
-      }}>
-        <div>Loading...</div>
+      <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: PAGE_BG }}>
+        <GlobalStyles />
+        <Spinner size={30} />
       </div>
     );
   }
 
-  if (!admin) {
+  if (!admin || !admin.role) {
     return (
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        height: '100vh',
-        backgroundColor: themeColors.background,
-        color: themeColors.textPrimary
-      }}>
-        <div>You are not authorized to access this page.</div>
+      <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: PAGE_BG }}>
+        <GlobalStyles />
+        <div style={{ background: CARD_BG, padding: 40, borderRadius: 12, textAlign: "center", border: "0.5px solid #f3f4f6", maxWidth: 340 }}>
+          <IconChip tone="red" size={44}>
+            <Icon d={Icons.warning} size={22} color={COLORS.red.text} />
+          </IconChip>
+          <h2 style={{ margin: "16px 0 6px 0", fontSize: 18, fontWeight: 700, color: "#1a1d29" }}>Access denied</h2>
+          <p style={{ color: "#6b7280", fontSize: 13, margin: 0 }}>You are not authorized to access this page.</p>
+        </div>
       </div>
     );
   }
 
-  // ───── Helper function to get input styles ─────
-  const getInputStyles = (inputName) => {
-    const baseStyle = {
-      padding: '1rem 1.5rem',
-      fontSize: '1rem',
-      borderRadius: '16px',
-      border: `2px solid ${themeColors.border}`,
-      background: themeColors.background,
-      color: themeColors.textPrimary,
-      transition: 'all 0.3s ease',
-      outline: 'none',
-      fontFamily: 'inherit',
-    };
+  // ─── Render ───────────────────────────────────────────────────────────────
+  const metrics = [
+    { label: 'Total polls', value: stats.total, icon: Icons.vote, tone: 'blue', trend: 'All', sub: 'All records' },
+    { label: 'Active polls', value: stats.active, icon: Icons.check, tone: 'green', trend: 'Live', sub: 'Not expired' },
+    { label: 'Total votes', value: stats.totalVotes, icon: Icons.users, tone: 'purple', trend: 'Votes', sub: 'Across all polls' },
+  ];
 
-    const focusStyle = {
-      borderColor: themeColors.accent,
-      boxShadow: `0 0 0 3px ${themeColors.accent}20`,
-    };
-
-    return focusedInput === inputName ? { ...baseStyle, ...focusStyle } : baseStyle;
-  };
-
-  // ───── Modern Styles ─────
-  const styles = {
-    container: {
-      display: 'flex',
-      height: '100vh',
-      overflow: 'hidden',
-      backgroundColor: themeColors.background
-    },
-    mainContent: {
-      flex: 1,
-      display: 'flex',
-      flexDirection: 'column',
-      overflow: 'hidden',
-      marginLeft: sidebarWidth,
-      transition: 'margin-left 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-      backgroundColor: themeColors.background
-    },
-    content: {
-      flex: 1,
-      overflow: 'auto',
-      padding: '30px',
-      paddingTop: '94px',
-      transition: 'all 0.3s ease'
-    },
-    header: {
-      display: 'flex',
-      justifyContent: 'space-between',
-      alignItems: 'center',
-      marginBottom: '32px',
-      flexWrap: 'wrap',
-      gap: '16px'
-    },
-    title: {
-      fontSize: '28px',
-      fontWeight: '700',
-      marginBottom: '8px',
-      color: themeColors.textPrimary,
-      background: isDarkMode ? 'linear-gradient(45deg, #fff, #e0e7ff)' : 'linear-gradient(45deg, #1e293b, #374151)',
-      backgroundClip: 'text',
-      WebkitBackgroundClip: 'text',
-      color: 'transparent',
-    },
-    subtitle: {
-      color: themeColors.textSecondary,
-      fontSize: '16px'
-    },
-    tabContainer: {
-      display: 'flex',
-      gap: '1rem',
-      marginBottom: '2rem',
-      background: isDarkMode ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.05)',
-      borderRadius: '16px',
-      padding: '0.5rem',
-    },
-    tab: {
-      flex: 1,
-      padding: '1rem 1.5rem',
-      borderRadius: '12px',
-      border: 'none',
-      background: 'transparent',
-      color: themeColors.textSecondary,
-      fontSize: '1rem',
-      fontWeight: '600',
-      cursor: 'pointer',
-      transition: 'all 0.3s ease',
-    },
-    activeTab: {
-      background: themeColors.cardBg,
-      color: themeColors.accent,
-      boxShadow: '0 4px 12px rgba(0, 0, 0, 0.1)',
-    },
-    card: {
-      background: themeColors.cardBg,
-      borderRadius: '20px',
-      padding: '2.5rem',
-      boxShadow: '0 8px 32px rgba(0, 0, 0, 0.1)',
-      border: `1px solid ${themeColors.border}`,
-      marginBottom: '2rem',
-    },
-    form: {
-      display: 'flex',
-      flexDirection: 'column',
-      gap: '1.5rem',
-    },
-    optionInputContainer: {
-      display: 'flex',
-      gap: '1rem',
-      alignItems: 'center',
-    },
-    addButton: {
-      padding: '1rem 1.5rem',
-      fontSize: '1rem',
-      background: `linear-gradient(45deg, ${themeColors.success}, #34d399)`,
-      border: 'none',
-      color: 'white',
-      borderRadius: '16px',
-      cursor: 'pointer',
-      fontWeight: '600',
-      transition: 'all 0.3s ease',
-      boxShadow: `0 4px 12px ${themeColors.success}30`,
-      fontFamily: 'inherit',
-    },
-    optionsList: {
-      display: 'flex',
-      flexWrap: 'wrap',
-      gap: '0.75rem',
-      margin: '1rem 0',
-    },
-    optionTag: {
-      display: 'flex',
-      alignItems: 'center',
-      gap: '0.5rem',
-      background: `linear-gradient(45deg, ${themeColors.accent}, #7c3aed)`,
-      padding: '0.75rem 1rem',
-      borderRadius: '20px',
-      fontSize: '0.9rem',
-      color: 'white',
-      fontWeight: '500',
-      boxShadow: `0 4px 12px ${themeColors.accent}30`,
-      animation: 'slideIn 0.3s ease',
-    },
-    optionEditContainer: {
-      display: 'flex',
-      alignItems: 'center',
-      gap: '0.5rem',
-      background: themeColors.background,
-      padding: '0.5rem',
-      borderRadius: '12px',
-      border: `2px solid ${themeColors.accent}`,
-    },
-    optionEditInput: {
-      padding: '0.5rem 0.75rem',
-      fontSize: '0.9rem',
-      borderRadius: '8px',
-      border: `1px solid ${themeColors.border}`,
-      background: themeColors.cardBg,
-      color: themeColors.textPrimary,
-      outline: 'none',
-      fontFamily: 'inherit',
-      minWidth: '150px',
-    },
-    editButtons: {
-      display: 'flex',
-      gap: '0.25rem',
-    },
-    smallButton: {
-      padding: '0.4rem 0.75rem',
-      border: 'none',
-      borderRadius: '6px',
-      cursor: 'pointer',
-      fontSize: '0.8rem',
-      fontWeight: '600',
-      transition: 'all 0.2s ease',
-      fontFamily: 'inherit',
-    },
-    saveButton: {
-      background: themeColors.success,
-      color: 'white',
-    },
-    cancelButton: {
-      background: themeColors.textSecondary,
-      color: 'white',
-    },
-    removeOption: {
-      background: 'rgba(255, 255, 255, 0.2)',
-      border: 'none',
-      color: 'white',
-      cursor: 'pointer',
-      fontSize: '1.2rem',
-      width: '24px',
-      height: '24px',
-      borderRadius: '50%',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      transition: 'all 0.2s ease',
-      fontFamily: 'inherit',
-    },
-    editOption: {
-      background: 'rgba(255, 255, 255, 0.2)',
-      border: 'none',
-      color: 'white',
-      cursor: 'pointer',
-      fontSize: '0.9rem',
-      width: '24px',
-      height: '24px',
-      borderRadius: '50%',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      transition: 'all 0.2s ease',
-      fontFamily: 'inherit',
-    },
-    checkboxGroup: {
-      display: 'grid',
-      gridTemplateColumns: '1fr 1fr',
-      gap: '1.5rem',
-      margin: '1rem 0',
-    },
-    checkboxLabel: {
-      display: 'flex',
-      alignItems: 'center',
-      gap: '0.75rem',
-      padding: '1rem 1.5rem',
-      background: themeColors.background,
-      borderRadius: '16px',
-      border: `2px solid ${themeColors.border}`,
-      cursor: 'pointer',
-      transition: 'all 0.3s ease',
-      fontWeight: '500',
-      color: themeColors.textPrimary,
-    },
-    checkbox: {
-      width: '20px',
-      height: '20px',
-      borderRadius: '6px',
-      border: `2px solid ${themeColors.border}`,
-      cursor: 'pointer',
-    },
-    submitButton: {
-      padding: '1.25rem 2rem',
-      fontSize: '1.1rem',
-      background: `linear-gradient(45deg, ${themeColors.accent}, #7c3aed)`,
-      border: 'none',
-      color: 'white',
-      borderRadius: '16px',
-      cursor: 'pointer',
-      fontWeight: '600',
-      transition: 'all 0.3s ease',
-      boxShadow: `0 8px 20px ${themeColors.accent}40`,
-      marginTop: '1rem',
-      fontFamily: 'inherit',
-    },
-    secondaryButton: {
-      padding: '1rem 2rem',
-      fontSize: '1rem',
-      background: 'transparent',
-      border: `2px solid ${themeColors.border}`,
-      color: themeColors.textPrimary,
-      borderRadius: '16px',
-      cursor: 'pointer',
-      fontWeight: '600',
-      transition: 'all 0.3s ease',
-      marginTop: '1rem',
-      marginRight: '1rem',
-      fontFamily: 'inherit',
-    },
-    buttonGroup: {
-      display: 'flex',
-      gap: '1rem',
-    },
-    pollGrid: {
-      display: 'grid',
-      gridTemplateColumns: 'repeat(auto-fill, minmax(400px, 1fr))',
-      gap: '2rem',
-    },
-    pollCard: {
-      background: themeColors.cardBg,
-      borderRadius: '20px',
-      padding: '2rem',
-      boxShadow: '0 8px 32px rgba(0, 0, 0, 0.1)',
-      border: `1px solid ${themeColors.border}`,
-      transition: 'all 0.3s ease',
-      position: 'relative',
-      overflow: 'hidden',
-    },
-    pollQuestion: {
-      fontSize: '1.25rem',
-      fontWeight: '700',
-      color: themeColors.textPrimary,
-      marginBottom: '1.5rem',
-      lineHeight: '1.4',
-      cursor: 'pointer',
-      transition: 'all 0.2s ease',
-    },
-    pollMeta: {
-      display: 'grid',
-      gridTemplateColumns: '1fr 1fr',
-      gap: '1rem',
-      marginBottom: '1.5rem',
-    },
-    metaItem: {
-      display: 'flex',
-      flexDirection: 'column',
-      gap: '0.25rem',
-    },
-    metaLabel: {
-      fontSize: '0.75rem',
-      fontWeight: '600',
-      color: themeColors.textSecondary,
-      textTransform: 'uppercase',
-      letterSpacing: '0.05em',
-    },
-    metaValue: {
-      fontSize: '0.9rem',
-      fontWeight: '600',
-      color: themeColors.textPrimary,
-    },
-    optionsStack: {
-      display: 'flex',
-      flexDirection: 'column',
-      gap: '0.75rem',
-    },
-    optionItem: {
-      padding: '0.75rem 1rem',
-      background: themeColors.background,
-      borderRadius: '12px',
-      border: `1px solid ${themeColors.border}`,
-      fontSize: '0.9rem',
-      fontWeight: '500',
-      color: themeColors.textPrimary,
-      transition: 'all 0.2s ease',
-      cursor: 'pointer',
-    },
-    actionButtons: {
-      display: 'flex',
-      gap: '0.5rem',
-      marginTop: '1rem',
-    },
-    deleteButton: {
-      padding: '0.5rem 1rem',
-      background: '#dc2626',
-      color: 'white',
-      border: 'none',
-      borderRadius: '8px',
-      cursor: 'pointer',
-      fontSize: '0.8rem',
-      fontWeight: '600',
-      transition: 'all 0.2s ease',
-      fontFamily: 'inherit',
-    },
-    editButton: {
-      padding: '0.5rem 1rem',
-      background: themeColors.accent,
-      color: 'white',
-      border: 'none',
-      borderRadius: '8px',
-      cursor: 'pointer',
-      fontSize: '0.8rem',
-      fontWeight: '600',
-      transition: 'all 0.2s ease',
-      fontFamily: 'inherit',
-    },
-    primaryButton: {
-      background: themeColors.accent,
-      color: 'white',
-      border: 'none',
-      padding: '12px 24px',
-      borderRadius: '8px',
-      fontWeight: '600',
-      cursor: 'pointer',
-      transition: 'all 0.2s ease',
-      fontFamily: 'inherit',
-    },
-    resultsButton: {
-      padding: '0.5rem 1rem',
-      background: themeColors.success,
-      color: 'white',
-      border: 'none',
-      borderRadius: '8px',
-      cursor: 'pointer',
-      fontSize: '0.8rem',
-      fontWeight: '600',
-      transition: 'all 0.2s ease',
-      fontFamily: 'inherit',
-    },
-  };
+  const tabs = [
+    { id: 'create', label: editingPoll ? 'Edit poll' : 'Create poll', icon: Icons.edit },
+    { id: 'view', label: `View polls (${polls.length})`, icon: Icons.eye },
+  ];
 
   return (
-    <div style={{
-      display: "flex",
-      height: "100vh",
-      backgroundColor: isDarkMode ? '#0f172a' : '#f8f9fa'
-    }}>
-      <Sidebar
-        isCollapsed={sidebarCollapsed}
-        onToggle={handleMenuToggle}
-        isDarkMode={isDarkMode} // Pass from context
-      />
+    <div className="ds-root" style={{ minHeight: "100vh", background: PAGE_BG, fontFamily: font }}>
+      <GlobalStyles />
 
-      <div style={{
-        flex: 1,
-        display: "flex",
-        flexDirection: "column",
-        marginLeft: sidebarWidth,
-        backgroundColor: isDarkMode ? '#0f172a' : '#f8f9fa'
-      }}>
-        <Navbar
-          onMenuClick={handleMenuToggle}
-          isCollapsed={sidebarCollapsed}
-          isDarkMode={isDarkMode} // Pass from context
-          // Remove onThemeToggle prop since Navbar now uses context directly
-          admin={admin}
-        />
-
-        {/* Main content */}
-        <main style={styles.content}>
-          {/* Header */}
-          <div style={styles.header}>
-            <div>
-              <h1 style={styles.title}>
-                🗳️ Poll Manager
-              </h1>
-              <p style={styles.subtitle}>
-                {editingPoll ? `Editing: ${editingPoll.question}` : 'Create and manage interactive polls with ease'}
-              </p>
+      {/* ── Sticky wrapper — full-width, PAGE_BG so scrolled content is hidden ── */}
+      <div
+        style={{
+          position: 'sticky',
+          top: 0,
+          zIndex: 10,
+          background: PAGE_BG,
+          padding: '12px 12px 0',
+        }}
+      >
+        {/* Inner rounded card */}
+        <div
+          style={{
+            background: CARD_BG,
+            border: '0.5px solid #f3f4f6',
+            borderRadius: 14,
+            boxShadow: '0 1px 3px rgba(15,23,42,0.04), 0 8px 24px rgba(15,23,42,0.04)',
+          }}
+        >
+          <div style={{ padding: '12px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <IconChip tone="blue" size={28}>
+                <Icon d={Icons.vote} size={14} color={COLORS.blue.text} />
+              </IconChip>
+              <div>
+                <div style={{ fontSize: 15, fontWeight: 600, color: '#1a1d29' }}>Poll manager</div>
+                <div style={{ fontSize: 12, color: '#9ca3af' }}>
+                  {editingPoll ? `Editing: ${editingPoll.question}` : 'Create and manage interactive polls'}
+                </div>
+              </div>
             </div>
-            {!editingPoll && (
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <Badge tone="blue" dot>{stats.total} polls</Badge>
               <button
-                onClick={() => setActiveTab("create")}
-                style={styles.primaryButton}
-                onMouseOver={(e) => e.target.style.opacity = "0.9"}
-                onMouseOut={(e) => e.target.style.opacity = "1"}
+                className="ds-btn-ghost"
+                style={{ ...btnGhost, height: 32, padding: '0 12px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                onClick={handleRefresh}
+                disabled={refreshing || loading}
               >
-                + Create Poll
+                {refreshing ? <Spinner size={12} /> : <Icon d={Icons.refresh} size={12} />}
+                {refreshing ? "Refreshing…" : "Refresh"}
               </button>
-            )}
+              {!editingPoll && activeTab !== 'create' && (
+                <button
+                  className="ds-btn-primary"
+                  style={{ ...btnPrimary, height: 32, padding: '0 14px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                  onClick={() => setActiveTab('create')}
+                >
+                  <Icon d={Icons.plus} size={12} color="#fff" /> Create poll
+                </button>
+              )}
+            </div>
           </div>
+        </div>
+      </div>
 
-          {/* Error Alert */}
-          {error && (
-            <div style={{
-              background: "#fee2e2",
-              border: "1px solid #fecaca",
-              color: "#dc2626",
-              padding: "16px",
-              borderRadius: "8px",
-              marginBottom: "24px",
-            }}>
-              {error}
+      <main style={{ padding: '20px 12px 48px' }}>
+
+        {/* ── Notifications ─────────────────────────────────────────────── */}
+        {error && (
+          <Card style={{ padding: 14, marginBottom: 16, display: 'flex', alignItems: 'center', gap: 12, borderColor: COLORS.red.border, background: COLORS.red.bg }}>
+            <Icon d={Icons.warning} size={16} color={COLORS.red.text} />
+            <span style={{ color: COLORS.red.text, fontSize: 12.5, flex: 1 }}>{error}</span>
+            <button onClick={() => setError(null)} style={{ background: 'none', border: 'none', color: COLORS.red.text, cursor: 'pointer', fontSize: 16 }}>×</button>
+          </Card>
+        )}
+        {success && (
+          <Card style={{ padding: 14, marginBottom: 16, display: 'flex', alignItems: 'center', gap: 12, borderColor: COLORS.green.border, background: COLORS.green.bg }}>
+            <Icon d={Icons.check} size={16} color={COLORS.green.text} />
+            <span style={{ color: COLORS.green.text, fontSize: 12.5, flex: 1 }}>{success}</span>
+            <button onClick={() => setSuccess(null)} style={{ background: 'none', border: 'none', color: COLORS.green.text, cursor: 'pointer', fontSize: 16 }}>×</button>
+          </Card>
+        )}
+
+        {/* ── Stats Cards ───────────────────────────────────────────────── */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16, marginBottom: 24 }}>
+          {metrics.map((m, idx) => (
+            <Card key={idx} delay={idx * 25} style={{ padding: 18 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+                <IconChip tone={m.tone} size={34}>
+                  <Icon d={m.icon} size={16} color={COLORS[m.tone]?.text || PRIMARY} />
+                </IconChip>
+                {m.trend && <Badge tone={m.tone}>{m.trend}</Badge>}
+              </div>
+              <div style={{ fontSize: 22, fontWeight: 700, color: '#1a1d29', fontFamily: mono, lineHeight: 1, marginBottom: 4 }}>
+                {m.value}
+              </div>
+              <div style={{ fontSize: 12.5, fontWeight: 600, color: '#374151', marginBottom: 2 }}>{m.label}</div>
+              <div style={{ fontSize: 11, color: '#9ca3af' }}>{m.sub}</div>
+            </Card>
+          ))}
+        </div>
+
+        {/* ── Tabs ──────────────────────────────────────────────────────── */}
+        {!editingPoll && (
+          <Card style={{ padding: 14, marginBottom: 20 }}>
+            <div style={{ display: 'flex', gap: 4, background: '#f9fafb', padding: 4, borderRadius: 10, border: '0.5px solid #f3f4f6' }}>
+              {tabs.map(t => {
+                const active = activeTab === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    onClick={() => setActiveTab(t.id)}
+                    style={{
+                      ...btnGhost,
+                      flex: 1,
+                      height: 36,
+                      padding: '0 14px',
+                      background: active ? PRIMARY : 'transparent',
+                      color: active ? '#fff' : '#6b7280',
+                      border: active ? `0.5px solid ${PRIMARY}` : '0.5px solid transparent',
+                      fontWeight: active ? 600 : 500,
+                      justifyContent: 'center',
+                      display: 'inline-flex', alignItems: 'center', gap: 6,
+                    }}
+                  >
+                    <Icon d={t.icon} size={13} color={active ? '#fff' : '#6b7280'} />
+                    {t.label}
+                  </button>
+                );
+              })}
             </div>
-          )}
+          </Card>
+        )}
 
-          {/* Tab Navigation */}
-          {!editingPoll && (
-            <div style={styles.tabContainer}>
-              <button
-                style={{
-                  ...styles.tab,
-                  ...(activeTab === "create" ? styles.activeTab : {})
-                }}
-                onClick={() => setActiveTab("create")}
-              >
-                📝 Create Poll
-              </button>
-              <button
-                style={{
-                  ...styles.tab,
-                  ...(activeTab === "view" ? styles.activeTab : {})
-                }}
-                onClick={() => setActiveTab("view")}
-              >
-                👁️ View Polls ({polls.length})
-              </button>
-            </div>
-          )}
+        {/* ── Create/Edit Section ───────────────────────────────────────── */}
+        {(activeTab === 'create' || editingPoll) && (
+          <CreatePollForm
+            form={form}
+            setForm={setForm}
+            options={options}
+            onAddOption={addOption}
+            onRemoveOption={removeOption}
+            onStartEditOption={startEditOption}
+            onSaveEditedOption={saveEditedOption}
+            onCancelEditOption={cancelEditOption}
+            editingOptionIndex={editingOptionIndex}
+            editOptionText={editOptionText}
+            setEditOptionText={setEditOptionText}
+            onKeyDown={handleKeyDown}
+            onSubmit={editingPoll ? handleUpdatePoll : handleSubmit}
+            onCancelEdit={cancelEdit}
+            isEditing={!!editingPoll}
+            submitting={submitting}
+          />
+        )}
 
-          {/* Create/Edit Poll Section */}
-          {(activeTab === "create" || editingPoll) && (
-            <div style={styles.card}>
-              <form style={styles.form} onSubmit={editingPoll ? handleUpdatePoll : handleSubmit}>
-                <input
-                  key="question-input" // Add key to prevent re-mounting
-                  type="text"
-                  placeholder="What's your poll question?"
-                  value={form.q}
-                  onChange={(e) => setForm({ ...form, q: e.target.value })}
-                  onFocus={() => handleInputFocus('question')}
-                  onBlur={handleInputBlur}
-                  required
-                  style={getInputStyles('question')}
+        {/* ── View Section ──────────────────────────────────────────────── */}
+        {activeTab === 'view' && !editingPoll && (
+          loading ? (
+            <Card style={{ padding: 60, textAlign: 'center' }}>
+              <Spinner size={30} />
+              <p style={{ color: '#6b7280', fontSize: 13, marginTop: 12 }}>Loading polls…</p>
+            </Card>
+          ) : polls.length === 0 ? (
+            <Card style={{ textAlign: 'center', padding: '56px 20px' }}>
+              <div style={{ display: 'inline-flex', marginBottom: 14 }}>
+                <IconChip tone="slate" size={48}>
+                  <Icon d={Icons.inbox} size={22} color="#9ca3af" />
+                </IconChip>
+              </div>
+              <h3 style={{ color: '#1a1d29', marginBottom: 8, fontSize: 16, fontWeight: 600 }}>
+                No polls yet
+              </h3>
+              <p style={{ color: '#9ca3af', fontSize: 13, maxWidth: 400, margin: '0 auto 18px' }}>
+                Create your first poll to get started.
+              </p>
+              <button className="ds-btn-primary" style={{ ...btnPrimary, display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => setActiveTab('create')}>
+                <Icon d={Icons.plus} size={12} color="#fff" /> Create poll
+              </button>
+            </Card>
+          ) : (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: 16 }}>
+              {polls.map((poll) => (
+                <PollCard
+                  key={poll._id}
+                  poll={poll}
+                  onViewResults={() => handleViewResults(poll._id)}
+                  onEdit={() => startEditPoll(poll)}
+                  onDelete={() => handleDeletePoll(poll._id)}
                 />
+              ))}
+            </div>
+          )
+        )}
+      </main>
+    </div>
+  );
+};
 
-                {/* Options Input */}
-                <div style={styles.optionInputContainer}>
+// ─── Create/Edit Form ───────────────────────────────────────────────────────
+const CreatePollForm = ({
+  form, setForm, options,
+  onAddOption, onRemoveOption,
+  onStartEditOption, onSaveEditedOption, onCancelEditOption,
+  editingOptionIndex, editOptionText, setEditOptionText,
+  onKeyDown, onSubmit, onCancelEdit, isEditing, submitting,
+}) => (
+  <Card style={{ padding: 24, marginBottom: 24 }}>
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 20 }}>
+      <IconChip tone="blue" size={32}>
+        <Icon d={isEditing ? Icons.edit : Icons.plus} size={15} color={COLORS.blue.text} />
+      </IconChip>
+      <div>
+        <div style={{ fontSize: 15, fontWeight: 700, color: '#1a1d29' }}>
+          {isEditing ? 'Edit poll' : 'Create a new poll'}
+        </div>
+        <div style={{ fontSize: 12, color: '#9ca3af' }}>
+          {isEditing ? 'Update your poll details' : 'Add a question and at least 2 options'}
+        </div>
+      </div>
+    </div>
+
+    <form onSubmit={onSubmit} style={{ display: 'grid', gap: 16 }}>
+      {/* Question */}
+      <div>
+        <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#9ca3af', marginBottom: 6 }}>
+          Question *
+        </label>
+        <input
+          type="text"
+          placeholder="What's your poll question?"
+          value={form.q}
+          onChange={(e) => setForm({ ...form, q: e.target.value })}
+          required
+          style={inputStyle}
+        />
+      </div>
+
+      {/* Options input */}
+      <div>
+        <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#9ca3af', marginBottom: 6 }}>
+          Options * (min 2)
+        </label>
+        <div style={{ display: 'flex', gap: 10 }}>
+          <input
+            type="text"
+            placeholder="Enter an option…"
+            value={form.opts}
+            onChange={(e) => setForm({ ...form, opts: e.target.value })}
+            onKeyDown={onKeyDown}
+            style={{ ...inputStyle, flex: 1 }}
+          />
+          <button
+            type="button"
+            onClick={onAddOption}
+            className="ds-btn-ghost"
+            style={{ ...btnGhost, height: 36, padding: '0 14px', fontSize: 12, color: COLORS.green.text, background: COLORS.green.bg, borderColor: COLORS.green.border, display: 'inline-flex', alignItems: 'center', gap: 6 }}
+          >
+            <Icon d={Icons.plus} size={12} color={COLORS.green.text} /> Add
+          </button>
+        </div>
+      </div>
+
+      {/* Options list */}
+      {options.length > 0 && (
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          {options.map((option, index) => (
+            <div key={`option-${index}-${option}`}>
+              {editingOptionIndex === index ? (
+                <div style={{
+                  display: 'flex', alignItems: 'center', gap: 6,
+                  background: '#f9fafb', padding: 6, borderRadius: 10,
+                  border: `1px solid ${PRIMARY}`,
+                }}>
                   <input
-                    key="option-input" // Add key to prevent re-mounting
                     type="text"
-                    placeholder="Enter an option..."
-                    value={form.opts}
-                    onChange={(e) => setForm({ ...form, opts: e.target.value })}
-                    onKeyPress={handleKeyPress}
-                    onFocus={() => handleInputFocus('option')}
-                    onBlur={handleInputBlur}
-                    style={{ ...getInputStyles('option'), flex: 1 }}
+                    value={editOptionText}
+                    onChange={(e) => setEditOptionText(e.target.value)}
+                    autoFocus
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') { e.preventDefault(); onSaveEditedOption(); }
+                      if (e.key === 'Escape') onCancelEditOption();
+                    }}
+                    style={{
+                      ...inputStyle, height: 28, padding: '0 8px',
+                      fontSize: 12, minWidth: 140,
+                    }}
                   />
                   <button
                     type="button"
-                    onClick={addOption}
-                    style={styles.addButton}
-                    onMouseOver={(e) => e.target.style.opacity = "0.9"}
-                    onMouseOut={(e) => e.target.style.opacity = "1"}
+                    onClick={onSaveEditedOption}
+                    style={{ ...btnGhost, height: 26, padding: '0 8px', fontSize: 11, color: COLORS.green.text, background: COLORS.green.bg, borderColor: COLORS.green.border }}
                   >
-                    + Add
+                    <Icon d={Icons.check} size={10} color={COLORS.green.text} />
                   </button>
-                </div>
-
-                {/* Display Added Options */}
-                {options.length > 0 && (
-                  <div style={styles.optionsList}>
-                    {options.map((option, index) => (
-                      <div key={`option-${index}-${option}`}>
-                        {editingOptionIndex === index ? (
-                          <div style={styles.optionEditContainer}>
-                            <input
-                              type="text"
-                              value={editOptionText}
-                              onChange={(e) => setEditOptionText(e.target.value)}
-                              style={styles.optionEditInput}
-                              autoFocus
-                              onKeyPress={(e) => {
-                                if (e.key === 'Enter') saveEditedOption();
-                                if (e.key === 'Escape') cancelEditOption();
-                              }}
-                            />
-                            <div style={styles.editButtons}>
-                              <button
-                                type="button"
-                                onClick={saveEditedOption}
-                                style={{ ...styles.smallButton, ...styles.saveButton }}
-                              >
-                                ✓
-                              </button>
-                              <button
-                                type="button"
-                                onClick={cancelEditOption}
-                                style={{ ...styles.smallButton, ...styles.cancelButton }}
-                              >
-                                ✕
-                              </button>
-                            </div>
-                          </div>
-                        ) : (
-                          <div style={styles.optionTag}>
-                            <span>{option}</span>
-                            <button
-                              type="button"
-                              onClick={() => startEditOption(index, option)}
-                              style={styles.editOption}
-                              title="Edit option"
-                            >
-                              ✎
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => removeOption(index)}
-                              style={styles.removeOption}
-                              title="Remove option"
-                            >
-                              ×
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                <input
-                  key="datetime-input" // Add key to prevent re-mounting
-                  type="datetime-local"
-                  value={form.exp}
-                  onChange={(e) => setForm({ ...form, exp: e.target.value })}
-                  onFocus={() => handleInputFocus('datetime')}
-                  onBlur={handleInputBlur}
-                  style={getInputStyles('datetime')}
-                />
-
-                {/* Checkbox Group */}
-                <div style={styles.checkboxGroup}>
-                  <label style={styles.checkboxLabel}>
-                    <input
-                      type="checkbox"
-                      checked={form.multi}
-                      onChange={(e) => setForm({ ...form, multi: e.target.checked })}
-                      style={styles.checkbox}
-                    />
-                    Allow Multiple Choices
-                  </label>
-                  <label style={styles.checkboxLabel}>
-                    <input
-                      type="checkbox"
-                      checked={form.anon}
-                      onChange={(e) => setForm({ ...form, anon: e.target.checked })}
-                      style={styles.checkbox}
-                    />
-                    Anonymous Votes
-                  </label>
-                </div>
-
-                <div style={styles.buttonGroup}>
-                  {editingPoll && (
-                    <button
-                      type="button"
-                      onClick={cancelEdit}
-                      style={styles.secondaryButton}
-                    >
-                      Cancel Edit
-                    </button>
-                  )}
                   <button
-                    type="submit"
-                    style={styles.submitButton}
+                    type="button"
+                    onClick={onCancelEditOption}
+                    style={{ ...btnGhost, height: 26, padding: '0 8px', fontSize: 11, color: COLORS.red.text, background: COLORS.red.bg, borderColor: COLORS.red.border }}
                   >
-                    {editingPoll ? 'Update Poll' : 'Create Poll'} • {options.length} options
+                    <Icon d={Icons.cancel} size={10} color={COLORS.red.text} />
                   </button>
-                </div>
-              </form>
-            </div>
-          )}
-
-          {/* View Polls Section */}
-          {activeTab === "view" && !editingPoll && (
-            <div>
-              {loading ? (
-                <div style={{
-                  display: "flex",
-                  justifyContent: "center",
-                  alignItems: "center",
-                  padding: "4rem",
-                  color: themeColors.textSecondary
-                }}>
-                  <div>Loading polls...</div>
-                </div>
-              ) : polls.length === 0 ? (
-                <div style={{
-                  textAlign: "center",
-                  padding: "3rem",
-                  color: themeColors.textSecondary,
-                  background: themeColors.cardBg,
-                  borderRadius: "16px",
-                  border: `1px solid ${themeColors.border}`
-                }}>
-                  No polls found. Create your first poll!
                 </div>
               ) : (
-                <div style={styles.pollGrid}>
-                  {polls.map((poll) => (
-                    <div
-                      key={poll._id}
-                      style={styles.pollCard}
-                      onMouseEnter={(e) => e.currentTarget.style.transform = "translateY(-8px)"}
-                      onMouseLeave={(e) => e.currentTarget.style.transform = "translateY(0)"}
-                    >
-                      <h3
-                        style={styles.pollQuestion}
-                        onClick={() => handleViewResults(poll._id)} // Updated click handler
-                        onMouseOver={(e) => e.target.style.color = themeColors.accent}
-                        onMouseOut={(e) => e.target.style.color = themeColors.textPrimary}
-                      >
-                        {poll.question}
-                      </h3>
-
-                      <div style={styles.pollMeta}>
-                        <div style={styles.metaItem}>
-                          <span style={styles.metaLabel}>Expires</span>
-                          <span style={styles.metaValue}>
-                            {poll.expiresAt ? new Date(poll.expiresAt).toLocaleDateString() : 'Never'}
-                          </span>
-                        </div>
-                        <div style={styles.metaItem}>
-                          <span style={styles.metaLabel}>Votes</span>
-                          <span style={styles.metaValue}>{poll.totalVotes || 0}</span>
-                        </div>
-                        <div style={styles.metaItem}>
-                          <span style={styles.metaLabel}>Multiple</span>
-                          <span style={styles.metaValue}>
-                            {poll.allowMultiple ? "✅ Yes" : "❌ No"}
-                          </span>
-                        </div>
-                        <div style={styles.metaItem}>
-                          <span style={styles.metaLabel}>Anonymous</span>
-                          <span style={styles.metaValue}>
-                            {poll.isAnonymous ? "✅ Yes" : "❌ No"}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div style={styles.optionsStack}>
-                        {poll.options.map((opt) => (
-                          <div
-                            key={opt._id}
-                            style={styles.optionItem}
-                            onMouseOver={(e) => e.target.style.borderColor = themeColors.accent}
-                            onMouseOut={(e) => e.target.style.borderColor = themeColors.border}
-                          >
-                            {opt.text}
-                          </div>
-                        ))}
-                      </div>
-
-                      <div style={styles.actionButtons}>
-                        <button
-                          onClick={() => handleViewResults(poll._id)} // New View Results button
-                          style={styles.resultsButton}
-                        >
-                          📊 View Results
-                        </button>
-                        <button
-                          onClick={() => startEditPoll(poll)}
-                          style={styles.editButton}
-                        >
-                          Edit Poll
-                        </button>
-                        <button
-                          onClick={() => handleDeletePoll(poll._id)}
-                          style={styles.deleteButton}
-                        >
-                          Delete
-                        </button>
-                      </div>
-                    </div>
-                  ))}
+                <div style={{
+                  display: 'inline-flex', alignItems: 'center', gap: 8,
+                  padding: '6px 10px 6px 14px', borderRadius: 20,
+                  background: COLORS.blue.bg, border: `0.5px solid ${COLORS.blue.border}`,
+                  fontSize: 12.5, color: COLORS.blue.text, fontWeight: 500,
+                }}>
+                  <span>{option}</span>
+                  <button
+                    type="button"
+                    onClick={() => onStartEditOption(index, option)}
+                    title="Edit"
+                    style={{
+                      background: 'rgba(24,95,165,0.15)', border: 'none',
+                      color: COLORS.blue.text, cursor: 'pointer',
+                      width: 20, height: 20, borderRadius: '50%',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      padding: 0,
+                    }}
+                  >
+                    <Icon d={Icons.edit} size={10} color={COLORS.blue.text} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onRemoveOption(index)}
+                    title="Remove"
+                    style={{
+                      background: 'rgba(24,95,165,0.15)', border: 'none',
+                      color: COLORS.blue.text, cursor: 'pointer',
+                      width: 20, height: 20, borderRadius: '50%',
+                      display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      padding: 0,
+                    }}
+                  >
+                    <Icon d={Icons.cancel} size={10} color={COLORS.blue.text} />
+                  </button>
                 </div>
               )}
             </div>
-          )}
-        </main>
+          ))}
+        </div>
+      )}
+
+      {/* Expiry date */}
+      <div>
+        <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#9ca3af', marginBottom: 6 }}>
+          Expires at (optional)
+        </label>
+        <input
+          type="datetime-local"
+          value={form.exp}
+          onChange={(e) => setForm({ ...form, exp: e.target.value })}
+          style={inputStyle}
+        />
       </div>
 
-      <style jsx>{`
-        @keyframes slideIn {
-          from {
-            opacity: 0;
-            transform: translateY(-10px);
-          }
-          to {
-            opacity: 1;
-            transform: translateY(0);
-          }
-        }
-      `}</style>
-    </div>
+      {/* Checkboxes */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
+        <label style={{
+          display: 'flex', alignItems: 'center', gap: 10,
+          padding: 14, background: '#f9fafb', borderRadius: 10,
+          border: '0.5px solid #f3f4f6', cursor: 'pointer',
+          fontSize: 13, fontWeight: 500, color: '#374151',
+        }}>
+          <input
+            type="checkbox"
+            checked={form.multi}
+            onChange={(e) => setForm({ ...form, multi: e.target.checked })}
+            style={{ width: 16, height: 16, cursor: 'pointer' }}
+          />
+          Allow multiple choices
+        </label>
+        <label style={{
+          display: 'flex', alignItems: 'center', gap: 10,
+          padding: 14, background: '#f9fafb', borderRadius: 10,
+          border: '0.5px solid #f3f4f6', cursor: 'pointer',
+          fontSize: 13, fontWeight: 500, color: '#374151',
+        }}>
+          <input
+            type="checkbox"
+            checked={form.anon}
+            onChange={(e) => setForm({ ...form, anon: e.target.checked })}
+            style={{ width: 16, height: 16, cursor: 'pointer' }}
+          />
+          Anonymous votes
+        </label>
+      </div>
+
+      {/* Actions */}
+      <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 8 }}>
+        {isEditing && (
+          <button type="button" className="ds-btn-ghost" style={btnGhost} onClick={onCancelEdit} disabled={submitting}>
+            Cancel edit
+          </button>
+        )}
+        <button type="submit" className="ds-btn-primary" style={{ ...btnPrimary, display: 'inline-flex', alignItems: 'center', gap: 6 }} disabled={submitting}>
+          {submitting ? <Spinner size={12} color="#fff" accent="#fff" /> : <Icon d={isEditing ? Icons.check : Icons.plus} size={12} color="#fff" />}
+          {submitting ? (isEditing ? 'Updating…' : 'Creating…') : (isEditing ? 'Update poll' : `Create poll · ${options.length} options`)}
+        </button>
+      </div>
+    </form>
+  </Card>
+);
+
+// ─── Poll Card ──────────────────────────────────────────────────────────────
+const PollCard = ({ poll, onViewResults, onEdit, onDelete }) => {
+  const totalVotes = poll.totalVotes || 0;
+  const isExpired = poll.expiresAt && new Date(poll.expiresAt) < new Date();
+  const tone = isExpired ? 'slate' : 'green';
+
+  return (
+    <Card
+      style={{
+        padding: 20, position: 'relative', overflow: 'hidden',
+        display: 'flex', flexDirection: 'column', gap: 14,
+      }}
+      onMouseEnter={(e) => {
+        e.currentTarget.style.transform = 'translateY(-2px)';
+        e.currentTarget.style.boxShadow = '0 8px 24px rgba(15,23,42,0.08)';
+      }}
+      onMouseLeave={(e) => {
+        e.currentTarget.style.transform = 'translateY(0)';
+        e.currentTarget.style.boxShadow = 'none';
+      }}
+    >
+      <div style={{
+        position: 'absolute', top: 0, bottom: 0, left: 0,
+        width: 3, background: COLORS[tone].text,
+      }} />
+
+      {/* Question (clickable) */}
+      <div
+        onClick={onViewResults}
+        style={{
+          fontSize: 14.5, fontWeight: 700, color: '#1a1d29',
+          cursor: 'pointer', lineHeight: 1.4,
+          transition: 'color 0.15s ease',
+        }}
+        onMouseEnter={(e) => { e.currentTarget.style.color = PRIMARY; }}
+        onMouseLeave={(e) => { e.currentTarget.style.color = '#1a1d29'; }}
+      >
+        {poll.question}
+      </div>
+
+      {/* Meta badges */}
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+        <Badge tone="blue">
+          <Icon d={Icons.users} size={10} color={COLORS.blue.text} />
+          {totalVotes} votes
+        </Badge>
+        {poll.expiresAt ? (
+          <Badge tone={isExpired ? 'slate' : 'amber'}>
+            <Icon d={Icons.calendar} size={10} color={COLORS[isExpired ? 'slate' : 'amber'].text} />
+            {isExpired ? 'Expired' : `Ends ${fmtDate(poll.expiresAt)}`}
+          </Badge>
+        ) : (
+          <Badge tone="slate">No expiry</Badge>
+        )}
+        <Badge tone={poll.allowMultiple ? 'purple' : 'slate'}>
+          <Icon d={Icons.layers} size={10} color={COLORS[poll.allowMultiple ? 'purple' : 'slate'].text} />
+          {poll.allowMultiple ? 'Multi-choice' : 'Single choice'}
+        </Badge>
+        <Badge tone={poll.isAnonymous ? 'green' : 'slate'}>
+          <Icon d={Icons.lock} size={10} color={COLORS[poll.isAnonymous ? 'green' : 'slate'].text} />
+          {poll.isAnonymous ? 'Anonymous' : 'Identified'}
+        </Badge>
+      </div>
+
+      {/* Options preview */}
+      {poll.options?.length > 0 && (
+        <div style={{
+          display: 'flex', flexDirection: 'column', gap: 6,
+          padding: 12, background: '#f9fafb', borderRadius: 10,
+          border: '0.5px solid #f3f4f6',
+        }}>
+          {poll.options.slice(0, 5).map((opt, i) => (
+            <div key={opt._id || i} style={{
+              display: 'flex', alignItems: 'center', gap: 8,
+              fontSize: 12.5, color: '#6b7280',
+            }}>
+              <span style={{
+                width: 18, height: 18, borderRadius: 6,
+                background: '#fff', border: '0.5px solid #e5e7eb',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                fontSize: 10, fontWeight: 700, color: '#9ca3af',
+                fontFamily: mono, flexShrink: 0,
+              }}>
+                {i + 1}
+              </span>
+              <span style={{
+                overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+              }}>
+                {opt.text}
+              </span>
+            </div>
+          ))}
+          {poll.options.length > 5 && (
+            <div style={{ fontSize: 11.5, color: '#9ca3af', fontStyle: 'italic', marginTop: 2 }}>
+              + {poll.options.length - 5} more option{poll.options.length - 5 > 1 ? 's' : ''}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Actions */}
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 'auto' }}>
+        <button
+          onClick={onViewResults}
+          style={{ ...btnGhost, height: 28, padding: '0 10px', fontSize: 11.5, color: COLORS.blue.text, background: COLORS.blue.bg, borderColor: COLORS.blue.border, display: 'inline-flex', alignItems: 'center', gap: 5 }}
+        >
+          <Icon d={Icons.chart} size={11} color={COLORS.blue.text} /> Results
+        </button>
+        <button
+          onClick={onEdit}
+          style={{ ...btnGhost, height: 28, padding: '0 10px', fontSize: 11.5, color: '#6b7280', background: '#f3f4f6', borderColor: '#e5e7eb', display: 'inline-flex', alignItems: 'center', gap: 5 }}
+        >
+          <Icon d={Icons.edit} size={11} color="#6b7280" /> Edit
+        </button>
+        <button
+          onClick={onDelete}
+          style={{ ...btnGhost, height: 28, padding: '0 10px', fontSize: 11.5, color: COLORS.red.text, background: COLORS.red.bg, borderColor: COLORS.red.border, display: 'inline-flex', alignItems: 'center', gap: 5 }}
+        >
+          <Icon d={Icons.trash} size={11} color={COLORS.red.text} /> Delete
+        </button>
+      </div>
+    </Card>
   );
 };
 

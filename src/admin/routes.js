@@ -10,6 +10,7 @@ import DepartmentManager from './screen/DepartmentManager';
 import DepartmentDetails from './screen/DepartmentDetails';
 import AllEmployee from './screen/AllEmployees';
 import ProtectedRoute from './component/ProtectedRoute';
+import AdminLayout from './component/AdminLayout';
 import HolidayScreen from './screen/HolidayScreen';
 import AdminLeavesScreen from './screen/AdminLeavesScreen';
 import BadgeManagement from './screen/BadgeManagement';
@@ -18,15 +19,15 @@ import AllDayAttendance from './screen/AlldayAttendance';
 import Announcements from './screen/Announcements';
 import EmployeeAttendanceDetail from './screen/EmployeeAttendanceDetail';
 import ChatPage from './screen/ChatPage';
-import HRFeedbackSummary from "./screen/HRFeedbackSummary";
-import PollsScreen from "./screen/PollsScreen";
+import HRFeedbackSummary from './screen/HRFeedbackSummary';
+import PollsScreen from './screen/PollsScreen';
 import PollDetailPage from './screen/PollDetails';
 import AwardScreen from './screen/AwardScreen';
 import NotificationsPage from './screen/NotificationsPage';
 import ComboOffReviewScreen from './screen/ComboOffReviewScreen';
-import FaqPage from './screen/FaqPage';
-import HelpPage from './screen/HelpPage';
-import ForgotPassword from "./screen/ForgotPassword";
+import HelpFaqManagement from './screen/HelpFaqManagement';
+import ForgotPassword from './screen/ForgotPassword';
+import ResetPassword from './screen/ResetPassword';
 import Celebration from './screen/Celebration';
 import AboutScreen from './screen/AboutScreen';
 import HRAssetsDashboard from './api/HRAssetsDashboard';
@@ -37,9 +38,80 @@ import HRPayroll from './screen/HRPayroll';
 import ExpenseManagementScreen from './screen/ExpenseManagementScreen';
 import CategoryManager from './screen/CategoryManager';
 import TokensDashboard from './screen/TokensDashboard';
-// import NumberPlateApiCall from './screen/NumberPlateApiCall';
-// If you have a Layout component, import it:
-// import Layout from './component/Layout';
+import GeoFenceScreen from './screen/GeoFenceScreen';
+import FaceEnrollmentScreen from './screen/FaceEnrollmentScreen';
+import AttendanceReport from './screen/AttendanceReport';
+import GithubPushDashboard from './screen/GithubPushDashboard';
+import ShiftDashboard from './screen/ShiftDashboard';
+import EmailScreen from './screen/EmailManagement';
+import Onboarding from './screen/OnboardingListPage';
+import ApkUploadPage from './screen/ApkUploadPage';
+import ReimbursementBatchScreen from './screen/ReimbursementBatchScreen';  // ← ADD THIS
+import Profile from './screen/Profile';
+import ChatListScreen from './screen/ChatListScreen';
+import SupportTicketsScreen from './screen/SupportTicketsScreen';
+import PolicyManagement from './screen/PolicyManagement';
+import ProjectManagement from './screen/ProjectManagement';
+
+// ────────────────────────────────────────────────────────────────
+// Role constants — mirror backend constants/roles.js exactly.
+// 'superadmin' | 'hr_admin' | 'finance' | 'manager' | 'team_lead' | 'employee'
+// ────────────────────────────────────────────────────────────────
+const SUPERADMIN = 'superadmin';
+const HR_ADMIN = 'hr_admin';
+const FINANCE = 'finance';
+const MANAGER = 'manager';
+const TEAM_LEAD = 'team_lead';
+const EMPLOYEE = 'employee';
+
+// Common role sets used across routes.
+const ALL_ROLES = [SUPERADMIN, HR_ADMIN, FINANCE, MANAGER, TEAM_LEAD, EMPLOYEE];
+const ALL_ADMINS = [SUPERADMIN, HR_ADMIN];
+const SUPER_ONLY = [SUPERADMIN];
+const FINANCE_ROLES = [SUPERADMIN, FINANCE];
+const FINANCE_AND_HR = [SUPERADMIN, HR_ADMIN, FINANCE];
+const WITH_MGR = [SUPERADMIN, HR_ADMIN, MANAGER, TEAM_LEAD];
+const WITH_STAFF = [SUPERADMIN, HR_ADMIN, MANAGER, TEAM_LEAD, EMPLOYEE];
+const ORG_VIEWERS = [SUPERADMIN, HR_ADMIN, MANAGER, TEAM_LEAD];
+const DIRECTORY_ROLES = [SUPERADMIN, HR_ADMIN, FINANCE, MANAGER, TEAM_LEAD];
+const REPORT_ROLES = [SUPERADMIN, HR_ADMIN, FINANCE, MANAGER, TEAM_LEAD];
+const SHIFT_ROLES = [SUPERADMIN, HR_ADMIN, MANAGER];
+const FEEDBACK_ROLES = [SUPERADMIN, HR_ADMIN, MANAGER];
+
+// Small helper to keep route definitions terse.
+const guard = (element, roles) =>
+  roles ? <ProtectedRoute allowedRoles={roles}>{element}</ProtectedRoute> : element;
+
+const NotFound = () => (
+  <div
+    style={{
+      padding: '80px 24px',
+      textAlign: 'center',
+      fontFamily: "'DM Sans', system-ui, sans-serif",
+      color: '#1a1d29',
+    }}
+  >
+    <h1 style={{ fontSize: 48, margin: 0, fontWeight: 700 }}>404</h1>
+    <p style={{ color: '#6b7280', marginTop: 8 }}>
+      The page you're looking for doesn't exist.
+    </p>
+    <a
+      href="/admin/dashboard"
+      style={{
+        display: 'inline-block',
+        marginTop: 20,
+        padding: '10px 18px',
+        borderRadius: 8,
+        background: '#eff6ff',
+        color: '#1d4ed8',
+        fontWeight: 600,
+        textDecoration: 'none',
+      }}
+    >
+      Go to Dashboard
+    </a>
+  </div>
+);
 
 const AdminRoutes = () => {
   return (
@@ -47,350 +119,164 @@ const AdminRoutes = () => {
       <ThemeProvider>
         <AdminProvider>
           <Routes>
-            {/* Public Routes */}
+            {/* ── Public ─────────────────────────────────────── */}
             <Route path="/" element={<Login />} />
             <Route path="/login" element={<Login />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/reset-password/:token" element={<ResetPassword />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
 
-            {/* Protected Routes - Dashboard accessible to all authenticated users */}
+            {/* ── Admin (single auth gate, then per-route roles) ─ */}
             <Route
-              path="/admin/dashboard"
+              path="/admin"
               element={
                 <ProtectedRoute>
-                  <Dashboard />
+                  <AdminLayout />
                 </ProtectedRoute>
               }
-            />
+            >
+              {/* Default redirect /admin → /admin/dashboard */}
+              <Route index element={<Navigate to="dashboard" replace />} />
 
-            {/* Only superadmin and admin can create HR */}
-            <Route
-              path="/admin/create-hr"
-              element={
-                <ProtectedRoute allowedRoles={['superadmin', 'admin']}>
-                  <CreateHR />
-                </ProtectedRoute>
-              }
-            />
+              <Route
+                path="profile"
+                element={guard(<Profile />, ALL_ROLES)}
+              />
 
-            <Route
-              path="/admin/category-expense"
-              element={
-                <ProtectedRoute allowedRoles={['hr', 'superadmin', 'admin']}>
-                  <CategoryManager />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/admin/token"
-              element={
-                <ProtectedRoute allowedRoles={['hr', 'superadmin', 'admin']}>
-                  <TokensDashboard />
-                </ProtectedRoute>
-              }
-            />
+              {/* ── Overview ─────────────────────────────────── */}
+              <Route path="dashboard" element={guard(<Dashboard />, ALL_ROLES)} />
+              <Route path="onboarding" element={guard(<Onboarding />, ALL_ADMINS)} />
+              <Route path="token" element={guard(<TokensDashboard />, ALL_ADMINS)} />
+              <Route
+                path="attendance-report"
+                element={guard(<AttendanceReport />, REPORT_ROLES)}
+              />
+              <Route path="notifications" element={guard(<NotificationsPage />, ALL_ROLES)} />
+              <Route path="reimbursement-batches" element={guard(<ReimbursementBatchScreen />, FINANCE_AND_HR)} />
 
-            {/* Superadmin, admin, and hr can create employees */}
-            <Route
-              path="/admin/create-employee"
-              element={
-                <ProtectedRoute allowedRoles={['superadmin', 'admin', 'hr']}>
-                  <CreateEmployee />
-                </ProtectedRoute>
-              }
-            />
+              {/* ── Organization ─────────────────────────────── */}
+              <Route path="policies" element={guard(<PolicyManagement />, ALL_ROLES)} />
+              <Route
+                path="geo-fence"
+                element={guard(<GeoFenceScreen />, ALL_ADMINS)}
+              />
+              <Route
+                path="face-enrollments"
+                element={guard(<FaceEnrollmentScreen />, ALL_ADMINS)}
+              />
+              <Route
+                path="department"
+                element={guard(<DepartmentManager />, ORG_VIEWERS)}
+              />
+              <Route
+                path="department/:id"
+                element={guard(<DepartmentDetails />, ORG_VIEWERS)}
+              />
 
-            <Route
-              path="/admin/celebrations"
-              element={
-                <ProtectedRoute allowedRoles={['superadmin', 'admin', 'hr']}>
-                  <Celebration />
-                </ProtectedRoute>
-              }
-            />
+              <Route
+                path="github-push"
+                element={guard(<GithubPushDashboard />, SUPER_ONLY)}
+              />
 
-            <Route
-              path="/admin/notifications"
-              element={
-                <ProtectedRoute allowedRoles={['superadmin', 'admin', 'hr']}>
-                  <NotificationsPage />
-                </ProtectedRoute>
-              }
-            />
+              {/* ── User Management ──────────────────────────── */}
+              <Route
+                path="create-hr"
+                element={guard(<CreateHR />, SUPER_ONLY)}
+              />
+              <Route
+                path="create-employee"
+                element={guard(<CreateEmployee />, ALL_ADMINS)}
+              />
+              <Route
+                path="all-employee"
+                element={guard(<AllEmployee />, DIRECTORY_ROLES)}
+              />
+              <Route
+                path="badges"
+                element={guard(<BadgeManagement />, WITH_MGR)}
+              />
 
-            {/* Superadmin, admin, and hr can view all employees */}
-            <Route
-              path="/admin/all-employee"
-              element={
-                <ProtectedRoute allowedRoles={['superadmin', 'admin', 'hr']}>
-                  <AllEmployee />
-                </ProtectedRoute>
-              }
-            />
-            {/* <Route
-              path="/admin/api-management"
-              element={
-                <ProtectedRoute allowedRoles={['superadmin', 'admin', 'hr']}>
-                  <NumberPlateApiCall />
-                </ProtectedRoute>
-              }
-            /> */}
+              {/* ── Attendance & Leaves ──────────────────────── */}
+              <Route
+                path="attendence-today"
+                element={guard(<AttendancePage />, WITH_STAFF)}
+              />
+              <Route
+                path="attendence-all"
+                element={guard(<AllDayAttendance />, WITH_MGR)}
+              />
+              <Route
+                path="leaves"
+                element={guard(<AdminLeavesScreen />, WITH_STAFF)}
+              />
+              <Route
+                path="combooff"
+                element={guard(<ComboOffReviewScreen />, WITH_MGR)}
+              />
+              <Route
+                path="employee-attendance/:employeeId"
+                element={guard(<EmployeeAttendanceDetail />, WITH_MGR)}
+              />
+              <Route
+                path="shifts"
+                element={guard(<ShiftDashboard />, SHIFT_ROLES)}
+              />
 
-            <Route
-              path="/admin/chat/:employeeId"
-              element={
-                <ProtectedRoute allowedRoles={['superadmin', 'admin', 'hr']}>
-                  <ChatPage />
-                </ProtectedRoute>
-              }
-            />
+              {/* ── Calendar ─────────────────────────────────── */}
+              <Route path="holiday" element={guard(<HolidayScreen />, ALL_ROLES)} />
+              <Route path="celebrations" element={guard(<Celebration />, ALL_ROLES)} />
 
-            <Route
-              path="/admin/feedback-summary"
-              element={
-                <ProtectedRoute allowedRoles={['hr', 'admin']}>
-                  <HRFeedbackSummary />
-                </ProtectedRoute>
-              }
-            />
+              {/* ── Finance ──────────────────────────────────── */}
+              <Route path="payroll" element={guard(<HRPayroll />, FINANCE_AND_HR)} />
+              <Route path="expenses" element={guard(<ExpenseManagementScreen />, FINANCE_AND_HR)} />
+              <Route path="category-expense" element={guard(<CategoryManager />, FINANCE_AND_HR)} />
 
-            <Route
-              path="/admin/polls"
-              element={
-                <ProtectedRoute allowedRoles={['hr', 'admin']}>
-                  <PollsScreen />
-                </ProtectedRoute>
-              }
-            />
+              {/* ── Projects ─────────────────────────────────── */}
+              <Route path="projects" element={guard(<ProjectManagement />, WITH_STAFF)} />
 
-            <Route
-              path="/poll-results/:pollId"
-              element={
-                <ProtectedRoute allowedRoles={['hr', 'admin']}>
-                  <PollDetailPage />
-                </ProtectedRoute>
-              }
-            />
+              {/* ── Tasks ────────────────────────────────────── */}
+              <Route path="tasks" element={guard(<TaskManagement />, WITH_STAFF)} />
+              <Route path="tasks/create" element={guard(<TaskForm />, WITH_MGR)} />
+              <Route path="tasks/:id" element={guard(<TaskDetail />, WITH_STAFF)} />
+              <Route path="tasks/edit/:id" element={guard(<TaskForm />, WITH_MGR)} />
 
-            {/* Superadmin, admin, and hr can manage departments */}
-            <Route
-              path="/admin/department"
-              element={
-                <ProtectedRoute allowedRoles={['superadmin', 'admin', 'hr']}>
-                  <DepartmentManager />
-                </ProtectedRoute>
-              }
-            />
+              {/* ── Communication ────────────────────────────── */}
+              <Route path="announcements" element={guard(<Announcements />, ALL_ROLES)} />
+              <Route path="email" element={guard(<EmailScreen />, ALL_ADMINS)} />
+              <Route path="feedback-summary" element={guard(<HRFeedbackSummary />, FEEDBACK_ROLES)} />
+              <Route path="polls" element={guard(<PollsScreen />, ALL_ROLES)} />
+              <Route path="poll-results/:pollId" element={guard(<PollDetailPage />, WITH_MGR)} />
+              <Route path="chat" element={guard(<ChatListScreen />, WITH_STAFF)} />
+              <Route path="chat/:employeeId" element={guard(<ChatPage />, WITH_STAFF)} />
 
-            {/* Department details */}
-            <Route
-              path="/admin/department/:id"
-              element={
-                <ProtectedRoute allowedRoles={['superadmin', 'admin', 'hr']}>
-                  <DepartmentDetails />
-                </ProtectedRoute>
-              }
-            />
+              {/* ── Resources ────────────────────────────────── */}
+              <Route path="assets" element={guard(<HRAssetsDashboard />, FEEDBACK_ROLES)} />
 
-            {/* Holiday management */}
-            <Route
-              path="/admin/holiday"
-              element={
-                <ProtectedRoute allowedRoles={['superadmin', 'admin', 'hr']}>
-                  <HolidayScreen />
-                </ProtectedRoute>
-              }
-            />
+              {/* ── App Management ───────────────────────────── */}
+              <Route
+                path="apk-management"
+                element={guard(<ApkUploadPage />, ALL_ADMINS)}
+              />
 
-            <Route
-              path="/admin/assets"
-              element={
-                <ProtectedRoute allowedRoles={['superadmin', 'admin', 'hr']}>
-                  <HRAssetsDashboard />
-                </ProtectedRoute>
-              }
-            />
+              {/* ── Help & FAQs (Unified Module) ─────────────── */}
+              <Route path="tickets" element={guard(<SupportTicketsScreen />, ALL_ROLES)} />
+              <Route path="help-faq" element={guard(<HelpFaqManagement />, ALL_ROLES)} />
+              <Route path="faqs" element={<Navigate to="/admin/help-faq" replace />} />
+              <Route path="helps" element={<Navigate to="/admin/help-faq" replace />} />
+              <Route path="about" element={guard(<AboutScreen />, ALL_ROLES)} />
 
-            {/* Task Management Routes - OPTION 1: Nested under /admin */}
-            {/* 
-            <Route path="/admin" element={
-              <ProtectedRoute allowedRoles={['superadmin', 'admin', 'hr']}>
-                <Layout /> 
-              </ProtectedRoute>
-            }>
-              <Route path="tasks" element={<TaskManagement />} />
-              <Route path="tasks/create" element={<TaskForm />} />
-              <Route path="tasks/:id" element={<TaskDetail />} />
-              <Route path="tasks/edit/:id" element={<TaskForm />} />
+              {/* ── Misc ─────────────────────────────────────── */}
+              <Route path="awards" element={guard(<AwardScreen />, FEEDBACK_ROLES)} />
             </Route>
-            */}
 
-            {/* Task Management Routes - OPTION 2: Separate routes (Recommended) */}
+            {/* ── Root-level redirect when authenticated ─────── */}
             <Route
-              path="/admin/tasks"
-              element={
-                <ProtectedRoute allowedRoles={['superadmin', 'admin', 'hr']}>
-                  <TaskManagement />
-                </ProtectedRoute>
-              }
+              path="/dashboard"
+              element={<Navigate to="/admin/dashboard" replace />}
             />
 
-            <Route
-              path="/admin/tasks/create"
-              element={
-                <ProtectedRoute allowedRoles={['superadmin', 'admin', 'hr']}>
-                  <TaskForm />
-                </ProtectedRoute>
-              }
-            />
-
-            <Route
-              path="/admin/tasks/:id"
-              element={
-                <ProtectedRoute allowedRoles={['superadmin', 'admin', 'hr']}>
-                  <TaskDetail />
-                </ProtectedRoute>
-              }
-            />
-
-            <Route
-              path="/admin/tasks/edit/:id"
-              element={
-                <ProtectedRoute allowedRoles={['superadmin', 'admin', 'hr']}>
-                  <TaskForm />
-                </ProtectedRoute>
-              }
-            />
-
-            <Route
-              path="/admin/leaves"
-              element={
-                <ProtectedRoute allowedRoles={['superadmin', 'admin', 'hr']}>
-                  <AdminLeavesScreen />
-                </ProtectedRoute>
-              }
-            />
-
-            <Route
-              path="/admin/combooff"
-              element={
-                <ProtectedRoute allowedRoles={['superadmin', 'admin', 'hr']}>
-                  <ComboOffReviewScreen />
-                </ProtectedRoute>
-              }
-            />
-
-            <Route
-              path="/admin/badges"
-              element={
-                <ProtectedRoute allowedRoles={['superadmin', 'admin', 'hr']}>
-                  <BadgeManagement />
-                </ProtectedRoute>
-              }
-            />
-
-            <Route
-              path="/admin/attendence-today"
-              element={
-                <ProtectedRoute allowedRoles={['superadmin', 'admin', 'hr']}>
-                  <AttendancePage />
-                </ProtectedRoute>
-              }
-            />
-
-            <Route
-              path="/admin/attendence-all"
-              element={
-                <ProtectedRoute allowedRoles={['superadmin', 'admin', 'hr']}>
-                  <AllDayAttendance />
-                </ProtectedRoute>
-              }
-            />
-
-            <Route
-              path="/employee-attendance/:employeeId"
-              element={
-                <ProtectedRoute allowedRoles={['superadmin', 'admin', 'hr']}>
-                  <EmployeeAttendanceDetail />
-                </ProtectedRoute>
-              }
-            />
-
-            <Route
-              path="/admin/announcements"
-              element={
-                <ProtectedRoute allowedRoles={['superadmin', 'admin', 'hr']}>
-                  <Announcements />
-                </ProtectedRoute>
-              }
-            />
-
-            <Route
-              path="/admin/awards"
-              element={
-                <ProtectedRoute allowedRoles={['superadmin', 'admin', 'hr']}>
-                  <AwardScreen />
-                </ProtectedRoute>
-              }
-            />
-
-            <Route
-              path="/admin/faqs"
-              element={
-                <ProtectedRoute allowedRoles={['superadmin', 'admin', 'hr']}>
-                  <FaqPage />
-                </ProtectedRoute>
-              }
-            />
-
-            <Route
-              path="/admin/helps"
-              element={
-                <ProtectedRoute allowedRoles={['superadmin', 'admin', 'hr']}>
-                  <HelpPage />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/admin/payroll"
-              element={
-                <ProtectedRoute allowedRoles={['superadmin', 'admin', 'hr']}>
-                  <HRPayroll />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/admin/expenses"
-              element={
-                <ProtectedRoute allowedRoles={['superadmin', 'admin', 'hr']}>
-                  <ExpenseManagementScreen />
-                </ProtectedRoute>
-              }
-            />
-            <Route
-              path="/admin/about"
-              element={
-                <ProtectedRoute allowedRoles={['superadmin', 'admin', 'hr']}>
-                  <AboutScreen />
-                </ProtectedRoute>
-              }
-            />
-            {/* Default redirect after login */}
-            <Route 
-              path="/" 
-              element={<Navigate to="/admin/dashboard" replace />} 
-            />
-
-            {/* Catch-all route for 404 */}
-            <Route
-              path="*"
-              element={
-                <div style={{ padding: '50px', textAlign: 'center' }}>
-                  <h1>404 - Page Not Found</h1>
-                  <p>The page you're looking for doesn't exist.</p>
-                  <a href="/admin/dashboard">Go to Dashboard</a>
-                </div>
-              }
-            />
+            {/* ── 404 ─────────────────────────────────────────── */}
+            <Route path="*" element={<NotFound />} />
           </Routes>
         </AdminProvider>
       </ThemeProvider>

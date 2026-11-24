@@ -1,16 +1,16 @@
 // src/components/ChatAttachmentViewer.jsx
 import React, { useState, useEffect, useRef } from 'react';
 
-const ChatAttachmentViewer = ({ attachment, onClose, isDarkMode }) => {
+const ChatAttachmentViewer = ({ attachment, onClose }) => {
     const [isZoomed, setIsZoomed] = useState(false);
     const modalRef = useRef(null);
 
     const themeColors = {
-        background: isDarkMode ? "#0f172a" : "#f8f9fa",
-        cardBg: isDarkMode ? "#1e293b" : "white",
-        textPrimary: isDarkMode ? "#e2e8f0" : "#1e293b",
-        textSecondary: isDarkMode ? "#94a3b8" : "#64748b",
-        border: isDarkMode ? "#334155" : "#e2e8f0"
+        background: "#f8f9fa",
+        cardBg: "white",
+        textPrimary: "#1e293b",
+        textSecondary: "#64748b",
+        border: "#e2e8f0"
     };
 
     const isImage = attachment.type === 'image' || attachment.mimeType?.startsWith('image/');
@@ -118,7 +118,7 @@ const ChatAttachmentViewer = ({ attachment, onClose, isDarkMode }) => {
                                 onClick={() => setIsZoomed(!isZoomed)}
                                 style={{
                                     padding: '8px 12px',
-                                    background: isDarkMode ? '#374151' : '#f3f4f6',
+                                    background: '#f3f4f6',
                                     border: 'none',
                                     borderRadius: '6px',
                                     cursor: 'pointer',

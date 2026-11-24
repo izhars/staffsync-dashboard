@@ -1,183 +1,135 @@
-// src/components/Departments/DepartmentManager.js
+// src/admin/screen/DepartmentManager.js
 import React, { useState, useEffect, useContext } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
-  Box,
-  Typography,
-  Stack,
-  Button,
-  TextField,
-  Select,
-  FormControl,
-  InputLabel,
-  MenuItem,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  Alert,
-  CircularProgress,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  IconButton,
-  Chip,
-  Card,
-  CardContent,
-  Paper,
-  Fade,
-  Slide,
-  Zoom,
-  alpha,
-  styled,
-  Grid
+  Box, Typography, Stack, Button, TextField, Select, FormControl, InputLabel, MenuItem,
+  Dialog, DialogTitle, DialogContent, DialogActions, Alert, CircularProgress,
+  Table, TableBody, TableCell, TableContainer, TableHead, TableRow, IconButton, Chip,
+  Card, CardContent, Paper, Grid, Tooltip,
 } from '@mui/material';
 import {
-  Add as AddIcon,
-  Edit as EditIcon,
-  Delete as DeleteIcon,
-  Business as BusinessIcon,
-  Groups as GroupsIcon,
-  Code as CodeIcon,
-  Description as DescriptionIcon,
-  Person as PersonIcon,
-  Refresh as RefreshIcon,
-  Search as SearchIcon,
-  FilterList as FilterIcon
+  Add as AddIcon, Edit as EditIcon, Delete as DeleteIcon, Business as BusinessIcon,
+  Groups as GroupsIcon, Code as CodeIcon, Description as DescriptionIcon,
+  Refresh as RefreshIcon, Search as SearchIcon, CheckCircle as CheckCircleIcon,
+  Cancel as CancelIcon, Visibility as VisibilityIcon, SwapHoriz as SwapHorizIcon,
+  LocationOn as LocationOnIcon, Email as EmailIcon, AttachMoney as AttachMoneyIcon,
 } from '@mui/icons-material';
-import Sidebar from '../component/Sidebar';
-import Navbar from '../component/Navbar';
 import { AdminContext } from '../context/AdminContext';
-import { DepartmentsApi } from '../api';
-import { useTheme } from '../context/ThemeContext';
+import { DepartmentsApi, EmployeesApi } from '../api';
+import { COLORS, PAGE_BG, CARD_BG, PRIMARY, font, mono } from '../designSystem';
 
-// Enhanced Styled Components with null-safe styling
-const GradientCard = styled(Card)(({ theme }) => ({
-  background: `linear-gradient(135deg, ${alpha(theme?.palette?.primary?.main || '#1976d2', 0.1)} 0%, ${alpha(theme?.palette?.secondary?.main || '#dc004e', 0.1)} 100%)`,
-  backdropFilter: 'blur(10px)',
-  border: `1px solid ${alpha(theme?.palette?.primary?.main || '#1976d2', 0.2)}`,
-  borderRadius: '16px',
-  boxShadow: '0 8px 32px rgba(0, 0, 0, 0.1)',
-  transition: 'all 0.3s ease-in-out',
-  '&:hover': {
-    transform: 'translateY(-4px)',
-    boxShadow: '0 12px 48px rgba(0, 0, 0, 0.15)',
-  },
-}));
+// ─── Design tokens (flat/minimal, matches shared design system) ────
+const T = {
+  bg: PAGE_BG,
+  card: CARD_BG,
+  cardSoft: '#f9fafb',
+  textPrimary: '#1a1d29',
+  textSecondary: '#6b7280',
+  textMuted: '#9ca3af',
+  border: '#e5e7eb',
+  borderSoft: '#f3f4f6',
+  primary: PRIMARY,
+  hover: '#f9fafb',
+};
 
-const StyledTableContainer = styled(TableContainer)(({ theme }) => ({
+const cardSx = {
   borderRadius: '12px',
-  overflow: 'hidden',
-  marginBottom: theme?.spacing?.(3) || '24px',
-  background: `linear-gradient(145deg, ${alpha(theme?.palette?.background?.paper || '#ffffff', 0.9)} 0%, ${alpha(theme?.palette?.background?.paper || '#ffffff', 0.7)} 100%)`,
-  backdropFilter: 'blur(10px)',
-}));
+  background: T.card,
+  border: `0.5px solid ${T.borderSoft}`,
+  boxShadow: 'none',
+  backgroundImage: 'none',
+};
 
-const ActionButton = styled(Button)(({ theme }) => ({
-  borderRadius: '10px',
-  padding: '8px 16px',
+const btnGhostSx = {
+  borderRadius: '8px',
+  padding: '6px 14px',
+  fontWeight: 500,
+  textTransform: 'none',
+  fontSize: 12.5,
+  boxShadow: 'none',
+  color: T.textPrimary,
+  border: `0.5px solid ${T.border}`,
+  background: '#fff',
+  '&:hover': { background: T.cardSoft, boxShadow: 'none', borderColor: T.border },
+};
+
+const btnPrimarySx = {
+  borderRadius: '8px',
+  padding: '6px 16px',
   fontWeight: 600,
   textTransform: 'none',
-  transition: 'all 0.2s ease-in-out',
-  '&:hover': {
-    transform: 'translateY(-2px)',
-  },
-}));
+  fontSize: 12.5,
+  boxShadow: 'none',
+  background: T.primary,
+  color: '#fff',
+  '&:hover': { background: '#0C447C', boxShadow: 'none' },
+};
 
-const StatCard = styled(Card)(({ theme, color = 'primary' }) => {
-  const colorTheme = theme?.palette?.[color] || { main: '#1976d2', light: '#42a5f5' };
-  
-  return {
-    padding: theme?.spacing?.(2.5) || '20px',
-    borderRadius: '16px',
-    background: `linear-gradient(135deg, ${alpha(colorTheme.main, 0.15)} 0%, ${alpha(colorTheme.light, 0.1)} 100%)`,
-    border: `1px solid ${alpha(colorTheme.main, 0.2)}`,
-    position: 'relative',
-    overflow: 'hidden',
-    '&::before': {
-      content: '""',
-      position: 'absolute',
-      top: 0,
-      left: 0,
-      right: 0,
-      height: '4px',
-      background: `linear-gradient(90deg, ${colorTheme.main}, ${colorTheme.light})`,
-    },
-  };
+const fieldSx = {
+  '& .MuiOutlinedInput-root': {
+    borderRadius: '8px',
+    color: T.textPrimary,
+    fontSize: 13,
+    '& fieldset': { borderColor: T.border, borderWidth: '0.5px' },
+    '&:hover fieldset': { borderColor: T.primary },
+    '&.Mui-focused fieldset': { borderColor: T.primary },
+  },
+  '& .MuiInputLabel-root': { color: T.textSecondary, fontSize: 13 },
+};
+
+const badgeSx = (tone) => ({
+  borderRadius: '6px',
+  fontWeight: 500,
+  fontSize: 10.5,
+  height: 22,
+  background: tone.bg,
+  color: tone.text,
+  border: `0.5px solid ${tone.border}`,
+  '& .MuiChip-icon': { color: tone.text, marginLeft: '6px' },
 });
 
 const DepartmentManager = () => {
-  // UI states
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [mounted, setMounted] = useState(false);
-  
-  // Get theme from context with safe defaults
-  const { isDarkMode = false } = useTheme() || {};
+  const navigate = useNavigate();
   const { admin, loading: adminLoading = false } = useContext(AdminContext) || {};
 
-  // Department states
   const [departments, setDepartments] = useState([]);
   const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [editingDepartment, setEditingDepartment] = useState(null);
   const [formData, setFormData] = useState({
     name: '',
     code: '',
     description: '',
-    head: ''
+    head: '',
+    location: 'Main Office',
+    contactEmail: '',
+    budget: 0,
   });
   const [searchTerm, setSearchTerm] = useState('');
-  const [stats, setStats] = useState({
-    total: 0,
-    active: 0,
-    inactive: 0
-  });
+  const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'active' | 'inactive'
+  const [stats, setStats] = useState({ total: 0, active: 0, inactive: 0, totalStaff: 0 });
 
-  // Enhanced Theme configuration with safe defaults
-  const themeColors = {
-    background: isDarkMode ? "#0f172a" : "#f8fafc",
-    cardBg: isDarkMode ? "#1e293b" : "#ffffff",
-    textPrimary: isDarkMode ? "#f1f5f9" : "#1e293b",
-    textSecondary: isDarkMode ? "#94a3b8" : "#64748b",
-    border: isDarkMode ? "#334155" : "#e2e8f0",
-    accent: isDarkMode ? "#3b82f6" : "#2563eb",
-    hoverBg: isDarkMode ? "rgba(255, 255, 255, 0.08)" : "rgba(0, 0, 0, 0.04)",
-    gradient: isDarkMode 
-      ? "linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #334155 100%)"
-      : "linear-gradient(135deg, #f8fafc 0%, #ffffff 50%, #f1f5f9 100%)",
-  };
+  // Transfer modal states
+  const [transferModalOpen, setTransferModalOpen] = useState(false);
+  const [transferSourceDept, setTransferSourceDept] = useState(null);
+  const [transferTargetId, setTransferTargetId] = useState('');
+  const [transferring, setTransferring] = useState(false);
 
-  const sidebarWidth = sidebarCollapsed ? "80px" : "280px";
-
-  // Set mounted state to prevent SSR issues
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  // Fetch all departments
   const fetchDepartments = async () => {
     if (!admin) return;
-    
     setLoading(true);
     setError('');
     try {
-      const response = await DepartmentsApi.getAll(true);
+      const response = await DepartmentsApi.getAll('all');
       const depts = response?.departments || [];
       setDepartments(depts);
-      
-      // Calculate statistics
-      const active = depts.filter(dept => dept.isActive).length;
-      const inactive = depts.filter(dept => !dept.isActive).length;
-      
-      setStats({
-        total: depts.length,
-        active,
-        inactive
-      });
+      const active = depts.filter((d) => d.isActive).length;
+      const inactive = depts.filter((d) => !d.isActive).length;
+      const totalStaff = depts.reduce((sum, d) => sum + (d.employeeCount || 0), 0);
+      setStats({ total: depts.length, active, inactive, totalStaff });
     } catch (err) {
       setError(err?.message || 'Failed to fetch departments');
     } finally {
@@ -185,33 +137,31 @@ const DepartmentManager = () => {
     }
   };
 
-  // Fetch employees for department head assignment
   const fetchEmployees = async () => {
     try {
-      // You'll need to implement this API endpoint
-      // const response = await EmployeesApi.getAll();
-      // setEmployees(response.employees || []);
+      const res = await EmployeesApi.getAllEmployees();
+      if (res?.success && Array.isArray(res.employees)) {
+        setEmployees(res.employees);
+      }
     } catch (err) {
-      console.error('Failed to fetch employees:', err);
+      console.error('Failed to fetch employees for department head dropdown:', err);
     }
   };
 
-  // Create new department
   const handleCreate = async (e) => {
     e.preventDefault();
     setLoading(true);
     setError('');
-
+    setSuccessMsg('');
     try {
       const response = await DepartmentsApi.create(formData);
-
-      // Access nested department data safely
       if (response?.data?.department) {
-        setDepartments(prev => [...prev, response.data.department]);
+        setSuccessMsg('Department created successfully');
         resetForm();
         setShowForm(false);
+        fetchDepartments();
       } else {
-        setError('Invalid response from server');
+        setError(response?.message || 'Failed to create department');
       }
     } catch (err) {
       setError(err?.message || 'Failed to create department');
@@ -220,25 +170,22 @@ const DepartmentManager = () => {
     }
   };
 
-  // Update department
   const handleUpdate = async (e) => {
     e.preventDefault();
     if (!editingDepartment) return;
-
     setLoading(true);
     setError('');
-
+    setSuccessMsg('');
     try {
       const response = await DepartmentsApi.update(editingDepartment._id, formData);
       if (response?.data?.department) {
-        setDepartments(prev => prev.map(dept =>
-          dept._id === editingDepartment._id ? response.data.department : dept
-        ));
+        setSuccessMsg('Department updated successfully');
         resetForm();
         setEditingDepartment(null);
         setShowForm(false);
+        fetchDepartments();
       } else {
-        setError('Invalid response from server');
+        setError(response?.message || 'Failed to update department');
       }
     } catch (err) {
       setError(err?.message || 'Failed to update department');
@@ -247,16 +194,19 @@ const DepartmentManager = () => {
     }
   };
 
-  // Delete department
   const handleDelete = async (id) => {
     if (!window.confirm('Are you sure you want to delete this department? This action cannot be undone.')) return;
-
     setLoading(true);
     setError('');
-
+    setSuccessMsg('');
     try {
-      await DepartmentsApi.delete(id);
-      setDepartments(prev => prev.filter(dept => dept._id !== id));
+      const res = await DepartmentsApi.delete(id);
+      if (res?.success) {
+        setSuccessMsg('Department deleted successfully');
+        fetchDepartments();
+      } else {
+        setError(res?.message || 'Failed to delete department');
+      }
     } catch (err) {
       setError(err?.message || 'Failed to delete department');
     } finally {
@@ -264,20 +214,16 @@ const DepartmentManager = () => {
     }
   };
 
-  // Toggle department active/inactive status
   const handleToggleStatus = async (deptId) => {
     setLoading(true);
     setError('');
     try {
       const response = await DepartmentsApi.toggleStatus(deptId);
       if (response?.data?.department) {
-        setDepartments(prev =>
-          prev.map(dept =>
-            dept._id === deptId ? response.data.department : dept
-          )
-        );
+        setSuccessMsg(response?.message || 'Status updated');
+        fetchDepartments();
       } else {
-        setError('Failed to toggle status');
+        setError(response?.message || 'Failed to toggle status');
       }
     } catch (err) {
       setError(err?.message || 'Failed to change department status');
@@ -286,695 +232,714 @@ const DepartmentManager = () => {
     }
   };
 
-  // Edit department
+  const openTransferModal = (dept) => {
+    setTransferSourceDept(dept);
+    setTransferTargetId('');
+    setTransferModalOpen(true);
+  };
+
+  const handleTransfer = async () => {
+    if (!transferSourceDept || !transferTargetId) return;
+    setTransferring(true);
+    setError('');
+    try {
+      const res = await DepartmentsApi.transferEmployees(transferSourceDept._id, transferTargetId);
+      if (res?.success) {
+        setSuccessMsg(res.message || 'Employees transferred successfully');
+        setTransferModalOpen(false);
+        fetchDepartments();
+      } else {
+        setError(res?.message || 'Failed to transfer employees');
+      }
+    } catch (err) {
+      setError(err?.message || 'Error transferring employees');
+    } finally {
+      setTransferring(false);
+    }
+  };
+
   const handleEdit = (department) => {
     if (!department) return;
-    
     setEditingDepartment(department);
     setFormData({
       name: department.name || '',
       code: department.code || '',
       description: department.description || '',
-      head: department.head?._id || ''
+      head: department.head?._id || '',
+      location: department.location || 'Main Office',
+      contactEmail: department.contactEmail || '',
+      budget: department.budget || 0,
     });
     setShowForm(true);
   };
 
-  // Reset form
   const resetForm = () => {
     setFormData({
       name: '',
       code: '',
       description: '',
-      head: ''
+      head: '',
+      location: 'Main Office',
+      contactEmail: '',
+      budget: 0,
     });
     setEditingDepartment(null);
   };
 
-  const handleMenuToggle = () => {
-    setSidebarCollapsed(prev => !prev);
-  };
-
-  // Handle form input changes
   const handleInputChange = (e) => {
     const { name, value } = e.target;
-    setFormData(prev => ({
-      ...prev,
-      [name]: value
-    }));
+    setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  // Filter departments based on search
-  const filteredDepartments = departments.filter(dept =>
-    dept?.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    dept?.code?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    dept?.description?.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredDepartments = departments.filter((dept) => {
+    const matchesSearch =
+      dept?.name?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      dept?.code?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      dept?.description?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      dept?.location?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (dept?.head && `${dept.head.firstName} ${dept.head.lastName}`.toLowerCase().includes(searchTerm.toLowerCase()));
 
-  // Load data on component mount
+    if (!matchesSearch) return false;
+
+    if (statusFilter === 'active') return dept.isActive;
+    if (statusFilter === 'inactive') return !dept.isActive;
+    return true;
+  });
+
   useEffect(() => {
-    if (admin && mounted) {
+    if (admin) {
       fetchDepartments();
       fetchEmployees();
     }
-  }, [admin, mounted]);
+  }, [admin]);
 
-  // Don't render until mounted to prevent SSR issues
-  if (!mounted) {
-    return (
-      <Box
-        sx={{
-          height: '100vh',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          background: themeColors.background,
-        }}
-      >
-        <CircularProgress size={40} />
-      </Box>
-    );
-  }
+  useEffect(() => {
+    if (!successMsg) return;
+    const timer = setTimeout(() => setSuccessMsg(''), 3500);
+    return () => clearTimeout(timer);
+  }, [successMsg]);
 
-  // Loading / Unauthorized states
   if (adminLoading) {
     return (
-      <Box
-        sx={{
-          height: '100vh',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          background: themeColors.background,
-        }}
-      >
-        <CircularProgress size={40} />
+      <Box sx={{ height: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: T.bg }}>
+        <CircularProgress size={28} sx={{ color: T.primary }} />
       </Box>
     );
   }
 
   if (!admin) {
     return (
-      <Box
-        sx={{
-          height: '100vh',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          background: themeColors.background,
-          color: themeColors.textPrimary,
-        }}
-      >
-        <Typography variant="h6">You are not authorized to access this page.</Typography>
+      <Box sx={{ height: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: T.bg, color: T.textPrimary }}>
+        <Typography sx={{ fontSize: 14, fontFamily: font }}>You are not authorized to access this page.</Typography>
       </Box>
     );
   }
 
   return (
-    <Box sx={{
-      display: "flex",
-      height: "100vh",
-      background: themeColors.background
-    }}>
-      <Sidebar
-        isCollapsed={sidebarCollapsed}
-        onToggle={handleMenuToggle}
-        isDarkMode={isDarkMode}
-      />
-
-      <Box sx={{
-        flex: 1,
-        display: "flex",
-        flexDirection: "column",
-        marginLeft: sidebarWidth,
-        background: themeColors.background,
-        minWidth: 0 // Prevents overflow issues
-      }}>
-        <Navbar
-          onMenuClick={handleMenuToggle}
-          isCollapsed={sidebarCollapsed}
-          isDarkMode={isDarkMode}
-          admin={admin}
-        />
-
-        {/* Main content */}
+    <Box sx={{ minHeight: '100vh', background: T.bg, fontFamily: font }}>
+      {/* ── Sticky Top Bar ── */}
+      <Box sx={{ position: 'sticky', top: 0, zIndex: 10, background: T.bg, padding: '12px 12px 0' }}>
         <Box
-          component="main"
           sx={{
-            flex: 1,
-            overflow: 'auto',
-            padding: '24px',
-            paddingTop: '94px',
-            transition: 'all 0.3s ease',
+            background: T.card,
+            border: `0.5px solid ${T.borderSoft}`,
+            borderRadius: '14px',
+            boxShadow: '0 1px 3px rgba(15,23,42,0.04), 0 8px 24px rgba(15,23,42,0.04)',
           }}
         >
-          {/* Enhanced Header */}
-          <Fade in timeout={800}>
-            <Box sx={{ mb: 4 }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-                <BusinessIcon sx={{ 
-                  fontSize: 32, 
-                  color: themeColors.accent, 
-                  mr: 2,
-                  background: `linear-gradient(135deg, ${themeColors.accent}, #8b5cf6)`,
-                  borderRadius: '12px',
-                  p: 1
-                }} />
+          <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ padding: '12px 18px' }}>
+            <Stack direction="row" alignItems="center" spacing={1.25}>
+              <Box sx={{ width: 32, height: 32, borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: COLORS.blue.bg }}>
+                <BusinessIcon sx={{ fontSize: 18, color: COLORS.blue.text }} />
+              </Box>
+              <Box>
+                <Typography sx={{ fontSize: 15, fontWeight: 700, color: T.textPrimary }}>Department Management</Typography>
+                <Typography sx={{ fontSize: 12, color: T.textMuted }}>Structure company units, assign leadership, and manage employee allocations</Typography>
+              </Box>
+            </Stack>
+
+            <Stack direction="row" spacing={1}>
+              <Button
+                variant="contained"
+                startIcon={<AddIcon sx={{ fontSize: 16 }} />}
+                onClick={() => { resetForm(); setShowForm(true); }}
+                sx={btnPrimarySx}
+              >
+                Add Department
+              </Button>
+            </Stack>
+          </Stack>
+        </Box>
+      </Box>
+
+      <Box component="main" sx={{ padding: '20px 12px 48px' }}>
+        {/* Stats Grid */}
+        <Grid container spacing={2} sx={{ mb: 3 }}>
+          <Grid item xs={12} sm={6} md={3}>
+            <Card sx={{ ...cardSx, padding: '16px 18px' }}>
+              <Stack direction="row" alignItems="center" spacing={1.75}>
+                <Box sx={{ width: 40, height: 40, borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: COLORS.blue.bg }}>
+                  <BusinessIcon sx={{ fontSize: 20, color: COLORS.blue.text }} />
+                </Box>
                 <Box>
-                  <Typography variant="h4" sx={{ 
-                    fontWeight: 800,
-                    background: `linear-gradient(135deg, ${themeColors.textPrimary}, ${themeColors.accent})`,
-                    backgroundClip: 'text',
-                    WebkitBackgroundClip: 'text',
-                    WebkitTextFillColor: 'transparent',
-                    mb: 0.5
-                  }}>
-                    Department Management
-                  </Typography>
-                  <Typography variant="h6" sx={{ 
-                    color: themeColors.textSecondary,
-                    fontWeight: 400
-                  }}>
-                    Manage and organize your company departments
-                  </Typography>
+                  <Typography sx={{ fontSize: 22, fontWeight: 700, color: T.textPrimary, fontFamily: mono, lineHeight: 1 }}>{stats.total}</Typography>
+                  <Typography sx={{ fontSize: 12, color: T.textMuted, mt: 0.4 }}>Total Departments</Typography>
                 </Box>
-              </Box>
+              </Stack>
+            </Card>
+          </Grid>
 
-              {/* Statistics Cards */}
-              <Slide in timeout={1000} direction="up">
-                <Grid container spacing={3} sx={{ mb: 4 }}>
-                  <Grid item xs={12} sm={4}>
-                    <StatCard color="primary">
-                      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                        <Box>
-                          <Typography variant="h4" sx={{ fontWeight: 700, color: themeColors.textPrimary }}>
-                            {stats.total}
-                          </Typography>
-                          <Typography variant="body2" sx={{ color: themeColors.textSecondary, fontWeight: 600 }}>
-                            Total Departments
-                          </Typography>
-                        </Box>
-                        <BusinessIcon sx={{ 
-                          fontSize: 40, 
-                          color: 'primary.main',
-                          opacity: 0.8
-                        }} />
-                      </Box>
-                    </StatCard>
-                  </Grid>
-                  <Grid item xs={12} sm={4}>
-                    <StatCard color="success">
-                      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                        <Box>
-                          <Typography variant="h4" sx={{ fontWeight: 700, color: themeColors.textPrimary }}>
-                            {stats.active}
-                          </Typography>
-                          <Typography variant="body2" sx={{ color: themeColors.textSecondary, fontWeight: 600 }}>
-                            Active Departments
-                          </Typography>
-                        </Box>
-                        <GroupsIcon sx={{ 
-                          fontSize: 40, 
-                          color: 'success.main',
-                          opacity: 0.8
-                        }} />
-                      </Box>
-                    </StatCard>
-                  </Grid>
-                  <Grid item xs={12} sm={4}>
-                    <StatCard color="warning">
-                      <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                        <Box>
-                          <Typography variant="h4" sx={{ fontWeight: 700, color: themeColors.textPrimary }}>
-                            {stats.inactive}
-                          </Typography>
-                          <Typography variant="body2" sx={{ color: themeColors.textSecondary, fontWeight: 600 }}>
-                            Inactive Departments
-                          </Typography>
-                        </Box>
-                        <BusinessIcon sx={{ 
-                          fontSize: 40, 
-                          color: 'warning.main',
-                          opacity: 0.8
-                        }} />
-                      </Box>
-                    </StatCard>
-                  </Grid>
-                </Grid>
-              </Slide>
-            </Box>
-          </Fade>
+          <Grid item xs={12} sm={6} md={3}>
+            <Card sx={{ ...cardSx, padding: '16px 18px' }}>
+              <Stack direction="row" alignItems="center" spacing={1.75}>
+                <Box sx={{ width: 40, height: 40, borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: COLORS.green.bg }}>
+                  <CheckCircleIcon sx={{ fontSize: 20, color: COLORS.green.text }} />
+                </Box>
+                <Box>
+                  <Typography sx={{ fontSize: 22, fontWeight: 700, color: T.textPrimary, fontFamily: mono, lineHeight: 1 }}>{stats.active}</Typography>
+                  <Typography sx={{ fontSize: 12, color: T.textMuted, mt: 0.4 }}>Active Units</Typography>
+                </Box>
+              </Stack>
+            </Card>
+          </Grid>
 
-          {/* Action Buttons Section */}
-          <GradientCard sx={{ mb: 3 }}>
-            <CardContent>
-              <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
-                <Typography variant="h6" sx={{ 
-                  fontWeight: 600,
-                  color: themeColors.textPrimary,
-                  display: 'flex',
-                  alignItems: 'center'
-                }}>
-                  <FilterIcon sx={{ mr: 1 }} />
-                  Quick Actions
-                </Typography>
-                
-                <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-                  <ActionButton
-                    variant="contained"
-                    color="success"
-                    startIcon={<AddIcon />}
-                    onClick={() => setShowForm(true)}
-                  >
-                    Add Department
-                  </ActionButton>
-                  
-                  <ActionButton
-                    variant="outlined"
-                    startIcon={<RefreshIcon />}
-                    onClick={fetchDepartments}
-                    disabled={loading}
-                  >
-                    Refresh
-                  </ActionButton>
+          <Grid item xs={12} sm={6} md={3}>
+            <Card sx={{ ...cardSx, padding: '16px 18px' }}>
+              <Stack direction="row" alignItems="center" spacing={1.75}>
+                <Box sx={{ width: 40, height: 40, borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: COLORS.amber.bg }}>
+                  <CancelIcon sx={{ fontSize: 20, color: COLORS.amber.text }} />
+                </Box>
+                <Box>
+                  <Typography sx={{ fontSize: 22, fontWeight: 700, color: T.textPrimary, fontFamily: mono, lineHeight: 1 }}>{stats.inactive}</Typography>
+                  <Typography sx={{ fontSize: 12, color: T.textMuted, mt: 0.4 }}>Inactive Units</Typography>
+                </Box>
+              </Stack>
+            </Card>
+          </Grid>
+
+          <Grid item xs={12} sm={6} md={3}>
+            <Card sx={{ ...cardSx, padding: '16px 18px' }}>
+              <Stack direction="row" alignItems="center" spacing={1.75}>
+                <Box sx={{ width: 40, height: 40, borderRadius: '10px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: COLORS.purple.bg }}>
+                  <GroupsIcon sx={{ fontSize: 20, color: COLORS.purple.text }} />
+                </Box>
+                <Box>
+                  <Typography sx={{ fontSize: 22, fontWeight: 700, color: T.textPrimary, fontFamily: mono, lineHeight: 1 }}>{stats.totalStaff}</Typography>
+                  <Typography sx={{ fontSize: 12, color: T.textMuted, mt: 0.4 }}>Assigned Staff</Typography>
+                </Box>
+              </Stack>
+            </Card>
+          </Grid>
+        </Grid>
+
+        {/* Toolbar & Filters */}
+        <Card sx={{ ...cardSx, mb: 2 }}>
+          <CardContent sx={{ padding: '14px 18px !important' }}>
+            <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} alignItems={{ xs: 'stretch', md: 'center' }} justifyContent="space-between">
+              <Stack direction="row" spacing={1} alignItems="center" sx={{ flex: 1 }}>
+                <TextField
+                  size="small"
+                  placeholder="Search by name, code, leader, or location..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  InputProps={{ startAdornment: <SearchIcon sx={{ mr: 1, color: T.textMuted, fontSize: 17 }} /> }}
+                  sx={{ ...fieldSx, flex: 1, maxWidth: 380 }}
+                />
+
+                {/* Status Filter Tabs */}
+                <Stack direction="row" spacing={0.5} sx={{ background: T.cardSoft, p: 0.5, borderRadius: '8px', border: `0.5px solid ${T.borderSoft}` }}>
+                  {[
+                    { id: 'all', label: 'All' },
+                    { id: 'active', label: 'Active' },
+                    { id: 'inactive', label: 'Inactive' },
+                  ].map((tab) => (
+                    <Button
+                      key={tab.id}
+                      size="small"
+                      onClick={() => setStatusFilter(tab.id)}
+                      sx={{
+                        fontSize: 12,
+                        textTransform: 'none',
+                        px: 1.5,
+                        py: 0.4,
+                        borderRadius: '6px',
+                        fontWeight: statusFilter === tab.id ? 600 : 500,
+                        background: statusFilter === tab.id ? '#fff' : 'transparent',
+                        color: statusFilter === tab.id ? T.primary : T.textSecondary,
+                        boxShadow: statusFilter === tab.id ? '0 1px 2px rgba(0,0,0,0.06)' : 'none',
+                        '&:hover': { background: statusFilter === tab.id ? '#fff' : 'rgba(0,0,0,0.03)' },
+                      }}
+                    >
+                      {tab.label}
+                    </Button>
+                  ))}
                 </Stack>
+              </Stack>
+
+              <Stack direction="row" spacing={1}>
+                <Button variant="outlined" startIcon={<RefreshIcon sx={{ fontSize: 15 }} />} onClick={fetchDepartments} disabled={loading} sx={btnGhostSx}>
+                  Refresh
+                </Button>
+              </Stack>
+            </Stack>
+          </CardContent>
+        </Card>
+
+        {/* Alerts */}
+        {error && (
+          <Alert severity="error" onClose={() => setError('')} sx={{ mb: 2, borderRadius: '8px', background: COLORS.red.bg, color: COLORS.red.text, border: `0.5px solid ${COLORS.red.border}`, fontSize: 13, '& .MuiAlert-icon': { color: COLORS.red.text } }}>
+            {error}
+          </Alert>
+        )}
+        {successMsg && (
+          <Alert severity="success" onClose={() => setSuccessMsg('')} sx={{ mb: 2, borderRadius: '8px', background: COLORS.green.bg, color: COLORS.green.text, border: `0.5px solid ${COLORS.green.border}`, fontSize: 13, '& .MuiAlert-icon': { color: COLORS.green.text } }}>
+            {successMsg}
+          </Alert>
+        )}
+
+        {/* Departments Table */}
+        <Card sx={cardSx}>
+          <CardContent sx={{ padding: '18px !important' }}>
+            {loading ? (
+              <Box display="flex" justifyContent="center" alignItems="center" py={6}>
+                <CircularProgress size={28} sx={{ color: T.primary }} />
               </Box>
-            </CardContent>
-          </GradientCard>
-
-          {/* Search and Filters */}
-          <GradientCard sx={{ mb: 3 }}>
-            <CardContent>
-              <Typography variant="h6" sx={{ 
-                mb: 3, 
-                fontWeight: 600,
-                color: themeColors.textPrimary,
-                display: 'flex',
-                alignItems: 'center'
-              }}>
-                <SearchIcon sx={{ mr: 1 }} />
-                Search & Filter
-              </Typography>
-              
-              <TextField
-                fullWidth
-                placeholder="Search departments by name, code, or description..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                InputProps={{
-                  startAdornment: <SearchIcon sx={{ mr: 1, color: themeColors.textSecondary }} />,
-                  sx: { borderRadius: '8px' }
-                }}
-                sx={{
-                  '& .MuiOutlinedInput-root': {
-                    color: themeColors.textPrimary,
-                    '& fieldset': { borderColor: themeColors.border },
-                    '&:hover fieldset': { borderColor: themeColors.accent },
-                    '&.Mui-focused fieldset': { borderColor: themeColors.accent },
-                  },
-                }}
-              />
-            </CardContent>
-          </GradientCard>
-
-          {/* Error Alert */}
-          {error && (
-            <Alert 
-              severity="error" 
-              sx={{ 
-                mb: 3, 
-                borderRadius: '12px',
-                '& .MuiAlert-message': {
-                  color: themeColors.textPrimary,
-                }
-              }}
-              onClose={() => setError('')}
-            >
-              {error}
-            </Alert>
-          )}
-
-          {/* Enhanced Departments Table */}
-          <GradientCard>
-            <CardContent>
-              {loading ? (
-                <Box display="flex" justifyContent="center" alignItems="center" py={8}>
-                  <CircularProgress size={40} />
-                </Box>
-              ) : (
-                <>
-                  {filteredDepartments.length === 0 ? (
-                    <Box sx={{ textAlign: 'center', py: 8 }}>
-                      <BusinessIcon sx={{ fontSize: 64, color: themeColors.textSecondary, mb: 2, opacity: 0.5 }} />
-                      <Typography variant="h6" sx={{ color: themeColors.textPrimary, mb: 1 }}>
-                        No Departments Found
-                      </Typography>
-                      <Typography variant="body2" sx={{ color: themeColors.textSecondary, mb: 3 }}>
-                        {searchTerm ? 'No departments match your search criteria.' : 'Get started by creating your first department.'}
-                      </Typography>
-                      <ActionButton
-                        variant="contained"
-                        startIcon={<AddIcon />}
-                        onClick={() => setShowForm(true)}
-                      >
-                        Create Department
-                      </ActionButton>
-                    </Box>
-                  ) : (
-                    <>
-                      <StyledTableContainer component={Paper}>
-                        <Table>
-                          <TableHead>
-                            <TableRow>
-                              <TableCell sx={{ 
-                                color: themeColors.textPrimary, 
-                                fontWeight: 'bold',
-                                fontSize: '0.95rem',
-                                py: 2
-                              }}>Department</TableCell>
-                              <TableCell sx={{ 
-                                color: themeColors.textPrimary, 
-                                fontWeight: 'bold',
-                                fontSize: '0.95rem',
-                                py: 2
-                              }}>Code</TableCell>
-                              <TableCell sx={{ 
-                                color: themeColors.textPrimary, 
-                                fontWeight: 'bold',
-                                fontSize: '0.95rem',
-                                py: 2
-                              }}>Description</TableCell>
-                              <TableCell sx={{ 
-                                color: themeColors.textPrimary, 
-                                fontWeight: 'bold',
-                                fontSize: '0.95rem',
-                                py: 2
-                              }}>Employees</TableCell>
-                              <TableCell sx={{ 
-                                color: themeColors.textPrimary, 
-                                fontWeight: 'bold',
-                                fontSize: '0.95rem',
-                                py: 2
-                              }}>Status</TableCell>
-                              <TableCell align="right" sx={{ 
-                                color: themeColors.textPrimary, 
-                                fontWeight: 'bold',
-                                fontSize: '0.95rem',
-                                py: 2
-                              }}>Actions</TableCell>
-                            </TableRow>
-                          </TableHead>
-                          <TableBody>
-                            {filteredDepartments.map((department) => (
-                              <TableRow
-                                key={department?._id || Math.random()}
-                                hover
-                                sx={{
-                                  '&:hover': {
-                                    backgroundColor: themeColors.hoverBg,
-                                  },
-                                  '& td': {
-                                    py: 2,
-                                    borderBottom: `1px solid ${themeColors.border}`,
-                                  }
-                                }}
-                              >
-                                <TableCell sx={{ 
-                                  color: themeColors.textPrimary,
-                                  fontWeight: 500
-                                }}>
-                                  <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                                    <BusinessIcon sx={{ 
-                                      mr: 1, 
-                                      fontSize: 20,
-                                      color: themeColors.accent
-                                    }} />
-                                    {department?.name || 'N/A'}
-                                  </Box>
-                                </TableCell>
-                                <TableCell sx={{ color: themeColors.textPrimary }}>
-                                  <Chip
-                                    icon={<CodeIcon />}
-                                    label={department?.code || 'N/A'}
-                                    variant="outlined"
-                                    size="small"
-                                    sx={{ borderRadius: '6px' }}
-                                  />
-                                </TableCell>
-                                <TableCell sx={{ color: themeColors.textPrimary }}>
-                                  <Typography variant="body2" sx={{ maxWidth: 200 }}>
-                                    {department?.description || '—'}
-                                  </Typography>
-                                </TableCell>
-                                <TableCell>
-                                  <Chip
-                                    icon={<GroupsIcon />}
-                                    label={department?.employeeCount || 0}
-                                    color="primary"
-                                    size="small"
-                                    sx={{ 
-                                      borderRadius: '6px',
-                                      fontWeight: 600
-                                    }}
-                                  />
-                                </TableCell>
-                                <TableCell>
-                                  <Chip
-                                    label={department?.isActive ? 'Active' : 'Inactive'}
-                                    color={department?.isActive ? 'success' : 'error'}
-                                    size="small"
-                                    onClick={() => department?._id && handleToggleStatus(department._id)}
-                                    sx={{ 
-                                      borderRadius: '6px',
-                                      fontWeight: 600,
-                                      cursor: 'pointer',
-                                      '&:hover': {
-                                        opacity: 0.8
-                                      }
-                                    }}
-                                  />
-                                </TableCell>
-                                <TableCell align="right">
-                                  <Stack direction="row" spacing={1} justifyContent="flex-end">
-                                    <IconButton
-                                      color="primary"
-                                      onClick={() => handleEdit(department)}
-                                      size="small"
-                                      sx={{
-                                        background: alpha('#1976d2', 0.1),
-                                        '&:hover': {
-                                          background: alpha('#1976d2', 0.2),
-                                        }
-                                      }}
-                                    >
-                                      <EditIcon fontSize="small" />
-                                    </IconButton>
-                                    <IconButton
-                                      color="error"
-                                      onClick={() => department?._id && handleDelete(department._id)}
-                                      size="small"
-                                      sx={{
-                                        background: alpha('#d32f2f', 0.1),
-                                        '&:hover': {
-                                          background: alpha('#d32f2f', 0.2),
-                                        }
-                                      }}
-                                    >
-                                      <DeleteIcon fontSize="small" />
-                                    </IconButton>
-                                  </Stack>
-                                </TableCell>
-                              </TableRow>
-                            ))}
-                          </TableBody>
-                        </Table>
-                      </StyledTableContainer>
-
-                      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 2 }}>
-                        <Typography variant="body2" sx={{ color: themeColors.textSecondary }}>
-                          Showing {filteredDepartments.length} of {departments.length} departments
-                        </Typography>
-                        {searchTerm && (
-                          <Button
-                            onClick={() => setSearchTerm('')}
-                            sx={{ color: themeColors.accent }}
+            ) : filteredDepartments.length === 0 ? (
+              <Box sx={{ textAlign: 'center', py: 6 }}>
+                <BusinessIcon sx={{ fontSize: 40, color: '#d1d5db', mb: 1.5 }} />
+                <Typography sx={{ fontSize: 13.5, color: T.textPrimary, mb: 0.5, fontWeight: 600 }}>
+                  {searchTerm || statusFilter !== 'all' ? 'No matching departments' : 'No departments yet'}
+                </Typography>
+                <Typography sx={{ fontSize: 12.5, color: T.textMuted, mb: 2.5 }}>
+                  {searchTerm || statusFilter !== 'all' ? 'Try adjusting your search or filters.' : 'Get started by creating your first department.'}
+                </Typography>
+                {!searchTerm && statusFilter === 'all' && (
+                  <Button variant="contained" startIcon={<AddIcon sx={{ fontSize: 16 }} />} onClick={() => setShowForm(true)} sx={btnPrimarySx}>
+                    Create department
+                  </Button>
+                )}
+              </Box>
+            ) : (
+              <>
+                <TableContainer component={Paper} elevation={0} sx={{ borderRadius: '10px', border: `0.5px solid ${T.borderSoft}`, background: 'transparent', overflow: 'hidden' }}>
+                  <Table>
+                    <TableHead>
+                      <TableRow sx={{ background: T.cardSoft }}>
+                        {['Department', 'Code', 'Head of Department', 'Location', 'Staff Count', 'Status', 'Actions'].map((h, i) => (
+                          <TableCell
+                            key={i}
+                            align={i === 6 ? 'right' : 'left'}
+                            sx={{ color: T.textMuted, fontWeight: 600, fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.06em', borderBottom: `0.5px solid ${T.borderSoft}`, py: 1.5 }}
                           >
-                            Clear Search
-                          </Button>
-                        )}
-                      </Box>
-                    </>
-                  )}
-                </>
-              )}
-            </CardContent>
-          </GradientCard>
+                            {h}
+                          </TableCell>
+                        ))}
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {filteredDepartments.map((dept) => (
+                        <TableRow
+                          key={dept._id}
+                          hover
+                          sx={{
+                            '&:hover': { backgroundColor: T.hover },
+                            '& td': { borderBottom: `0.5px solid ${T.borderSoft}`, py: 1.5, color: T.textPrimary },
+                            '&:last-child td': { borderBottom: 'none' },
+                          }}
+                        >
+                          {/* Department Name & Description */}
+                          <TableCell>
+                            <Stack
+                              direction="row"
+                              alignItems="center"
+                              spacing={1.25}
+                              sx={{ cursor: 'pointer' }}
+                              onClick={() => navigate(`/admin/department/${dept._id}`)}
+                            >
+                              <Box sx={{ width: 34, height: 34, borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: COLORS.blue.bg, flexShrink: 0 }}>
+                                <BusinessIcon sx={{ fontSize: 17, color: COLORS.blue.text }} />
+                              </Box>
+                              <Box>
+                                <Typography sx={{ fontWeight: 600, fontSize: 13.5, color: T.primary, '&:hover': { textDecoration: 'underline' } }}>
+                                  {dept.name || 'N/A'}
+                                </Typography>
+                                {dept.description && (
+                                  <Typography sx={{ fontSize: 11.5, color: T.textMuted, maxWidth: 220, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                    {dept.description}
+                                  </Typography>
+                                )}
+                              </Box>
+                            </Stack>
+                          </TableCell>
 
-          {/* Enhanced Department Form Modal */}
-          <Dialog
-            open={showForm}
-            onClose={() => {
-              setShowForm(false);
-              resetForm();
-            }}
-            maxWidth="sm"
-            fullWidth
-            PaperProps={{
-              sx: {
-                borderRadius: '16px',
-                background: themeColors.cardBg,
-                backgroundImage: 'none',
-              }
-            }}
-          >
-            <DialogTitle sx={{ 
-              color: themeColors.textPrimary,
-              fontWeight: 700,
-              fontSize: '1.25rem',
-              borderBottom: `1px solid ${themeColors.border}`,
-              pb: 2,
-              display: 'flex',
-              alignItems: 'center',
-              gap: 1
-            }}>
-              {editingDepartment ? (
-                <>
-                  <EditIcon color="primary" />
-                  Edit Department
-                </>
-              ) : (
-                <>
-                  <AddIcon color="success" />
-                  Add New Department
-                </>
-              )}
-            </DialogTitle>
-            <DialogContent sx={{ mt: 2 }}>
-              <Stack spacing={3}>
+                          {/* Code */}
+                          <TableCell>
+                            <Chip icon={<CodeIcon sx={{ fontSize: 13 }} />} label={dept.code || '—'} size="small" sx={{ ...badgeSx(COLORS.blue), fontFamily: mono }} />
+                          </TableCell>
+
+                          {/* Department Head */}
+                          <TableCell>
+                            {dept.head ? (
+                              <Stack direction="row" alignItems="center" spacing={1}>
+                                <Box
+                                  sx={{
+                                    width: 28,
+                                    height: 28,
+                                    borderRadius: '50%',
+                                    background: COLORS.purple.bg,
+                                    color: COLORS.purple.text,
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    fontWeight: 700,
+                                    fontSize: 11,
+                                    fontFamily: mono,
+                                  }}
+                                >
+                                  {dept.head.firstName?.[0] || 'H'}
+                                </Box>
+                                <Box>
+                                  <Typography sx={{ fontSize: 12.5, fontWeight: 600, color: T.textPrimary }}>
+                                    {dept.head.firstName} {dept.head.lastName}
+                                  </Typography>
+                                  {dept.head.designation && (
+                                    <Typography sx={{ fontSize: 11, color: T.textMuted }}>
+                                      {dept.head.designation}
+                                    </Typography>
+                                  )}
+                                </Box>
+                              </Stack>
+                            ) : (
+                              <Chip label="Unassigned" size="small" sx={{ ...badgeSx(COLORS.slate), fontSize: 10 }} />
+                            )}
+                          </TableCell>
+
+                          {/* Location */}
+                          <TableCell>
+                            <Stack direction="row" alignItems="center" spacing={0.5}>
+                              <LocationOnIcon sx={{ fontSize: 14, color: T.textMuted }} />
+                              <Typography sx={{ fontSize: 12.5, color: T.textSecondary }}>
+                                {dept.location || 'Main Office'}
+                              </Typography>
+                            </Stack>
+                          </TableCell>
+
+                          {/* Staff Count */}
+                          <TableCell>
+                            <Stack direction="row" alignItems="center" spacing={0.75}>
+                              <GroupsIcon sx={{ fontSize: 15, color: T.textMuted }} />
+                              <Typography sx={{ fontWeight: 600, fontSize: 13, fontFamily: mono }}>
+                                {dept.employeeCount || 0}
+                              </Typography>
+                              {dept.activeEmployeeCount !== undefined && dept.activeEmployeeCount !== dept.employeeCount && (
+                                <Typography sx={{ fontSize: 11, color: T.textMuted }}>
+                                  ({dept.activeEmployeeCount} active)
+                                </Typography>
+                              )}
+                            </Stack>
+                          </TableCell>
+
+                          {/* Status */}
+                          <TableCell>
+                            <Chip
+                              label={dept.isActive ? 'Active' : 'Inactive'}
+                              size="small"
+                              onClick={() => dept._id && handleToggleStatus(dept._id)}
+                              sx={{ ...badgeSx(dept.isActive ? COLORS.green : COLORS.red), cursor: 'pointer' }}
+                            />
+                          </TableCell>
+
+                          {/* Actions */}
+                          <TableCell align="right">
+                            <Stack direction="row" spacing={0.5} justifyContent="flex-end">
+                              <Tooltip title="View department roster">
+                                <IconButton
+                                  size="small"
+                                  onClick={() => navigate(`/admin/department/${dept._id}`)}
+                                  sx={{ background: T.cardSoft, color: T.textSecondary, width: 28, height: 28, borderRadius: '7px', '&:hover': { background: T.primary, color: '#fff' } }}
+                                >
+                                  <VisibilityIcon sx={{ fontSize: 14 }} />
+                                </IconButton>
+                              </Tooltip>
+
+                              {dept.employeeCount > 0 && (
+                                <Tooltip title="Transfer employees to another department">
+                                  <IconButton
+                                    size="small"
+                                    onClick={() => openTransferModal(dept)}
+                                    sx={{ background: COLORS.amber.bg, color: COLORS.amber.text, width: 28, height: 28, borderRadius: '7px', '&:hover': { background: COLORS.amber.text, color: '#fff' } }}
+                                  >
+                                    <SwapHorizIcon sx={{ fontSize: 14 }} />
+                                  </IconButton>
+                                </Tooltip>
+                              )}
+
+                              <Tooltip title="Edit department">
+                                <IconButton
+                                  size="small"
+                                  onClick={() => handleEdit(dept)}
+                                  sx={{ background: COLORS.blue.bg, color: COLORS.blue.text, width: 28, height: 28, borderRadius: '7px', '&:hover': { background: COLORS.blue.text, color: '#fff' } }}
+                                >
+                                  <EditIcon sx={{ fontSize: 14 }} />
+                                </IconButton>
+                              </Tooltip>
+
+                              <Tooltip title={dept.employeeCount > 0 ? "Transfer staff before deleting" : "Delete department"}>
+                                <span>
+                                  <IconButton
+                                    size="small"
+                                    disabled={dept.employeeCount > 0}
+                                    onClick={() => dept._id && handleDelete(dept._id)}
+                                    sx={{
+                                      background: dept.employeeCount > 0 ? T.borderSoft : COLORS.red.bg,
+                                      color: dept.employeeCount > 0 ? T.textMuted : COLORS.red.text,
+                                      width: 28,
+                                      height: 28,
+                                      borderRadius: '7px',
+                                      '&:hover': { background: COLORS.red.text, color: '#fff' },
+                                    }}
+                                  >
+                                    <DeleteIcon sx={{ fontSize: 14 }} />
+                                  </IconButton>
+                                </span>
+                              </Tooltip>
+                            </Stack>
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+
+                <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mt: 2 }}>
+                  <Typography sx={{ color: T.textMuted, fontSize: 12.5 }}>
+                    Showing <strong style={{ color: T.textSecondary }}>{filteredDepartments.length}</strong> of {departments.length} departments
+                  </Typography>
+                  {searchTerm && (
+                    <Button size="small" onClick={() => setSearchTerm('')} sx={{ color: T.primary, textTransform: 'none', fontWeight: 600, fontSize: 12.5 }}>
+                      Clear search
+                    </Button>
+                  )}
+                </Stack>
+              </>
+            )}
+          </CardContent>
+        </Card>
+      </Box>
+
+      {/* ── Create / Edit Department Dialog ── */}
+      <Dialog
+        open={showForm}
+        onClose={() => { setShowForm(false); resetForm(); }}
+        maxWidth="sm"
+        fullWidth
+        PaperProps={{ sx: { borderRadius: '14px', background: T.card, border: `0.5px solid ${T.borderSoft}`, boxShadow: '0 16px 32px rgba(15,23,42,0.12)' } }}
+      >
+        <DialogTitle sx={{ color: T.textPrimary, fontWeight: 700, fontSize: 16, borderBottom: `0.5px solid ${T.borderSoft}`, pb: 2, display: 'flex', alignItems: 'center', gap: 1.25 }}>
+          <Box sx={{ width: 32, height: 32, borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: editingDepartment ? COLORS.blue.bg : COLORS.green.bg }}>
+            {editingDepartment ? <EditIcon sx={{ fontSize: 16, color: COLORS.blue.text }} /> : <AddIcon sx={{ fontSize: 16, color: COLORS.green.text }} />}
+          </Box>
+          {editingDepartment ? 'Edit Department' : 'Add New Department'}
+        </DialogTitle>
+
+        <DialogContent sx={{ mt: 2 }}>
+          <Stack spacing={2.25}>
+            <Grid container spacing={2}>
+              <Grid item xs={12} sm={8}>
                 <TextField
                   fullWidth
+                  size="small"
                   label="Department Name"
                   name="name"
                   value={formData.name}
                   onChange={handleInputChange}
                   required
-                  InputProps={{
-                    startAdornment: <BusinessIcon sx={{ mr: 1, color: themeColors.textSecondary }} />,
-                  }}
-                  sx={{
-                    '& .MuiOutlinedInput-root': {
-                      borderRadius: '8px',
-                      color: themeColors.textPrimary,
-                      '& fieldset': { borderColor: themeColors.border },
-                      '&:hover fieldset': { borderColor: themeColors.accent },
-                      '&.Mui-focused fieldset': { borderColor: themeColors.accent },
-                    },
-                    '& .MuiInputLabel-root': { color: themeColors.textSecondary },
-                  }}
+                  placeholder="e.g. ENGINEERING"
+                  InputProps={{ startAdornment: <BusinessIcon sx={{ mr: 1, color: T.textMuted, fontSize: 17 }} /> }}
+                  sx={fieldSx}
                 />
-
+              </Grid>
+              <Grid item xs={12} sm={4}>
                 <TextField
                   fullWidth
-                  label="Department Code"
+                  size="small"
+                  label="Code"
                   name="code"
                   value={formData.code}
                   onChange={handleInputChange}
                   required
-                  InputProps={{
-                    startAdornment: <CodeIcon sx={{ mr: 1, color: themeColors.textSecondary }} />,
-                  }}
-                  sx={{
-                    '& .MuiOutlinedInput-root': {
-                      borderRadius: '8px',
-                      color: themeColors.textPrimary,
-                      '& fieldset': { borderColor: themeColors.border },
-                      '&:hover fieldset': { borderColor: themeColors.accent },
-                      '&.Mui-focused fieldset': { borderColor: themeColors.accent },
-                    },
-                    '& .MuiInputLabel-root': { color: themeColors.textSecondary },
-                  }}
+                  placeholder="ENG"
+                  InputProps={{ startAdornment: <CodeIcon sx={{ mr: 1, color: T.textMuted, fontSize: 17 }} /> }}
+                  sx={fieldSx}
                 />
+              </Grid>
+            </Grid>
 
+            <TextField
+              fullWidth
+              size="small"
+              label="Description"
+              name="description"
+              value={formData.description}
+              onChange={handleInputChange}
+              multiline
+              rows={2.5}
+              placeholder="What does this department specialize in?"
+              InputProps={{ startAdornment: <DescriptionIcon sx={{ mr: 1, color: T.textMuted, fontSize: 17, alignSelf: 'flex-start', mt: 1.25 }} /> }}
+              sx={fieldSx}
+            />
+
+            <FormControl fullWidth size="small">
+              <InputLabel sx={{ color: T.textSecondary, fontSize: 13 }}>Department Head</InputLabel>
+              <Select
+                name="head"
+                value={formData.head}
+                onChange={handleInputChange}
+                label="Department Head"
+                sx={{
+                  borderRadius: '8px', color: T.textPrimary, fontSize: 13,
+                  '& .MuiOutlinedInput-notchedOutline': { borderColor: T.border, borderWidth: '0.5px' },
+                  '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: T.primary },
+                  '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: T.primary },
+                }}
+              >
+                <MenuItem value="">Unassigned (None)</MenuItem>
+                {employees.map((emp) => (
+                  <MenuItem key={emp._id} value={emp._id}>
+                    {emp.firstName} {emp.lastName} {emp.designation ? `(${emp.designation})` : ''}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+
+            <Grid container spacing={2}>
+              <Grid item xs={12} sm={6}>
                 <TextField
                   fullWidth
-                  label="Description"
-                  name="description"
-                  value={formData.description}
+                  size="small"
+                  label="Location / Branch"
+                  name="location"
+                  value={formData.location}
                   onChange={handleInputChange}
-                  multiline
-                  rows={3}
-                  InputProps={{
-                    startAdornment: <DescriptionIcon sx={{ 
-                      mr: 1, 
-                      color: themeColors.textSecondary,
-                      alignSelf: 'flex-start',
-                      mt: 1
-                    }} />,
-                  }}
-                  sx={{
-                    '& .MuiOutlinedInput-root': {
-                      borderRadius: '8px',
-                      color: themeColors.textPrimary,
-                      '& fieldset': { borderColor: themeColors.border },
-                      '&:hover fieldset': { borderColor: themeColors.accent },
-                      '&.Mui-focused fieldset': { borderColor: themeColors.accent },
-                    },
-                    '& .MuiInputLabel-root': { color: themeColors.textSecondary },
-                  }}
+                  placeholder="e.g. Headquarters, Floor 3"
+                  InputProps={{ startAdornment: <LocationOnIcon sx={{ mr: 1, color: T.textMuted, fontSize: 17 }} /> }}
+                  sx={fieldSx}
                 />
+              </Grid>
+              <Grid item xs={12} sm={6}>
+                <TextField
+                  fullWidth
+                  size="small"
+                  label="Contact Email"
+                  name="contactEmail"
+                  value={formData.contactEmail}
+                  onChange={handleInputChange}
+                  placeholder="dept@company.com"
+                  InputProps={{ startAdornment: <EmailIcon sx={{ mr: 1, color: T.textMuted, fontSize: 17 }} /> }}
+                  sx={fieldSx}
+                />
+              </Grid>
+            </Grid>
 
-                <FormControl fullWidth>
-                  <InputLabel sx={{ color: themeColors.textSecondary }}>
-                    Department Head
-                  </InputLabel>
-                  <Select
-                    name="head"
-                    value={formData.head}
-                    onChange={handleInputChange}
-                    sx={{
-                      borderRadius: '8px',
-                      color: themeColors.textPrimary,
-                      '& .MuiOutlinedInput-notchedOutline': { borderColor: themeColors.border },
-                      '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: themeColors.accent },
-                      '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: themeColors.accent },
-                    }}
-                  >
-                    <MenuItem value="">Select Department Head</MenuItem>
-                    {employees.map(emp => (
-                      <MenuItem key={emp._id} value={emp._id}>
-                        {emp.firstName} {emp.lastName}
+            <TextField
+              fullWidth
+              size="small"
+              type="number"
+              label="Annual Budget ($)"
+              name="budget"
+              value={formData.budget}
+              onChange={handleInputChange}
+              InputProps={{ startAdornment: <AttachMoneyIcon sx={{ mr: 1, color: T.textMuted, fontSize: 17 }} /> }}
+              sx={fieldSx}
+            />
+          </Stack>
+        </DialogContent>
+
+        <DialogActions sx={{ p: 2.25, borderTop: `0.5px solid ${T.borderSoft}`, gap: 1 }}>
+          <Button onClick={() => { setShowForm(false); resetForm(); }} sx={{ color: T.textSecondary, borderRadius: '8px', px: 2.5, textTransform: 'none', fontWeight: 500, fontSize: 12.5 }}>
+            Cancel
+          </Button>
+          <Button
+            onClick={editingDepartment ? handleUpdate : handleCreate}
+            variant="contained"
+            disabled={loading}
+            startIcon={loading ? <CircularProgress size={13} sx={{ color: '#fff' }} /> : null}
+            sx={{ ...btnPrimarySx, minWidth: 150 }}
+          >
+            {loading ? 'Saving...' : editingDepartment ? 'Update Department' : 'Create Department'}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* ── Bulk Transfer Employees Dialog ── */}
+      <Dialog
+        open={transferModalOpen}
+        onClose={() => setTransferModalOpen(false)}
+        maxWidth="xs"
+        fullWidth
+        PaperProps={{ sx: { borderRadius: '14px', background: T.card, border: `0.5px solid ${T.borderSoft}` } }}
+      >
+        <DialogTitle sx={{ color: T.textPrimary, fontWeight: 700, fontSize: 16, borderBottom: `0.5px solid ${T.borderSoft}`, pb: 2, display: 'flex', alignItems: 'center', gap: 1.25 }}>
+          <Box sx={{ width: 32, height: 32, borderRadius: '8px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: COLORS.amber.bg }}>
+            <SwapHorizIcon sx={{ fontSize: 16, color: COLORS.amber.text }} />
+          </Box>
+          Transfer Employees
+        </DialogTitle>
+
+        <DialogContent sx={{ mt: 2 }}>
+          {transferSourceDept && (
+            <Stack spacing={2}>
+              <Box sx={{ p: 1.75, borderRadius: '8px', background: T.cardSoft, border: `0.5px solid ${T.borderSoft}` }}>
+                <Typography sx={{ fontSize: 12, color: T.textMuted }}>Transferring from:</Typography>
+                <Typography sx={{ fontSize: 14, fontWeight: 600, color: T.textPrimary, mt: 0.25 }}>
+                  {transferSourceDept.name} ({transferSourceDept.code})
+                </Typography>
+                <Typography sx={{ fontSize: 12, color: T.textSecondary, mt: 0.5 }}>
+                  Affects <strong>{transferSourceDept.employeeCount || 0}</strong> assigned employee(s).
+                </Typography>
+              </Box>
+
+              <FormControl fullWidth size="small">
+                <InputLabel sx={{ color: T.textSecondary, fontSize: 13 }}>Destination Department</InputLabel>
+                <Select
+                  value={transferTargetId}
+                  onChange={(e) => setTransferTargetId(e.target.value)}
+                  label="Destination Department"
+                  sx={{
+                    borderRadius: '8px', color: T.textPrimary, fontSize: 13,
+                    '& .MuiOutlinedInput-notchedOutline': { borderColor: T.border, borderWidth: '0.5px' },
+                    '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: T.primary },
+                    '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: T.primary },
+                  }}
+                >
+                  {departments
+                    .filter((d) => d.isActive && d._id !== transferSourceDept._id)
+                    .map((d) => (
+                      <MenuItem key={d._id} value={d._id}>
+                        {d.name} ({d.code})
                       </MenuItem>
                     ))}
-                  </Select>
-                </FormControl>
-              </Stack>
-            </DialogContent>
-            <DialogActions sx={{ p: 3, borderTop: `1px solid ${themeColors.border}` }}>
-              <Button
-                onClick={() => {
-                  setShowForm(false);
-                  resetForm();
-                }}
-                sx={{ 
-                  color: themeColors.textSecondary,
-                  borderRadius: '8px',
-                  px: 3
-                }}
-              >
-                Cancel
-              </Button>
-              <ActionButton 
-                onClick={editingDepartment ? handleUpdate : handleCreate}
-                variant="contained"
-                disabled={loading}
-                startIcon={loading ? <CircularProgress size={16} /> : null}
-              >
-                {loading ? 'Saving...' : (editingDepartment ? 'Update Department' : 'Create Department')}
-              </ActionButton>
-            </DialogActions>
-          </Dialog>
-        </Box>
-      </Box>
+                </Select>
+              </FormControl>
+            </Stack>
+          )}
+        </DialogContent>
+
+        <DialogActions sx={{ p: 2, borderTop: `0.5px solid ${T.borderSoft}`, gap: 1 }}>
+          <Button onClick={() => setTransferModalOpen(false)} sx={{ color: T.textSecondary, borderRadius: '8px', textTransform: 'none', fontSize: 12.5 }}>
+            Cancel
+          </Button>
+          <Button
+            onClick={handleTransfer}
+            variant="contained"
+            disabled={!transferTargetId || transferring}
+            startIcon={transferring ? <CircularProgress size={13} sx={{ color: '#fff' }} /> : <SwapHorizIcon sx={{ fontSize: 15 }} />}
+            sx={{ ...btnPrimarySx, background: COLORS.amber.text, '&:hover': { background: '#92400e' } }}
+          >
+            {transferring ? 'Transferring...' : 'Transfer Staff'}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   );
 };

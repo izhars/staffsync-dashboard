@@ -1,141 +1,99 @@
+// src/pages/AdminLeavesScreen.js
 import React, { useEffect, useState, useCallback, useMemo, useContext } from "react";
-import {
-  Box,
-  Card,
-  Typography,
-  Button,
-  Chip,
-  CircularProgress,
-  Tabs,
-  Tab,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  TextField,
-  Table,
-  TableHead,
-  TableBody,
-  TableRow,
-  TableCell,
-  TableContainer,
-  InputAdornment,
-  Alert,
-  Tooltip,
-  IconButton,
-  Menu,
-  MenuItem,
-  Paper,
-  Grid,
-  Fade,
-  Zoom,
-  useMediaQuery,
-} from "@mui/material";
-import {
-  CheckCircle,
-  Cancel,
-  HourglassEmpty,
-  Search,
-  GetApp,
-  Refresh,
-  Info,
-  MoreVert,
-  Block,
-  Event,
-  Person,
-  AccessTime,
-  FilterList,
-  Download,
-  Visibility,
-  Event as EventIcon,
-} from "@mui/icons-material";
 import { toast } from "react-toastify";
-import { useTheme } from '@mui/material/styles';
 import LeavesApi from "../api/LeavesApi";
-import Sidebar from "../component/Sidebar";
-import Navbar from "../component/Navbar";
 import { AdminContext } from "../context/AdminContext";
-import { useTheme as useCustomTheme } from '../context/ThemeContext';
+import {
+  GlobalStyles, Card, Badge, IconChip, Spinner, ProgressBar,
+  PAGE_BG, CARD_BG, PRIMARY, COLORS, font, mono,
+  btnGhost, btnPrimary, inputStyle, selectStyle,
+} from "../designSystem";
 
-// Constants
+// ─── Inline SVG Icons ────────────────────────────────────────────────────────
+const Icon = ({ d, size = 16, color = "currentColor", style }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
+    stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"
+    style={{ flexShrink: 0, ...style }}>
+    {Array.isArray(d) ? d.map((p, i) => <path key={i} d={p} />) : <path d={d} />}
+  </svg>
+);
+
+const Icons = {
+  calendar: "M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z",
+  clock: ["M12 2a10 10 0 100 20 10 10 0 000-20z", "M12 6v6l4 2"],
+  check: "M20 6L9 17l-5-5",
+  cancel: "M18 6L6 18M6 6l12 12",
+  block: ["M12 2a10 10 0 100 20 10 10 0 000-20z", "M4.93 4.93l14.14 14.14"],
+  search: "M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z",
+  download: ["M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4", "M7 10l5 5 5-5", "M12 15V3"],
+  refresh: ["M23 4v6h-6", "M1 20v-6h6", "M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"],
+  info: ["M12 2a10 10 0 100 20 10 10 0 000-20z", "M12 16v-4", "M12 8h.01"],
+  moreVert: ["M12 13a1 1 0 100-2 1 1 0 000 2z", "M12 6a1 1 0 100-2 1 1 0 000 2z", "M12 20a1 1 0 100-2 1 1 0 000 2z"],
+  person: ["M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2", "M12 11a4 4 0 100-8 4 4 0 000 8z"],
+  eye: ["M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z", "M12 15a3 3 0 100-6 3 3 0 000 6z"],
+  trash: ["M3 6h18", "M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6", "M10 11v6M14 11v6"],
+  warning: ["M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z", "M12 9v4", "M12 17h.01"],
+  mail: ["M4 4h16a2 2 0 012 2v12a2 2 0 01-2 2H4a2 2 0 01-2-2V6a2 2 0 012-2z", "M22 6l-10 7L2 6"],
+  briefcase: ["M4 7h16a2 2 0 012 2v10a2 2 0 01-2 2H4a2 2 0 01-2-2V9a2 2 0 012-2z", "M16 7V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v2"],
+};
+
+// ─── Constants ──────────────────────────────────────────────────────────────
 const TAB_CONFIG = [
-  { label: "Pending", status: "pending", color: "warning", icon: HourglassEmpty },
-  { label: "Approved", status: "approved", color: "success", icon: CheckCircle },
-  { label: "Rejected", status: "rejected", color: "error", icon: Cancel },
-  { label: "Cancelled", status: "cancelled", color: "default", icon: Block },
+  { label: "Pending", status: "pending", tone: "amber", icon: Icons.clock },
+  { label: "Approved", status: "approved", tone: "green", icon: Icons.check },
+  { label: "Rejected", status: "rejected", tone: "red", icon: Icons.cancel },
+  { label: "Cancelled", status: "cancelled", tone: "slate", icon: Icons.block },
 ];
 
 const LEAVE_TYPE_CONFIG = {
-  sick: { label: "Sick Leave", color: "#ff9800", icon: "🏥" },
-  vacation: { label: "Vacation", color: "#4caf50", icon: "🏖️" },
-  personal: { label: "Personal", color: "#2196f3", icon: "👤" },
-  emergency: { label: "Emergency", color: "#f44336", icon: "🚨" },
-  maternity: { label: "Maternity", color: "#9c27b0", icon: "🤰" },
-  paternity: { label: "Paternity", color: "#795548", icon: "👨" },
-  earned: { label: "Earned", color: "#00bcd4", icon: "⭐" },
-  casual: { label: "Casual", color: "#ffc107", icon: "😊" },
+  casual: { label: "Casual Leave", color: "#ffc107", icon: "😊" },
+  combo:  { label: "Combo Off",    color: "#6366f1", icon: "🔁" },
 };
 
-// Custom hook for leave management logic
-const useLeavesManager = (token) => {
-  const [state, setState] = useState({
-    allLeaves: [],
-    loading: true,
-    error: null,
-    filters: {
-      search: "",
-      leaveType: "",
-      duration: "",
-    },
+// ─── Helpers ────────────────────────────────────────────────────────────────
+const formatDate = (dateString) => {
+  if (!dateString) return "N/A";
+  return new Date(dateString).toLocaleDateString('en-IN', {
+    year: 'numeric', month: 'short', day: 'numeric'
   });
+};
 
-  const fetchLeaves = useCallback(async () => {
-    try {
-      setState(prev => ({ ...prev, loading: true, error: null }));
+const getStatusConfig = (status) => {
+  const config = TAB_CONFIG.find(t => t.status === status) || TAB_CONFIG[0];
+  return { tone: config.tone, icon: config.icon, label: config.label };
+};
 
-      const response = await LeavesApi.getAllLeaves();
-      const leavesData = response?.success ? response.leaves : [];
-
-      setState(prev => ({ ...prev, allLeaves: leavesData }));
-      toast.success(`Loaded ${leavesData.length} leave request(s) 📊`);
-    } catch (err) {
-      const errorMessage = err.response?.data?.message || "Failed to fetch leaves";
-      setState(prev => ({ ...prev, error: errorMessage, allLeaves: [] }));
-      toast.error(`${errorMessage} ❌`);
-    } finally {
-      setState(prev => ({ ...prev, loading: false }));
-    }
-  }, []);
-
-  const updateFilter = useCallback((filterKey, value) => {
-    setState(prev => ({
-      ...prev,
-      filters: { ...prev.filters, [filterKey]: value }
-    }));
-  }, []);
-
-  const clearFilters = useCallback(() => {
-    setState(prev => ({ ...prev, filters: { search: "", leaveType: "", duration: "" } }));
-  }, []);
-
-  return {
-    ...state,
-    fetchLeaves,
-    updateFilter,
-    clearFilters,
+const getLeaveTypeConfig = (type) => {
+  return LEAVE_TYPE_CONFIG[type?.toLowerCase()] || {
+    label: type || "Unknown", color: "#9e9e9e", icon: "❓"
   };
 };
 
-// Main Component
-export default function AdminLeavesScreen({ token }) {
-  const { isDarkMode } = useCustomTheme();
-  const { admin } = useContext(AdminContext) || {};
-  const muiTheme = useTheme();
-  const isMobile = useMediaQuery(muiTheme.breakpoints.down('md'));
+const getInitials = (leave) => {
+  const name = leave.employee?.fullName ||
+    `${leave.employee?.firstName || ""} ${leave.employee?.lastName || ""}`.trim();
+  if (!name) return "?";
+  return name.split(" ").map(x => x[0]).join("").toUpperCase().slice(0, 2);
+};
 
-  // State management
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+const getEmployeeName = (leave) =>
+  leave.employee?.fullName ||
+  `${leave.employee?.firstName || ""} ${leave.employee?.lastName || ""}`.trim() ||
+  "N/A";
+
+// ─── Main Component ─────────────────────────────────────────────────────────
+export default function AdminLeavesScreen({ token }) {
+  const { admin, loading: adminLoading } = useContext(AdminContext) || {};
+
+  const [allLeaves, setAllLeaves] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState(null);
   const [tab, setTab] = useState(0);
+  const [search, setSearch] = useState("");
+  const [leaveTypeFilter, setLeaveTypeFilter] = useState("");
+  const [durationFilter, setDurationFilter] = useState("");
+
   const [selectedLeave, setSelectedLeave] = useState(null);
   const [rejectionReason, setRejectionReason] = useState("");
   const [rejectDialogOpen, setRejectDialogOpen] = useState(false);
@@ -145,102 +103,73 @@ export default function AdminLeavesScreen({ token }) {
   const [anchorEl, setAnchorEl] = useState(null);
   const [selectedLeaveForMenu, setSelectedLeaveForMenu] = useState(null);
 
-  // Custom hook for leaves management
-  const {
-    allLeaves,
-    loading,
-    error,
-    filters,
-    fetchLeaves,
-    updateFilter,
-    clearFilters,
-  } = useLeavesManager(token);
-
-  // Theme configuration
-  const themeColors = useMemo(() => ({
-    background: isDarkMode ? "#0f172a" : "#f8f9fa",
-    cardBg: isDarkMode ? "#1e293b" : "white",
-    textPrimary: isDarkMode ? "#e2e8f0" : "#1e293b",
-    textSecondary: isDarkMode ? "#94a3b8" : "#64748b",
-    border: isDarkMode ? "#334155" : "#e2e8f0",
-    accent: isDarkMode ? "#3b82f6" : "#2563eb",
-    hover: isDarkMode ? "#2d3748" : "#f1f5f9",
-  }), [isDarkMode]);
-
-  const sidebarWidth = sidebarCollapsed ? "80px" : "280px";
   const currentTabConfig = TAB_CONFIG[tab];
 
-  // Memoized utilities
-  const formatDate = useCallback((dateString) => {
-    if (!dateString) return "N/A";
-    return new Date(dateString).toLocaleDateString('en-IN', {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric'
-    });
+  // ─── Fetch ────────────────────────────────────────────────────────────────
+  const fetchLeaves = useCallback(async (showToast = false) => {
+    try {
+      setLoading(true);
+      setError(null);
+      const response = await LeavesApi.getAllLeaves();
+      const leavesData = response?.success ? response.leaves : [];
+      setAllLeaves(leavesData);
+      if (showToast) toast.success(`Loaded ${leavesData.length} leave request(s) 📊`);
+    } catch (err) {
+      const errorMessage = err.response?.data?.message || "Failed to fetch leaves";
+      setError(errorMessage);
+      setAllLeaves([]);
+      if (showToast) toast.error(`${errorMessage} ❌`);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  const getStatusConfig = useCallback((status) => {
-    const config = TAB_CONFIG.find(tab => tab.status === status) || TAB_CONFIG[0];
-    return {
-      color: config.color,
-      icon: config.icon,
-      label: config.label,
-    };
-  }, []);
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    await fetchLeaves(false);
+    setTimeout(() => setRefreshing(false), 800);
+  };
 
-  const getLeaveTypeConfig = useCallback((type) => {
-    return LEAVE_TYPE_CONFIG[type?.toLowerCase()] || {
-      label: type || "Unknown",
-      color: "#9e9e9e",
-      icon: "❓"
-    };
-  }, []);
+  useEffect(() => { fetchLeaves(false); }, [fetchLeaves]);
 
-  // Enhanced filtering with multiple criteria
+  // ─── Derived data ─────────────────────────────────────────────────────────
   const filteredLeaves = useMemo(() => {
     if (!Array.isArray(allLeaves)) return [];
-
     return allLeaves.filter((leave) => {
       if (!leave || leave.status !== currentTabConfig.status) return false;
 
-      const matchesSearch = !filters.search ||
-        `${leave.employee?.firstName} ${leave.employee?.lastName}`.toLowerCase().includes(filters.search.toLowerCase()) ||
-        leave.employee?.email?.toLowerCase().includes(filters.search.toLowerCase()) ||
-        leave.leaveType?.toLowerCase().includes(filters.search.toLowerCase()) ||
-        leave.reason?.toLowerCase().includes(filters.search.toLowerCase());
+      const matchesSearch = !search ||
+        `${leave.employee?.firstName} ${leave.employee?.lastName}`.toLowerCase().includes(search.toLowerCase()) ||
+        leave.employee?.email?.toLowerCase().includes(search.toLowerCase()) ||
+        leave.leaveType?.toLowerCase().includes(search.toLowerCase()) ||
+        leave.reason?.toLowerCase().includes(search.toLowerCase());
 
-      const matchesType = !filters.leaveType || leave.leaveType === filters.leaveType;
-      const matchesDuration = !filters.duration || leave.leaveDuration === filters.duration;
+      const matchesType = !leaveTypeFilter || leave.leaveType === leaveTypeFilter;
+      const matchesDuration = !durationFilter || leave.leaveDuration === durationFilter;
 
       return matchesSearch && matchesType && matchesDuration;
     });
-  }, [allLeaves, currentTabConfig.status, filters]);
+  }, [allLeaves, currentTabConfig.status, search, leaveTypeFilter, durationFilter]);
 
-  // Enhanced stats calculation
   const stats = useMemo(() => {
-    const initialStats = TAB_CONFIG.reduce((acc, tab) => {
-      acc[tab.status] = 0;
-      return acc;
-    }, {});
-
+    const initial = TAB_CONFIG.reduce((acc, t) => { acc[t.status] = 0; return acc; }, {});
     return allLeaves.reduce((acc, leave) => {
-      if (leave?.status && acc.hasOwnProperty(leave.status)) {
-        acc[leave.status]++;
-      }
+      if (leave?.status && acc.hasOwnProperty(leave.status)) acc[leave.status]++;
       return acc;
-    }, initialStats);
+    }, initial);
   }, [allLeaves]);
 
-  // Action handlers
+  const hasActiveFilters = search || leaveTypeFilter || durationFilter;
+  const clearFilters = () => { setSearch(""); setLeaveTypeFilter(""); setDurationFilter(""); };
+
+  // ─── Actions ──────────────────────────────────────────────────────────────
   const handleApprove = useCallback(async (leave) => {
     try {
       await LeavesApi.approveLeave(leave._id);
       toast.success("Leave approved successfully ✅");
-      fetchLeaves();
+      fetchLeaves(false);
     } catch (err) {
-      const errorMessage = err.response?.data?.message || "Approval failed";
-      toast.error(`${errorMessage} ❌`);
+      toast.error(`${err.response?.data?.message || "Approval failed"} ❌`);
     }
   }, [fetchLeaves]);
 
@@ -249,17 +178,15 @@ export default function AdminLeavesScreen({ token }) {
       toast.error("Please provide a rejection reason");
       return;
     }
-
     try {
       await LeavesApi.rejectLeave(selectedLeave._id, rejectionReason);
       toast.success("Leave rejected ❌");
       setRejectDialogOpen(false);
       setRejectionReason("");
       setSelectedLeave(null);
-      fetchLeaves();
+      fetchLeaves(false);
     } catch (err) {
-      const errorMessage = err.response?.data?.message || "Rejection failed";
-      toast.error(`${errorMessage} ❌`);
+      toast.error(`${err.response?.data?.message || "Rejection failed"} ❌`);
     }
   }, [selectedLeave, rejectionReason, fetchLeaves]);
 
@@ -270,40 +197,29 @@ export default function AdminLeavesScreen({ token }) {
       setCancelDialogOpen(false);
       setCancellationReason("");
       setSelectedLeave(null);
-      fetchLeaves();
+      fetchLeaves(false);
     } catch (err) {
-      const errorMessage = err.response?.data?.message || "Cancellation failed";
-      toast.error(`${errorMessage} ❌`);
+      toast.error(`${err.response?.data?.message || "Cancellation failed"} ❌`);
     }
   }, [selectedLeave, cancellationReason, fetchLeaves]);
-
-  const handleMenuOpen = useCallback((event, leave) => {
-    setAnchorEl(event.currentTarget);
-    setSelectedLeaveForMenu(leave);
-  }, []);
-
-  const handleMenuClose = useCallback(() => {
-    setAnchorEl(null);
-    setSelectedLeaveForMenu(null);
-  }, []);
 
   const handleViewDetails = useCallback((leave) => {
     setSelectedLeave(leave);
     setDetailDialogOpen(true);
-    handleMenuClose();
-  }, [handleMenuClose]);
+    setAnchorEl(null);
+    setSelectedLeaveForMenu(null);
+  }, []);
 
   const exportLeaves = useCallback(() => {
     if (filteredLeaves.length === 0) {
       toast.error("No data to export");
       return;
     }
-
     try {
       const csvContent = [
         ["Employee Name", "Email", "Employee ID", "Leave Type", "Duration", "Start Date", "End Date", "Total Days", "Reason", "Status", "Applied On"],
         ...filteredLeaves.map(leave => [
-          `"${leave.employee?.fullName || `${leave.employee?.firstName || ''} ${leave.employee?.lastName || ''}`}"`,
+          `"${getEmployeeName(leave)}"`,
           `"${leave.employee?.email || ''}"`,
           `"${leave.employee?.employeeId || ''}"`,
           `"${leave.leaveType || ''}"`,
@@ -326,941 +242,542 @@ export default function AdminLeavesScreen({ token }) {
       a.click();
       document.body.removeChild(a);
       window.URL.revokeObjectURL(url);
-
       toast.success(`Exported ${filteredLeaves.length} records 📥`);
-    } catch (err) {
+    } catch {
       toast.error("Export failed ❌");
     }
-  }, [filteredLeaves, currentTabConfig.status, formatDate]);
+  }, [filteredLeaves, currentTabConfig.status]);
 
-  // Effects
-  useEffect(() => {
-    fetchLeaves();
-  }, [fetchLeaves]);
-
-  // Loading/Unauthorized state
-  if (!admin) {
+  // ─── Guards ───────────────────────────────────────────────────────────────
+  if (adminLoading) {
     return (
-      <Box
-        sx={{
-          height: "100vh",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: themeColors.background,
-          color: themeColors.textPrimary,
-        }}
-      >
-        <Typography variant="h6">You are not authorized to access this page.</Typography>
-      </Box>
+      <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: PAGE_BG }}>
+        <GlobalStyles />
+        <Spinner size={30} />
+      </div>
     );
   }
 
+  if (!admin || !admin.role) {
+    return (
+      <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: PAGE_BG }}>
+        <GlobalStyles />
+        <div style={{ background: CARD_BG, padding: 40, borderRadius: 12, textAlign: "center", border: "0.5px solid #f3f4f6", maxWidth: 340 }}>
+          <IconChip tone="red" size={44}>
+            <Icon d={Icons.warning} size={22} color={COLORS.red.text} />
+          </IconChip>
+          <h2 style={{ margin: "16px 0 6px 0", fontSize: 18, fontWeight: 700, color: "#1a1d29" }}>Access denied</h2>
+          <p style={{ color: "#6b7280", fontSize: 13, margin: 0 }}>You are not authorized to access this page.</p>
+        </div>
+      </div>
+    );
+  }
+
+  // ─── Render ───────────────────────────────────────────────────────────────
   return (
-    <Box sx={{ display: "flex", minHeight: "100vh", backgroundColor: themeColors.background }}>
-      <Sidebar
-        isCollapsed={sidebarCollapsed}
-        onToggle={() => setSidebarCollapsed(prev => !prev)}
-        isDarkMode={isDarkMode}
-      />
+    <div className="ds-root" style={{ minHeight: "100vh", background: PAGE_BG, fontFamily: font }}>
+      <GlobalStyles />
 
-      <Box sx={{
-        flex: 1,
-        display: "flex",
-        flexDirection: "column",
-        marginLeft: { xs: 0, md: sidebarWidth },
-        transition: "margin-left 0.3s ease"
-      }}>
-        <Navbar
-          onMenuClick={() => setSidebarCollapsed(prev => !prev)}
-          isCollapsed={sidebarCollapsed}
-          isDarkMode={isDarkMode}
-          admin={admin}
-        />
+      {/* ── Sticky wrapper — full-width, PAGE_BG so scrolled content is hidden ── */}
+      <div
+        style={{
+          position: 'sticky',
+          top: 0,
+          zIndex: 10,
+          background: PAGE_BG,
+          padding: '12px 12px 0',
+        }}
+      >
+        {/* Inner rounded card */}
+        <div
+          style={{
+            background: CARD_BG,
+            border: '0.5px solid #f3f4f6',
+            borderRadius: 14,
+            boxShadow: '0 1px 3px rgba(15,23,42,0.04), 0 8px 24px rgba(15,23,42,0.04)',
+          }}
+        >
+          <div style={{ padding: '12px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <IconChip tone="blue" size={28}>
+                <Icon d={Icons.calendar} size={14} color={COLORS.blue.text} />
+              </IconChip>
+              <div>
+                <div style={{ fontSize: 15, fontWeight: 600, color: '#1a1d29' }}>Leave management</div>
+                <div style={{ fontSize: 12, color: '#9ca3af' }}>Approve, track, and manage leave requests</div>
+              </div>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <Badge tone="amber" dot>{stats.pending || 0} pending</Badge>
+              <button
+                className="ds-btn-ghost"
+                style={{ ...btnGhost, height: 32, padding: '0 12px', fontSize: 12 }}
+                onClick={handleRefresh}
+                disabled={refreshing || loading}
+              >
+                {refreshing ? <Spinner size={12} /> : <Icon d={Icons.refresh} size={12} />}
+                {refreshing ? "Refreshing…" : "Refresh"}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
 
-        <MainContent
-          themeColors={themeColors}
-          isMobile={isMobile}
-          admin={admin}
-          stats={stats}
-          tab={tab}
-          onTabChange={(e, newValue) => setTab(newValue)}
-          filters={filters}
-          onFilterChange={updateFilter}
-          onClearFilters={clearFilters}
-          searchTerm={filters.search}
-          onSearchChange={(e) => updateFilter('search', e.target.value)}
-          loading={loading}
-          error={error}
-          onRefresh={fetchLeaves}
-          onExport={exportLeaves}
-          filteredLeaves={filteredLeaves}
-          currentTabConfig={currentTabConfig}
-          onApprove={handleApprove}
-          onRejectDialog={setSelectedLeave}
-          onCancelDialog={setSelectedLeave}
-          onMenuOpen={handleMenuOpen}
-          onViewDetails={handleViewDetails}
-          formatDate={formatDate}
-          getStatusConfig={getStatusConfig}
-          getLeaveTypeConfig={getLeaveTypeConfig}
-          selectedLeave={selectedLeave}
-          detailDialogOpen={detailDialogOpen}
-          onDetailDialogClose={() => setDetailDialogOpen(false)}
-          rejectDialogOpen={rejectDialogOpen}
-          onRejectDialogClose={() => setRejectDialogOpen(false)}
-          rejectionReason={rejectionReason}
-          onRejectionReasonChange={setRejectionReason}
-          onRejectSubmit={handleReject}
-          cancelDialogOpen={cancelDialogOpen}
-          onCancelDialogClose={() => setCancelDialogOpen(false)}
-          cancellationReason={cancellationReason}
-          onCancellationReasonChange={setCancellationReason}
-          onCancelSubmit={handleCancel}
-          anchorEl={anchorEl}
-          onMenuClose={handleMenuClose}
-          selectedLeaveForMenu={selectedLeaveForMenu}
-        />
-      </Box>
-    </Box>
+      <main style={{ padding: '20px 12px 48px' }}>
+
+        {/* ── Stats Cards ───────────────────────────────────────────────── */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16, marginBottom: 24 }}>
+          {TAB_CONFIG.map((config, idx) => {
+            const active = tab === idx;
+            const c = COLORS[config.tone] || COLORS.slate;
+            return (
+              <Card
+                key={config.status}
+                delay={idx * 25}
+                onClick={() => setTab(idx)}
+                style={{
+                  padding: 18, cursor: 'pointer',
+                  border: active ? `1px solid ${c.border}` : '0.5px solid #f3f4f6',
+                  background: active ? c.bg : CARD_BG,
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+                  <IconChip tone={config.tone} size={34}>
+                    <Icon d={config.icon} size={16} color={c.text} />
+                  </IconChip>
+                </div>
+                <div style={{ fontSize: 24, fontWeight: 700, color: c.text, fontFamily: mono, lineHeight: 1, marginBottom: 4 }}>
+                  {stats[config.status] || 0}
+                </div>
+                <div style={{ fontSize: 12.5, fontWeight: 600, color: '#374151', marginBottom: 2 }}>{config.label} leaves</div>
+                <div style={{ fontSize: 11, color: '#9ca3af' }}>{active ? 'Currently viewing' : 'Click to view'}</div>
+              </Card>
+            );
+          })}
+        </div>
+
+        {/* ── Search & Filters ──────────────────────────────────────────── */}
+        <Card style={{ padding: 18, marginBottom: 16 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14, alignItems: 'end' }}>
+            <div>
+              <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#9ca3af', marginBottom: 6 }}>Search</label>
+              <div style={{ position: 'relative' }}>
+                <Icon d={Icons.search} size={14} color="#9ca3af" style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)' }} />
+                <input
+                  style={{ ...inputStyle, paddingLeft: 34 }}
+                  placeholder="Employee, type, or reason…"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              </div>
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#9ca3af', marginBottom: 6 }}>Leave type</label>
+              <select style={{ ...inputStyle, cursor: 'pointer' }} value={leaveTypeFilter} onChange={(e) => setLeaveTypeFilter(e.target.value)}>
+                <option value="">All types</option>
+                {Object.entries(LEAVE_TYPE_CONFIG).map(([key, cfg]) => (
+                  <option key={key} value={key}>{cfg.label}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#9ca3af', marginBottom: 6 }}>Duration</label>
+              <select style={{ ...inputStyle, cursor: 'pointer' }} value={durationFilter} onChange={(e) => setDurationFilter(e.target.value)}>
+                <option value="">All durations</option>
+                <option value="full">Full day</option>
+                <option value="half">Half day</option>
+              </select>
+            </div>
+          </div>
+
+          <div style={{ marginTop: 14, display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            {hasActiveFilters && (
+              <button className="ds-btn-ghost" style={btnGhost} onClick={clearFilters}>
+                <Icon d={Icons.trash} size={12} /> Clear filters
+              </button>
+            )}
+            <button
+              className="ds-btn-primary"
+              style={btnPrimary}
+              onClick={exportLeaves}
+              disabled={loading || filteredLeaves.length === 0}
+            >
+              <Icon d={Icons.download} size={12} color="#fff" />
+              Export ({filteredLeaves.length})
+            </button>
+          </div>
+        </Card>
+
+        {/* ── Filter Summary ────────────────────────────────────────────── */}
+        {hasActiveFilters && (
+          <div style={{
+            background: COLORS.blue.bg, border: `0.5px solid ${COLORS.blue.border}`,
+            padding: '10px 16px', borderRadius: 8, marginBottom: 16,
+            fontSize: 12.5, color: COLORS.blue.text,
+          }}>
+            Showing <strong>{filteredLeaves.length}</strong> of <strong>{allLeaves.length}</strong> requests
+            {search && ` matching "${search}"`}
+            {leaveTypeFilter && ` of type "${getLeaveTypeConfig(leaveTypeFilter).label}"`}
+            {durationFilter && ` with duration "${durationFilter}"`}
+          </div>
+        )}
+
+        {/* ── Error ─────────────────────────────────────────────────────── */}
+        {error && (
+          <Card style={{ padding: 18, marginBottom: 20, display: 'flex', alignItems: 'center', gap: 14, borderColor: COLORS.red.border }}>
+            <Badge tone="red">Error</Badge>
+            <p style={{ color: '#6b7280', margin: 0, fontSize: 13, flex: 1 }}>{error}</p>
+            <button className="ds-btn-primary" style={btnPrimary} onClick={() => fetchLeaves(true)}>Retry</button>
+          </Card>
+        )}
+
+        {/* ── Table ─────────────────────────────────────────────────────── */}
+        {loading ? (
+          <Card style={{ padding: 60, textAlign: 'center' }}>
+            <Spinner size={30} />
+            <p style={{ color: '#6b7280', fontSize: 13, marginTop: 12 }}>Loading leave requests…</p>
+          </Card>
+        ) : filteredLeaves.length === 0 ? (
+          <Card style={{ textAlign: 'center', padding: '56px 20px' }}>
+            <div style={{ fontSize: 40, marginBottom: 14, opacity: 0.4 }}>📭</div>
+            <h3 style={{ color: '#1a1d29', marginBottom: 8, fontSize: 16, fontWeight: 600 }}>
+              {search ? "No matching leaves found" : `No ${currentTabConfig.label.toLowerCase()} leaves`}
+            </h3>
+            <p style={{ color: '#9ca3af', fontSize: 13, maxWidth: 360, margin: '0 auto 18px' }}>
+              {hasActiveFilters ? 'Try adjusting your search criteria or filters' : 'There are no leave requests in this category.'}
+            </p>
+            {hasActiveFilters && (
+              <button className="ds-btn-primary" style={btnPrimary} onClick={clearFilters}>Clear all filters</button>
+            )}
+          </Card>
+        ) : (
+          <Card style={{ overflow: 'hidden' }}>
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'separate', borderSpacing: 0, fontSize: 13, minWidth: 1100 }}>
+                <thead>
+                  <tr style={{ background: '#f9fafb' }}>
+                    {['Employee', 'Leave type', 'Duration', 'Dates', 'Reason', 'Status', 'Actions'].map((h, idx) => (
+                      <th key={idx} style={{
+                        padding: '12px 16px', textAlign: 'left', fontWeight: 600,
+                        color: '#9ca3af', fontSize: 11, textTransform: 'uppercase',
+                        letterSpacing: '0.06em', borderBottom: '0.5px solid #f3f4f6',
+                        whiteSpace: 'nowrap',
+                      }}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredLeaves.map((leave) => {
+                    const typeCfg = getLeaveTypeConfig(leave.leaveType);
+                    const statusCfg = getStatusConfig(leave.status);
+                    return (
+                      <tr
+                        key={leave._id}
+                        style={{ borderBottom: '0.5px solid #f3f4f6', transition: 'background 0.15s ease' }}
+                        onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#f9fafb'; }}
+                        onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
+                      >
+                        {/* Employee */}
+                        <td style={{ padding: 14 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                            <IconChip tone="blue" size={36}>{getInitials(leave)}</IconChip>
+                            <div>
+                              <div style={{ color: '#1a1d29', fontWeight: 600, fontSize: 13 }}>{getEmployeeName(leave)}</div>
+                              <div style={{ fontSize: 11, color: '#9ca3af', marginTop: 2 }}>{leave.employee?.email || 'No email'}</div>
+                              {leave.employee?.employeeId && (
+                                <div style={{ fontSize: 11, color: '#9ca3af', fontFamily: mono, marginTop: 1 }}>
+                                  ID: {leave.employee.employeeId}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </td>
+
+                        {/* Leave Type */}
+                        <td style={{ padding: 14 }}>
+                          <span style={{
+                            display: 'inline-flex', alignItems: 'center', gap: 6,
+                            padding: '3px 9px', borderRadius: 6, fontSize: 11, fontWeight: 600,
+                            background: typeCfg.color, color: '#fff', whiteSpace: 'nowrap',
+                          }}>
+                            <span>{typeCfg.icon}</span>
+                            {typeCfg.label}
+                          </span>
+                        </td>
+
+                        {/* Duration */}
+                        <td style={{ padding: 14 }}>
+                          <div style={{ color: '#1a1d29', fontWeight: 600, fontSize: 13, marginBottom: 3 }}>
+                            {leave.totalDays} day{leave.totalDays !== 1 ? 's' : ''}
+                          </div>
+                          <Badge tone={leave.leaveDuration === 'half' ? 'amber' : 'blue'}>
+                            {(leave.leaveDuration || 'full').toUpperCase()}
+                          </Badge>
+                        </td>
+
+                        {/* Dates */}
+                        <td style={{ padding: 14 }}>
+                          <div style={{ color: '#1a1d29', fontWeight: 600, fontSize: 12.5 }}>
+                            {formatDate(leave.startDate)}
+                          </div>
+                          {leave.startDate !== leave.endDate && (
+                            <div style={{ color: '#374151', fontSize: 12, marginTop: 2 }}>
+                              to {formatDate(leave.endDate)}
+                            </div>
+                          )}
+                          <div style={{ fontSize: 11, color: '#9ca3af', marginTop: 2 }}>
+                            Applied: {formatDate(leave.appliedOn)}
+                          </div>
+                        </td>
+
+                        {/* Reason */}
+                        <td style={{ padding: 14 }}>
+                          <div title={leave.reason || 'No reason provided'} style={{
+                            maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap', color: '#374151', fontSize: 12.5, cursor: 'help',
+                          }}>
+                            {leave.reason || 'No reason provided'}
+                          </div>
+                        </td>
+
+                        {/* Status */}
+                        <td style={{ padding: 14 }}>
+                          <Badge tone={statusCfg.tone} dot>{statusCfg.label}</Badge>
+                        </td>
+
+                        {/* Actions */}
+                        <td style={{ padding: 14 }}>
+                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                            {leave.status === 'pending' && (
+                              <>
+                                <button
+                                  onClick={() => handleApprove(leave)}
+                                  style={{ ...btnGhost, height: 28, padding: '0 10px', fontSize: 11.5, color: COLORS.green.text, background: COLORS.green.bg, borderColor: COLORS.green.border }}
+                                >
+                                  <Icon d={Icons.check} size={11} color={COLORS.green.text} /> Approve
+                                </button>
+                                <button
+                                  onClick={() => { setSelectedLeave(leave); setRejectDialogOpen(true); }}
+                                  style={{ ...btnGhost, height: 28, padding: '0 10px', fontSize: 11.5, color: COLORS.red.text, background: COLORS.red.bg, borderColor: COLORS.red.border }}
+                                >
+                                  <Icon d={Icons.cancel} size={11} color={COLORS.red.text} /> Reject
+                                </button>
+                              </>
+                            )}
+                            <button
+                              onClick={() => handleViewDetails(leave)}
+                              style={{ ...btnGhost, height: 28, padding: '0 10px', fontSize: 11.5, color: COLORS.blue.text, background: COLORS.blue.bg, borderColor: COLORS.blue.border }}
+                            >
+                              <Icon d={Icons.eye} size={11} color={COLORS.blue.text} /> View
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        )}
+      </main>
+
+      {/* ── Reject Dialog ─────────────────────────────────────────────────── */}
+      {rejectDialogOpen && selectedLeave && (
+        <DialogShell onClose={() => { setRejectDialogOpen(false); setRejectionReason(""); }}>
+          <DialogHeader title="Reject leave request" onClose={() => { setRejectDialogOpen(false); setRejectionReason(""); }} />
+          <div style={{ padding: 24 }}>
+            <p style={{ color: '#6b7280', fontSize: 13, marginBottom: 16 }}>
+              Please provide a clear reason for rejecting this leave request from <strong>{getEmployeeName(selectedLeave)}</strong>.
+            </p>
+            <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#9ca3af', marginBottom: 6 }}>
+              Rejection reason *
+            </label>
+            <textarea
+              rows={4}
+              value={rejectionReason}
+              onChange={(e) => setRejectionReason(e.target.value)}
+              placeholder="Enter detailed reason for rejection…"
+              style={{
+                ...inputStyle, height: 'auto', padding: 12, resize: 'vertical',
+                fontFamily: font,
+                borderColor: !rejectionReason.trim() ? COLORS.red.border : '#e5e7eb',
+              }}
+            />
+            {!rejectionReason.trim() && (
+              <div style={{ fontSize: 11.5, color: COLORS.red.text, marginTop: 6 }}>Rejection reason is required</div>
+            )}
+          </div>
+          <DialogFooter>
+            <button className="ds-btn-ghost" style={btnGhost} onClick={() => { setRejectDialogOpen(false); setRejectionReason(""); }}>Cancel</button>
+            <button
+              className="ds-btn-primary"
+              style={{ ...btnPrimary, background: COLORS.red.text }}
+              onClick={handleReject}
+              disabled={!rejectionReason.trim()}
+            >
+              Reject leave
+            </button>
+          </DialogFooter>
+        </DialogShell>
+      )}
+
+      {/* ── Cancel Dialog ─────────────────────────────────────────────────── */}
+      {cancelDialogOpen && selectedLeave && (
+        <DialogShell onClose={() => { setCancelDialogOpen(false); setCancellationReason(""); }}>
+          <DialogHeader title="Cancel leave request" onClose={() => { setCancelDialogOpen(false); setCancellationReason(""); }} />
+          <div style={{ padding: 24 }}>
+            <p style={{ color: '#6b7280', fontSize: 13, marginBottom: 16 }}>
+              Are you sure you want to cancel this leave request?
+            </p>
+            <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#9ca3af', marginBottom: 6 }}>
+              Cancellation reason (optional)
+            </label>
+            <textarea
+              rows={3}
+              value={cancellationReason}
+              onChange={(e) => setCancellationReason(e.target.value)}
+              placeholder="Enter reason for cancellation…"
+              style={{ ...inputStyle, height: 'auto', padding: 12, resize: 'vertical', fontFamily: font }}
+            />
+          </div>
+          <DialogFooter>
+            <button className="ds-btn-ghost" style={btnGhost} onClick={() => { setCancelDialogOpen(false); setCancellationReason(""); }}>Keep leave</button>
+            <button
+              className="ds-btn-primary"
+              style={{ ...btnPrimary, background: COLORS.amber.text }}
+              onClick={handleCancel}
+            >
+              Cancel leave
+            </button>
+          </DialogFooter>
+        </DialogShell>
+      )}
+
+      {/* ── Detail Dialog ─────────────────────────────────────────────────── */}
+      {detailDialogOpen && selectedLeave && (
+        <DialogShell onClose={() => setDetailDialogOpen(false)} maxWidth={800}>
+          <DialogHeader title="📋 Leave request details" onClose={() => setDetailDialogOpen(false)} />
+          <div style={{ padding: 24, maxHeight: '65vh', overflowY: 'auto' }}>
+            <DetailSection title="Employee information">
+              <DetailItem label="Name" value={getEmployeeName(selectedLeave)} />
+              <DetailItem label="Email" value={selectedLeave.employee?.email} />
+              <DetailItem label="Employee ID" value={selectedLeave.employee?.employeeId} />
+            </DetailSection>
+
+            <DetailSection title="Leave details">
+              <DetailItem label="Type" value={
+                <span style={{
+                  display: 'inline-flex', alignItems: 'center', gap: 5,
+                  padding: '2px 8px', borderRadius: 6, fontSize: 11, fontWeight: 600,
+                  background: getLeaveTypeConfig(selectedLeave.leaveType).color, color: '#fff',
+                }}>
+                  {getLeaveTypeConfig(selectedLeave.leaveType).icon}
+                  {getLeaveTypeConfig(selectedLeave.leaveType).label}
+                </span>
+              } />
+              <DetailItem label="Duration" value={(selectedLeave.leaveDuration || 'full').toUpperCase()} />
+              <DetailItem label="Total days" value={selectedLeave.totalDays} />
+            </DetailSection>
+
+            <DetailSection title="Dates">
+              <DetailItem label="Start date" value={formatDate(selectedLeave.startDate)} />
+              <DetailItem label="End date" value={formatDate(selectedLeave.endDate)} />
+              <DetailItem label="Applied on" value={formatDate(selectedLeave.appliedOn)} />
+            </DetailSection>
+
+            <DetailSection title="Status">
+              <DetailItem label="Current status" value={
+                <Badge tone={getStatusConfig(selectedLeave.status).tone} dot>
+                  {getStatusConfig(selectedLeave.status).label}
+                </Badge>
+              } />
+              {selectedLeave.approvedBy && <DetailItem label="Approved by" value={selectedLeave.approvedBy.fullName} />}
+              {selectedLeave.rejectedBy && <DetailItem label="Rejected by" value={selectedLeave.rejectedBy.fullName} />}
+            </DetailSection>
+
+            <DetailSection title="Reason" fullWidth>
+              <div style={{
+                padding: 14, borderRadius: 8, border: '0.5px solid #f3f4f6',
+                background: '#f9fafb', fontSize: 13, color: '#374151',
+                fontStyle: selectedLeave.reason ? 'normal' : 'italic',
+              }}>
+                {selectedLeave.reason || 'No reason provided'}
+              </div>
+            </DetailSection>
+          </div>
+          <DialogFooter>
+            <button className="ds-btn-primary" style={btnPrimary} onClick={() => setDetailDialogOpen(false)}>Close details</button>
+          </DialogFooter>
+        </DialogShell>
+      )}
+    </div>
   );
 }
 
-// Sub-components for better organization
-const MainContent = React.memo(({
-  themeColors,
-  isMobile,
-  admin,
-  stats,
-  tab,
-  onTabChange,
-  filters,
-  onFilterChange,
-  onClearFilters,
-  searchTerm,
-  onSearchChange,
-  loading,
-  error,
-  onRefresh,
-  onExport,
-  filteredLeaves,
-  currentTabConfig,
-  onApprove,
-  onRejectDialog,
-  onCancelDialog,
-  onMenuOpen,
-  onViewDetails,
-  formatDate,
-  getStatusConfig,
-  getLeaveTypeConfig,
-  selectedLeave,
-  detailDialogOpen,
-  onDetailDialogClose,
-  rejectDialogOpen,
-  onRejectDialogClose,
-  rejectionReason,
-  onRejectionReasonChange,
-  onRejectSubmit,
-  cancelDialogOpen,
-  onCancelDialogClose,
-  cancellationReason,
-  onCancellationReasonChange,
-  onCancelSubmit,
-  anchorEl,
-  onMenuClose,
-  selectedLeaveForMenu,
-}) => (
-  <Box component="main" sx={{
-    flex: 1,
-    overflow: 'auto',
-    p: { xs: 2, md: 3 },
-    pt: { xs: 8, md: 10 }
-  }}>
-    {/* Header Section */}
-    <HeaderSection themeColors={themeColors} admin={admin} />
-
-    {/* Stats Cards */}
-    <StatsSection stats={stats} themeColors={themeColors} onTabChange={onTabChange} />
-
-    {/* Search and Filters */}
-    <SearchAndFilters
-      themeColors={themeColors}
-      searchTerm={searchTerm}
-      onSearchChange={onSearchChange}
-      filters={filters}
-      onFilterChange={onFilterChange}
-      onClearFilters={onClearFilters}
-      loading={loading}
-      onRefresh={onRefresh}
-      onExport={onExport}
-      filteredLeaves={filteredLeaves}
-    />
-
-    {/* Error Alert */}
-    {error && (
-      <Alert severity="error" sx={{ mb: 2 }} onClose={() => { }}>
-        {error}
-      </Alert>
-    )}
-
-    {/* Tabs */}
-    <TabsSection
-      tab={tab}
-      onTabChange={onTabChange}
-      stats={stats}
-      themeColors={themeColors}
-    />
-
-    {/* Leaves Table */}
-    <LeavesTable
-      themeColors={themeColors}
-      loading={loading}
-      filteredLeaves={filteredLeaves}
-      currentTabConfig={currentTabConfig}
-      searchTerm={searchTerm}
-      onApprove={onApprove}
-      onRejectDialog={onRejectDialog}
-      onCancelDialog={onCancelDialog}
-      onMenuOpen={onMenuOpen}
-      onViewDetails={onViewDetails}
-      formatDate={formatDate}
-      getStatusConfig={getStatusConfig}
-      getLeaveTypeConfig={getLeaveTypeConfig}
-      isMobile={isMobile}
-    />
-
-    {/* Dialogs and Menus */}
-    <ActionMenu
-      anchorEl={anchorEl}
-      onClose={onMenuClose}
-      onViewDetails={() => onViewDetails(selectedLeaveForMenu)}
-    />
-
-    <RejectDialog
-      open={rejectDialogOpen}
-      onClose={onRejectDialogClose}
-      rejectionReason={rejectionReason}
-      onRejectionReasonChange={onRejectionReasonChange}
-      onSubmit={onRejectSubmit}
-      themeColors={themeColors}
-    />
-
-    <CancelDialog
-      open={cancelDialogOpen}
-      onClose={onCancelDialogClose}
-      cancellationReason={cancellationReason}
-      onCancellationReasonChange={onCancellationReasonChange}
-      onSubmit={onCancelSubmit}
-      themeColors={themeColors}
-    />
-
-    <DetailDialog
-      open={detailDialogOpen}
-      onClose={onDetailDialogClose}
-      selectedLeave={selectedLeave}
-      themeColors={themeColors}
-      formatDate={formatDate}
-      getStatusConfig={getStatusConfig}
-      getLeaveTypeConfig={getLeaveTypeConfig}
-    />
-  </Box>
-));
-
-// Individual sub-components
-const HeaderSection = React.memo(({ themeColors }) => (
-  <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-    <EventIcon sx={{
-      fontSize: 32,
-      color: themeColors.accent,
-      mr: 2,
-      background: `linear-gradient(135deg, ${themeColors.accent}, #8b5cf6)`,
-      borderRadius: '12px',
-      p: 1
-    }} />
-    <Box>
-      <Typography variant="h4" sx={{
-        fontWeight: 800,
-        background: `linear-gradient(135deg, ${themeColors.textPrimary}, ${themeColors.accent})`,
-        backgroundClip: 'text',
-        WebkitBackgroundClip: 'text',
-        WebkitTextFillColor: 'transparent',
-        mb: 0.5
-      }}>
-        Leave Management
-      </Typography>
-      <Typography variant="h6" sx={{
-        color: themeColors.textSecondary,
-        fontWeight: 400
-      }}>
-        Leave requests made easy. Approve, track, done.
-      </Typography>
-    </Box>
-  </Box>
-));
-
-const StatsSection = React.memo(({ stats, themeColors, onTabChange }) => (
-  <Grid container spacing={2} sx={{ mb: 3 }}>
-    {TAB_CONFIG.map((config, index) => (
-      <Grid item xs={6} md={3} key={config.status}>
-        <Fade
-          in
-          timeout={800}
-          style={{ transitionDelay: `${index * 100}ms` }}
-        >
-          <Paper
-            sx={{
-              p: 2,
-              textAlign: "center",
-              cursor: "pointer",
-              borderRadius: "16px",
-              background: `linear-gradient(135deg, ${themeColors.gradientStart}, ${themeColors.gradientEnd})`,
-              color: themeColors.textPrimary,
-              border: "1px solid rgba(255,255,255,0.1)",
-              "&:hover": {
-                transform: "translateY(-4px)",
-                boxShadow: "0 8px 20px rgba(0,0,0,0.25)",
-              },
-              transition: "all 0.3s ease",
-            }}
-            onClick={() => onTabChange(null, index)}
-          >
-            <config.icon
-              sx={{
-                fontSize: 40,
-                mb: 1,
-                color: `${config.color}.main`,
-                filter: "drop-shadow(0 0 6px rgba(0,0,0,0.25))",
-              }}
-            />
-
-            <Typography
-              variant="h4"
-              fontWeight="bold"
-              sx={{
-                color: `${config.color}.main`,
-                textShadow: "0 2px 4px rgba(0,0,0,0.2)",
-              }}
-            >
-              {stats[config.status] || 0}
-            </Typography>
-
-            <Typography
-              variant="body2"
-              sx={{
-                color: themeColors.textSecondary,
-                opacity: 0.9,
-              }}
-            >
-              {config.label} Leaves
-            </Typography>
-          </Paper>
-        </Fade>
-      </Grid>
-    ))}
-  </Grid>
-));
-
-
-const SearchAndFilters = React.memo(({
-  themeColors,
-  searchTerm,
-  onSearchChange,
-  loading,
-  onRefresh,
-  onExport,
-  filteredLeaves,
-}) => (
-  <Box
-    sx={{
-      display: "flex",
-      gap: 2,
-      mb: 4,
-      flexDirection: { xs: "column", md: "row" },
-      alignItems: "center",
-      justifyContent: "space-between",
-      p: 2,
-      borderRadius: 3,
-      background: (theme) =>
-        theme.palette.mode === "dark"
-          ? "rgba(255,255,255,0.04)"
-          : "rgba(0,0,0,0.02)",
-      boxShadow: (theme) =>
-        theme.palette.mode === "dark"
-          ? "0 2px 8px rgba(0,0,0,0.4)"
-          : "0 2px 8px rgba(0,0,0,0.08)",
+// ─── Dialog Shell Components ────────────────────────────────────────────────
+const DialogShell = ({ children, onClose, maxWidth = 560 }) => (
+  <div
+    onClick={onClose}
+    style={{
+      position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.4)',
+      display: 'flex', alignItems: 'center', justifyContent: 'center',
+      zIndex: 1000, padding: 20,
     }}
   >
-    {/* Search Input */}
-    <TextField
-      variant="outlined"
-      placeholder="Search employees, types, or reasons..."
-      value={searchTerm}
-      onChange={onSearchChange}
-      sx={{
-        flex: 1,
-        maxWidth: 520,
-        "& .MuiOutlinedInput-root": {
-          borderRadius: 3,
-          px: 1.5,
-          py: 0.5,
-          backgroundColor: (theme) =>
-            theme.palette.mode === "dark"
-              ? "rgba(255,255,255,0.06)"
-              : "#fff",
-          boxShadow: (theme) =>
-            theme.palette.mode === "dark"
-              ? "0 0 0 1px rgba(255,255,255,0.06)"
-              : "0 0 0 1px rgba(0,0,0,0.04)",
-        },
+    <div
+      onClick={(e) => e.stopPropagation()}
+      style={{
+        background: CARD_BG, borderRadius: 12, maxWidth, width: '100%',
+        maxHeight: '90vh', overflow: 'hidden', display: 'flex', flexDirection: 'column',
+        border: '0.5px solid #f3f4f6', boxShadow: '0 20px 40px rgba(15,23,42,0.16)',
+        animation: 'fadeUp 0.2s ease',
       }}
-      InputProps={{
-        startAdornment: (
-          <InputAdornment position="start">
-            <Search
-              sx={{ opacity: 0.7, fontSize: 22 }}
-            />
-          </InputAdornment>
-        ),
+    >
+      {children}
+    </div>
+  </div>
+);
+
+const DialogHeader = ({ title, onClose }) => (
+  <div style={{ padding: '18px 24px', borderBottom: '0.5px solid #f3f4f6', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+    <div style={{ fontSize: 16, fontWeight: 700, color: '#1a1d29' }}>{title}</div>
+    <button
+      onClick={onClose}
+      style={{
+        background: '#f3f4f6', border: 'none', color: '#374151', cursor: 'pointer',
+        fontSize: 18, width: 32, height: 32, borderRadius: 8,
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
       }}
-    />
+    >×</button>
+  </div>
+);
 
-    {/* Buttons */}
-    <Box sx={{ display: "flex", gap: 1.5 }}>
-      <Tooltip title="Refresh data">
-        <IconButton
-          onClick={onRefresh}
-          disabled={loading}
-          sx={{
-            borderRadius: 2,
-            p: 1.2,
-            background: (theme) =>
-              theme.palette.mode === "dark"
-                ? "rgba(255,255,255,0.06)"
-                : "rgba(0,0,0,0.04)",
-            transition: "0.2s",
-            "&:hover": {
-              background: (theme) =>
-                theme.palette.mode === "dark"
-                  ? "rgba(255,255,255,0.12)"
-                  : "rgba(0,0,0,0.08)",
-            },
-          }}
-        >
-          <Refresh sx={{ fontSize: 22 }} />
-        </IconButton>
-      </Tooltip>
+const DialogFooter = ({ children }) => (
+  <div style={{ padding: '14px 24px', borderTop: '0.5px solid #f3f4f6', display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+    {children}
+  </div>
+);
 
-      <Tooltip title="Export current view">
-        <Button
-          variant="contained"
-          startIcon={<GetApp />}
-          onClick={onExport}
-          disabled={loading || filteredLeaves.length === 0}
-          sx={{
-            textTransform: "none",
-            borderRadius: 2,
-            px: 2.5,
-            py: 1,
-            fontWeight: 500,
-            background: (theme) =>
-              theme.palette.mode === "dark"
-                ? "rgba(255,255,255,0.12)"
-                : "#000",
-            color: (theme) =>
-              theme.palette.mode === "dark" ? "#fff" : "#fff",
-            boxShadow: "0 4px 12px rgba(0,0,0,0.15)",
-            "&:hover": {
-              background: (theme) =>
-                theme.palette.mode === "dark"
-                  ? "rgba(255,255,255,0.2)"
-                  : "#111",
-            },
-          }}
-        >
-          Export ({filteredLeaves.length})
-        </Button>
-      </Tooltip>
-    </Box>
-  </Box>
+// ─── Detail Section Helpers ─────────────────────────────────────────────────
+const DetailSection = ({ title, children, fullWidth }) => (
+  <div style={{ marginBottom: 24, gridColumn: fullWidth ? '1 / -1' : 'auto' }}>
+    <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#9ca3af', marginBottom: 12 }}>
+      {title}
+    </div>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
+      {children}
+    </div>
+  </div>
+);
 
-));
-
-const TabsSection = React.memo(({ tab, onTabChange, stats, themeColors }) => (
-  <Tabs
-    value={tab}
-    onChange={onTabChange}
-    sx={{
-      mb: 3,
-      "& .MuiTab-root": { textTransform: "none", fontWeight: 600 },
-    }}
-  >
-    {TAB_CONFIG.map((config) => (
-      <Tab
-        key={config.status}
-        label={
-          <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-            <config.icon sx={{ fontSize: 20 }} />
-            {config.label}
-            <Chip
-              label={stats[config.status] || 0}
-              size="small"
-              color={config.color}
-              variant="outlined"
-            />
-          </Box>
-        }
-      />
-    ))}
-  </Tabs>
-));
-
-const LeavesTable = React.memo(({
-  themeColors,
-  loading,
-  filteredLeaves,
-  currentTabConfig,
-  searchTerm,
-  onApprove,
-  onRejectDialog,
-  onCancelDialog,
-  onMenuOpen,
-  onViewDetails,
-  formatDate,
-  getStatusConfig,
-  getLeaveTypeConfig,
-  isMobile,
-}) => (
-  <TableContainer
-    component={Card}
-    sx={{
-      borderRadius: "12px",
-      overflow: "hidden",
-      boxShadow: "0 4px 20px rgba(0,0,0,0.1)",
-      backgroundColor: themeColors.cardBg,
-      border: `1px solid ${themeColors.border}`,
-    }}
-  >
-    <Table stickyHeader>
-      <TableHead>
-        <TableRow sx={{ backgroundColor: themeColors.border }}>
-          {[
-            { label: "Employee", icon: Person, minWidth: 200 },
-            { label: "Leave Type", minWidth: 150 },
-            { label: "Duration", icon: AccessTime, minWidth: 120 },
-            { label: "Dates", icon: Event, minWidth: 180 },
-            { label: "Reason", minWidth: 200 },
-            { label: "Status", minWidth: 120 },
-            { label: "Actions", minWidth: 150, align: "center" },
-          ].map((header, index) => (
-            <TableCell key={index} sx={{ minWidth: header.minWidth }} align={header.align}>
-              <Typography fontWeight={700} sx={{ color: themeColors.textPrimary, display: 'flex', alignItems: 'center' }}>
-                {header.icon && <header.icon sx={{ mr: 1 }} />}
-                {header.label}
-              </Typography>
-            </TableCell>
-          ))}
-        </TableRow>
-      </TableHead>
-      <TableBody>
-        {loading ? (
-          <TableRow>
-            <TableCell colSpan={7} align="center" sx={{ py: 6 }}>
-              <CircularProgress size={40} />
-              <Typography variant="body2" sx={{ mt: 2, color: themeColors.textPrimary }}>
-                Loading leave requests...
-              </Typography>
-            </TableCell>
-          </TableRow>
-        ) : filteredLeaves.length === 0 ? (
-          <TableRow>
-            <TableCell colSpan={7} align="center" sx={{ py: 6 }}>
-              <Box textAlign="center">
-                <Typography variant="h6" sx={{ color: themeColors.textSecondary }}>
-                  {searchTerm ? "No matching leaves found" : `No ${currentTabConfig.label} Leaves`}
-                </Typography>
-                {searchTerm && (
-                  <Typography variant="body2" sx={{ mt: 1, color: themeColors.textSecondary }}>
-                    Try adjusting your search terms
-                  </Typography>
-                )}
-              </Box>
-            </TableCell>
-          </TableRow>
-        ) : (
-          filteredLeaves.map((leave, index) => (
-            <TableRow
-              key={leave._id}
-              hover
-              sx={{
-                "&:hover": { backgroundColor: `${themeColors.hover} !important` },
-                animation: "fadeIn 0.5s ease-in"
-              }}
-            >
-              <EmployeeCell leave={leave} themeColors={themeColors} />
-              <LeaveTypeCell leave={leave} getLeaveTypeConfig={getLeaveTypeConfig} />
-              <DurationCell leave={leave} themeColors={themeColors} />
-              <DatesCell leave={leave} formatDate={formatDate} themeColors={themeColors} />
-              <ReasonCell leave={leave} themeColors={themeColors} />
-              <StatusCell leave={leave} getStatusConfig={getStatusConfig} />
-              <ActionsCell
-                leave={leave}
-                onApprove={onApprove}
-                onRejectDialog={onRejectDialog}
-                onCancelDialog={onCancelDialog}
-                onMenuOpen={onMenuOpen}
-                onViewDetails={onViewDetails}
-                isMobile={isMobile}
-              />
-            </TableRow>
-          ))
-        )}
-      </TableBody>
-    </Table>
-  </TableContainer>
-));
-
-// Individual table cell components
-const EmployeeCell = React.memo(({ leave, themeColors }) => (
-  <TableCell>
-    <Box>
-      <Typography fontWeight={600} sx={{ color: themeColors.textPrimary }}>
-        {leave.employee?.fullName || `${leave.employee?.firstName || "N/A"} ${leave.employee?.lastName || ""}`.trim()}
-      </Typography>
-      <Typography variant="body2" sx={{ color: themeColors.textSecondary }}>
-        {leave.employee?.email || "No email"}
-      </Typography>
-      {leave.employee?.employeeId && (
-        <Typography variant="caption" sx={{ color: themeColors.textSecondary }}>
-          ID: {leave.employee.employeeId}
-        </Typography>
-      )}
-    </Box>
-  </TableCell>
-));
-
-const LeaveTypeCell = React.memo(({ leave, getLeaveTypeConfig }) => {
-  const config = getLeaveTypeConfig(leave.leaveType);
-  return (
-    <TableCell>
-      <Chip
-        label={
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-            <span>{config.icon}</span>
-            <span>{config.label}</span>
-          </Box>
-        }
-        size="small"
-        sx={{
-          backgroundColor: config.color,
-          color: "white",
-          fontWeight: 600,
-          fontSize: "0.75rem",
-        }}
-      />
-    </TableCell>
-  );
-});
-
-const DurationCell = React.memo(({ leave, themeColors }) => (
-  <TableCell>
-    <Box>
-      <Typography variant="body2" fontWeight={600} sx={{ color: themeColors.textPrimary }}>
-        {leave.totalDays} day{leave.totalDays !== 1 ? "s" : ""}
-      </Typography>
-      <Chip
-        label={leave.leaveDuration?.toUpperCase() || "FULL"}
-        size="small"
-        color={leave.leaveDuration === "half" ? "warning" : "primary"}
-        variant="outlined"
-        sx={{ mt: 0.5, fontSize: "0.7rem" }}
-      />
-    </Box>
-  </TableCell>
-));
-
-const DatesCell = React.memo(({ leave, formatDate, themeColors }) => (
-  <TableCell>
-    <Box>
-      <Typography variant="body2" fontWeight={600} sx={{ color: themeColors.textPrimary }}>
-        {formatDate(leave.startDate)}
-      </Typography>
-      {leave.startDate !== leave.endDate && (
-        <Typography variant="body2" sx={{ color: themeColors.textPrimary }}>
-          to {formatDate(leave.endDate)}
-        </Typography>
-      )}
-      <Typography variant="caption" sx={{ color: themeColors.textSecondary, display: 'block' }}>
-        Applied: {formatDate(leave.appliedOn)}
-      </Typography>
-    </Box>
-  </TableCell>
-));
-
-const ReasonCell = React.memo(({ leave, themeColors }) => (
-  <TableCell>
-    <Tooltip title={leave.reason || "No reason provided"} placement="top">
-      <Typography
-        variant="body2"
-        sx={{
-          maxWidth: 200,
-          overflow: "hidden",
-          textOverflow: "ellipsis",
-          whiteSpace: "nowrap",
-          color: themeColors.textPrimary,
-          cursor: "help",
-        }}
-      >
-        {leave.reason || "No reason provided"}
-      </Typography>
-    </Tooltip>
-  </TableCell>
-));
-
-const StatusCell = React.memo(({ leave, getStatusConfig }) => {
-  const config = getStatusConfig(leave.status);
-  return (
-    <TableCell>
-      <Chip
-        label={config.label}
-        color={config.color}
-        icon={React.createElement(config.icon)}
-        variant="outlined"
-        sx={{ fontWeight: 600 }}
-      />
-    </TableCell>
-  );
-});
-
-const ActionsCell = React.memo(({
-  leave,
-  onApprove,
-  onRejectDialog,
-  onCancelDialog,
-  onMenuOpen,
-  onViewDetails,
-  isMobile,
-}) => (
-  <TableCell align="center">
-    <Box sx={{ display: "flex", gap: 1, justifyContent: "center", alignItems: "center" }}>
-      {leave.status === "pending" && (
-        <>
-          <Tooltip title="Approve leave">
-            <IconButton
-              color="success"
-              onClick={() => onApprove(leave)}
-              size="small"
-            >
-              <CheckCircle />
-            </IconButton>
-          </Tooltip>
-          <Tooltip title="Reject leave">
-            <IconButton
-              color="error"
-              onClick={() => onRejectDialog(leave)}
-              size="small"
-            >
-              <Cancel />
-            </IconButton>
-          </Tooltip>
-        </>
-      )}
-      <Tooltip title="View details">
-        <IconButton
-          color="info"
-          onClick={() => onViewDetails(leave)}
-          size="small"
-        >
-          <Visibility />
-        </IconButton>
-      </Tooltip>
-      <Tooltip title="More actions">
-        <IconButton size="small" onClick={(e) => onMenuOpen(e, leave)}>
-          <MoreVert />
-        </IconButton>
-      </Tooltip>
-    </Box>
-  </TableCell>
-));
-
-// Dialog components
-const ActionMenu = React.memo(({ anchorEl, onClose, onViewDetails }) => (
-  <Menu anchorEl={anchorEl} open={Boolean(anchorEl)} onClose={onClose}>
-    <MenuItem onClick={onViewDetails}>
-      <Info sx={{ mr: 1 }} />
-      View Details
-    </MenuItem>
-  </Menu>
-));
-
-const RejectDialog = React.memo(({ open, onClose, rejectionReason, onRejectionReasonChange, onSubmit, themeColors }) => (
-  <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-    <DialogTitle sx={{ color: themeColors.textPrimary }}>
-      Reject Leave Request
-    </DialogTitle>
-    <DialogContent>
-      <Typography variant="body2" sx={{ color: themeColors.textSecondary, mb: 2 }}>
-        Please provide a clear reason for rejecting this leave request.
-      </Typography>
-      <TextField
-        fullWidth
-        multiline
-        rows={4}
-        label="Rejection Reason *"
-        value={rejectionReason}
-        onChange={(e) => onRejectionReasonChange(e.target.value)}
-        placeholder="Enter detailed reason for rejection..."
-        error={!rejectionReason.trim()}
-        helperText={!rejectionReason.trim() ? "Rejection reason is required" : ""}
-      />
-    </DialogContent>
-    <DialogActions sx={{ px: 3, pb: 2 }}>
-      <Button onClick={onClose} color="inherit">
-        Cancel
-      </Button>
-      <Button
-        variant="contained"
-        color="error"
-        onClick={onSubmit}
-        disabled={!rejectionReason.trim()}
-      >
-        Reject Leave
-      </Button>
-    </DialogActions>
-  </Dialog>
-));
-
-const CancelDialog = React.memo(({ open, onClose, cancellationReason, onCancellationReasonChange, onSubmit, themeColors }) => (
-  <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-    <DialogTitle sx={{ color: themeColors.textPrimary }}>
-      Cancel Leave Request
-    </DialogTitle>
-    <DialogContent>
-      <Typography variant="body2" sx={{ color: themeColors.textSecondary, mb: 2 }}>
-        Are you sure you want to cancel this leave request?
-      </Typography>
-      <TextField
-        fullWidth
-        multiline
-        rows={3}
-        label="Cancellation Reason (Optional)"
-        value={cancellationReason}
-        onChange={(e) => onCancellationReasonChange(e.target.value)}
-        placeholder="Enter reason for cancellation..."
-      />
-    </DialogContent>
-    <DialogActions sx={{ px: 3, pb: 2 }}>
-      <Button onClick={onClose} color="inherit">
-        Keep Leave
-      </Button>
-      <Button variant="contained" color="warning" onClick={onSubmit}>
-        Cancel Leave
-      </Button>
-    </DialogActions>
-  </Dialog>
-));
-
-const DetailDialog = React.memo(({ open, onClose, selectedLeave, themeColors, formatDate, getStatusConfig, getLeaveTypeConfig }) => {
-  if (!selectedLeave) return null;
-
-  const statusConfig = getStatusConfig(selectedLeave.status);
-  const leaveTypeConfig = getLeaveTypeConfig(selectedLeave.leaveType);
-
-  return (
-    <Dialog open={open} onClose={onClose} maxWidth="lg" fullWidth>
-      <DialogTitle sx={{ color: themeColors.textPrimary }}>
-        📋 Leave Request Details
-      </DialogTitle>
-      <DialogContent>
-        <Grid container spacing={3} sx={{ mt: 1 }}>
-          <DetailSection title="Employee Information" icon={Person}>
-            <DetailItem label="Name" value={selectedLeave.employee?.fullName || `${selectedLeave.employee?.firstName} ${selectedLeave.employee?.lastName}`} />
-            <DetailItem label="Email" value={selectedLeave.employee?.email} />
-            <DetailItem label="Employee ID" value={selectedLeave.employee?.employeeId} />
-          </DetailSection>
-
-          <DetailSection title="Leave Details" icon={AccessTime}>
-            <DetailItem
-              label="Type"
-              value={
-                <Chip
-                  label={
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                      <span>{leaveTypeConfig.icon}</span>
-                      <span>{leaveTypeConfig.label}</span>
-                    </Box>
-                  }
-                  size="small"
-                  sx={{ backgroundColor: leaveTypeConfig.color, color: 'white' }}
-                />
-              }
-            />
-            <DetailItem label="Duration" value={selectedLeave.leaveDuration?.toUpperCase()} />
-            <DetailItem label="Total Days" value={selectedLeave.totalDays} />
-          </DetailSection>
-
-          <DetailSection title="Dates" icon={Event}>
-            <DetailItem label="Start Date" value={formatDate(selectedLeave.startDate)} />
-            <DetailItem label="End Date" value={formatDate(selectedLeave.endDate)} />
-            <DetailItem label="Applied On" value={formatDate(selectedLeave.appliedOn)} />
-          </DetailSection>
-
-          <DetailSection title="Status" icon={statusConfig.icon}>
-            <DetailItem
-              label="Current Status"
-              value={
-                <Chip
-                  label={statusConfig.label}
-                  color={statusConfig.color}
-                  icon={React.createElement(statusConfig.icon)}
-                />
-              }
-            />
-            {selectedLeave.approvedBy && (
-              <DetailItem label="Approved By" value={selectedLeave.approvedBy.fullName} />
-            )}
-            {selectedLeave.rejectedBy && (
-              <DetailItem label="Rejected By" value={selectedLeave.rejectedBy.fullName} />
-            )}
-          </DetailSection>
-
-          <DetailSection title="Reason" fullWidth>
-            <Typography sx={{
-              p: 2,
-              borderRadius: 1,
-              border: `1px solid ${themeColors.border}`,
-              fontStyle: selectedLeave.reason ? 'normal' : 'italic',
-              backgroundColor: themeColors.cardBg,
-            }}>
-              {selectedLeave.reason || "No reason provided"}
-            </Typography>
-          </DetailSection>
-        </Grid>
-      </DialogContent>
-      <DialogActions sx={{ p: 3 }}>
-        <Button onClick={onClose} variant="contained">
-          Close
-        </Button>
-      </DialogActions>
-    </Dialog>
-  );
-});
-
-const DetailSection = React.memo(({ title, icon: Icon, children, fullWidth = false }) => (
-  <Grid item xs={12} md={fullWidth ? 12 : 6}>
-    <Paper sx={{ p: 3, height: '100%' }}>
-      <Typography variant="h6" gutterBottom color="primary" sx={{ display: 'flex', alignItems: 'center' }}>
-        {Icon && <Icon sx={{ mr: 1 }} />}
-        {title}
-      </Typography>
-      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-        {children}
-      </Box>
-    </Paper>
-  </Grid>
-));
-
-const DetailItem = React.memo(({ label, value }) => (
-  <Typography>
-    <strong>{label}:</strong> {value || "N/A"}
-  </Typography>
-));
+const DetailItem = ({ label, value }) => (
+  <div style={{ background: '#f9fafb', padding: 12, borderRadius: 8, border: '0.5px solid #f3f4f6' }}>
+    <div style={{ fontSize: 10.5, fontWeight: 600, color: '#9ca3af', marginBottom: 4, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+      {label}
+    </div>
+    <div style={{ fontSize: 13, color: '#1a1d29', fontWeight: 500 }}>
+      {value || 'N/A'}
+    </div>
+  </div>
+);

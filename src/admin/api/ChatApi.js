@@ -2,96 +2,143 @@
 import axios from 'axios';
 import { BASE_URL } from './config';
 
-const ChatApi = {
-  getChatHistory: async (userId, page = 1, limit = 50) => {
-    const token = localStorage.getItem('token');
-    
-    const config = {
-      headers: {
-        'Authorization': `Bearer ${token}`
-      },
-      params: {
-        page,
-        limit
-      }
-    };
+/* ------------------------------------------------------------------ *
+ * Helpers
+ * ------------------------------------------------------------------ */
 
-    try {
-      const response = await axios.get(
-        `${BASE_URL}/chat/history/${userId}`,
-        config
-      );
-      return response;
-    } catch (error) {
-      console.error("Chat History API Error:", error);
-      throw error.response?.data || error;
-    }
-  },
+const authHeaders = () => {
+  const token = localStorage.getItem('token');
+  return token ? { Authorization: `Bearer ${token}` } : {};
+};
 
-  // markMessagesAsRead: async (messageIds) => {
-  //   const token = localStorage.getItem('token');
-    
-  //   const config = {
-  //     headers: {
-  //       'Authorization': `Bearer ${token}`,
-  //       'Content-Type': 'application/json'
-  //     }
-  //   };
+/**
+ * Normalizes a chat-history response from any of the shapes the
+ * backend has historically returned:
+ *   - { data: { messages: [...], hasMore, page } }
+ *   - { data: [...] }
+ *   - { messages: [...] }
+ *   - [...]
+ * Returns { messages, hasMore, page }.
+ */
+const normalizeHistory = (raw, fallbackPage = 1, fallbackLimit = 50) => {
+  const body = raw?.data ?? raw ?? {};
+  let messages = [];
+  let hasMore;
+  let page = fallbackPage;
 
-  //   try {
-  //     const response = await axios.post(
-  //       `${BASE_URL}/chat/mark-read`,
-  //       { messageIds },
-  //       config
-  //     );
-  //     return response;
-  //   } catch (error) {
-  //     console.error("Mark Read API Error:", error);
-  //     throw error.response?.data || error;
-  //   }
-  // },
-
-  deleteMessage: async (messageId) => {
-    const token = localStorage.getItem('token');
-    
-    const config = {
-      headers: {
-        'Authorization': `Bearer ${token}`
-      }
-    };
-
-    try {
-      const response = await axios.delete(
-        `${BASE_URL}/chat/message/${messageId}`,
-        config
-      );
-      return response;
-    } catch (error) {
-      console.error("Delete Message API Error:", error);
-      throw error.response?.data || error;
-    }
-  },
-
-  getChatAttachments: async (userId) => {
-    const token = localStorage.getItem('token');
-    
-    const config = {
-      headers: {
-        'Authorization': `Bearer ${token}`
-      }
-    };
-
-    try {
-      const response = await axios.get(
-        `${BASE_URL}/chat/attachments/${userId}`,
-        config
-      );
-      return response;
-    } catch (error) {
-      console.error("Get Attachments API Error:", error);
-      throw error.response?.data || error;
-    }
+  if (Array.isArray(body)) {
+    messages = body;
+  } else if (Array.isArray(body.messages)) {
+    messages = body.messages;
+    hasMore = body.hasMore ?? body.pagination?.hasMore;
+    page = body.page ?? body.pagination?.page ?? fallbackPage;
+  } else if (Array.isArray(body.data)) {
+    messages = body.data;
+    hasMore = body.hasMore ?? body.pagination?.hasMore;
+    page = body.page ?? body.pagination?.page ?? fallbackPage;
   }
+
+  if (hasMore === undefined) hasMore = messages.length >= fallbackLimit;
+
+  return { messages, hasMore, page };
+};
+
+const toApiError = (error, fallback) => {
+  const data = error?.response?.data;
+  const message =
+    data?.message || data?.error || error?.message || fallback;
+  return { message, status: error?.response?.status, raw: data || error };
+};
+
+/* ------------------------------------------------------------------ *
+ * API
+ * ------------------------------------------------------------------ */
+
+const ChatApi = {
+  /**
+   * GET /chat/history/:userId?page=&limit=
+   * → { messages, hasMore, page }
+   */
+  getChatHistory: async (targetUserId, page = 1, limit = 50) => {
+    try {
+      // 1. Resolve conversation
+      const convRes = await axios.get(
+        `${BASE_URL}/chat/direct/${targetUserId}`,
+        { headers: authHeaders() },
+      );
+
+      const conversationId = convRes?.data?.data?._id;
+
+      if (!conversationId) {
+        throw new Error('Conversation ID missing');
+      }
+
+      // 2. Fetch conversation messages
+      const msgRes = await axios.get(
+        `${BASE_URL}/chat/conversations/${conversationId}/messages`,
+        {
+          headers: authHeaders(),
+          params: { page, limit },
+        },
+      );
+
+      const msgJson = msgRes?.data;
+
+      const messages = msgJson?.data || [];
+      const pagination = msgJson?.pagination || {};
+
+      const currentPage = pagination.page || page;
+      const totalPages = pagination.pages || 1;
+
+      const hasMore = totalPages > currentPage;
+
+      return {
+        messages,
+        hasMore,
+        page: currentPage,
+        conversationId,
+      };
+
+    } catch (error) {
+      console.error('Chat History API Error:', error);
+
+      throw toApiError(error, 'Failed to load chat history');
+    }
+  },
+
+  /**
+   * DELETE /chat/message/:id
+   */
+  deleteMessage: async (messageId) => {
+    try {
+      const res = await axios.delete(
+        `${BASE_URL}/chat/message/${messageId}`,
+        { headers: authHeaders() },
+      );
+      return res.data;
+    } catch (error) {
+      console.error('Delete Message API Error:', error);
+      throw toApiError(error, 'Failed to delete message');
+    }
+  },
+
+  /**
+   * GET /chat/attachments/:userId
+   * → array of attachments (normalized)
+   */
+  getChatAttachments: async (userId) => {
+    try {
+      const res = await axios.get(
+        `${BASE_URL}/chat/attachments/${userId}`,
+        { headers: authHeaders() },
+      );
+      const body = res?.data?.data ?? res?.data ?? [];
+      return Array.isArray(body) ? body : body.attachments ?? [];
+    } catch (error) {
+      console.error('Get Attachments API Error:', error);
+      throw toApiError(error, 'Failed to load attachments');
+    }
+  },
 };
 
 export default ChatApi;

@@ -1,6 +1,6 @@
 import React, { useContext } from 'react';
 import { Navigate } from 'react-router-dom';
-import { AdminContext } from '../context/AdminContext';
+import { AdminContext, normalizeRole } from '../context/AdminContext';
 
 const ProtectedRoute = ({ children, allowedRoles }) => {
   const { admin, loading } = useContext(AdminContext);
@@ -16,7 +16,8 @@ const ProtectedRoute = ({ children, allowedRoles }) => {
   }
 
   // If allowedRoles is specified, check if user has permission
-  if (allowedRoles && !allowedRoles.includes(admin.role)) {
+  const userRole = normalizeRole(admin.role);
+  if (allowedRoles && !allowedRoles.includes(userRole)) {
     // Redirect to dashboard if user doesn't have permission
     return <Navigate to="/admin/dashboard" replace />;
   }

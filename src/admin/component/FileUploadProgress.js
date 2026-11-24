@@ -1,17 +1,17 @@
 // src/components/FileUploadProgress.jsx
 import React from 'react';
 
-const FileUploadProgress = ({ progress, fileName, onCancel, isDarkMode }) => {
+const FileUploadProgress = ({ progress, fileName, onCancel }) => {
     const themeColors = {
-        textPrimary: isDarkMode ? "#e2e8f0" : "#1e293b",
-        textSecondary: isDarkMode ? "#94a3b8" : "#64748b",
+        textPrimary: "#1e293b",
+        textSecondary: "#64748b",
         primary: "#3b82f6",
     };
 
     return (
         <div style={{
             padding: '12px',
-            backgroundColor: isDarkMode ? '#2d3748' : '#f3f4f6',
+            backgroundColor: '#f3f4f6',
             borderRadius: '8px',
             marginTop: '8px'
         }}>
@@ -41,7 +41,7 @@ const FileUploadProgress = ({ progress, fileName, onCancel, isDarkMode }) => {
             </div>
             <div style={{
                 height: '4px',
-                backgroundColor: isDarkMode ? '#4b5563' : '#d1d5db',
+                backgroundColor: '#d1d5db',
                 borderRadius: '2px',
                 overflow: 'hidden'
             }}>

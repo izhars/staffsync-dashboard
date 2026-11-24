@@ -1,3 +1,4 @@
+// src/admin/api/DepartmentsApi.js
 import ApiBase from './ApiBase';
 import { BASE_URL } from './config';
 
@@ -6,26 +7,60 @@ class DepartmentsApi extends ApiBase {
     super(`${BASE_URL}/departments`);
   }
 
-  // ✅ Fetch all departments (with optional filter)
-  async getAll(isActive) {
-    const url = isActive !== undefined ? `${this.endpoint}?isActive=${isActive}` : this.endpoint;
+  // ✅ Fetch all departments (supports isActive: 'all', true, false and search)
+  async getAll(isActive, search) {
+    const params = new URLSearchParams();
+    if (isActive !== undefined && isActive !== null) {
+      params.append('isActive', isActive);
+    }
+    if (search && search.trim()) {
+      params.append('search', search.trim());
+    }
+
+    const queryStr = params.toString();
+    const url = queryStr ? `${this.endpoint}?${queryStr}` : this.endpoint;
     const res = await this.fetchWithErrorHandling(url, { method: 'GET' });
+
     return res.success
-      ? { success: true, departments: res.data?.departments || [], count: res.data?.count || 0 }
-      : { success: false, message: res.data?.message || "No departments found", departments: [] };
+      ? {
+          success: true,
+          departments: res.data?.departments || [],
+          count: res.data?.count || 0,
+        }
+      : {
+          success: false,
+          message: res.data?.message || 'No departments found',
+          departments: [],
+          count: 0,
+        };
   }
 
-  // ✅ Fetch single department
+  // ✅ Fetch single department with employees and analytics
   async getById(id) {
-    const res = await this.fetchWithErrorHandling(`${this.endpoint}/${id}`, { method: 'GET' });
-    return res;
+    const res = await this.fetchWithErrorHandling(`${this.endpoint}/${id}`, {
+      method: 'GET',
+    });
+    return res.success
+      ? {
+          success: true,
+          department: res.data?.department,
+          employees: res.data?.employees || [],
+          stats: res.data?.stats || {},
+        }
+      : {
+          success: false,
+          message: res.data?.message || 'Failed to fetch department details',
+          department: null,
+          employees: [],
+          stats: {},
+        };
   }
 
   // ✅ Create department
-  async create({ name, code, description, head }) {
+  async create(data) {
     const res = await this.fetchWithErrorHandling(this.endpoint, {
       method: 'POST',
-      body: JSON.stringify({ name, code, description, head }),
+      body: JSON.stringify(data),
     });
     return res;
   }
@@ -41,28 +76,45 @@ class DepartmentsApi extends ApiBase {
 
   // ✅ Delete department
   async delete(id) {
-    const res = await this.fetchWithErrorHandling(`${this.endpoint}/${id}`, { method: 'DELETE' });
+    const res = await this.fetchWithErrorHandling(`${this.endpoint}/${id}`, {
+      method: 'DELETE',
+    });
     return res;
   }
 
-  // ✅ NEW METHOD: Fetch main list
+  // ✅ Fetch active departments for select dropdowns
   async fetchDepartments() {
-    const res = await this.fetchWithErrorHandling(this.endpoint, { method: 'GET' });
-
-    return res.success
-      ? {
-          success: true,
-          count: res.data?.count || 0,
-          departments: res.data?.departments || [],
-        }
-      : { success: false, message: res.data?.message || "Failed to fetch departments" };
+    return this.getAll(true);
   }
 
-  // 🔥 ✅ NEW: Toggle Department Active/Inactive
+  // ✅ Toggle Department Active/Inactive (PATCH)
   async toggleStatus(id) {
     const res = await this.fetchWithErrorHandling(
       `${this.endpoint}/${id}/toggle-status`,
-      { method: 'PUT' }
+      { method: 'PATCH' }
+    );
+    return res;
+  }
+
+  // ✅ Get Department Stats Overview
+  async getStatsOverview() {
+    const res = await this.fetchWithErrorHandling(
+      `${this.endpoint}/stats/overview`,
+      { method: 'GET' }
+    );
+    return res.success
+      ? { success: true, stats: res.data?.stats || {} }
+      : { success: false, message: res.data?.message || 'Failed to fetch stats', stats: {} };
+  }
+
+  // ✅ Bulk transfer employees between departments
+  async transferEmployees(sourceDeptId, targetDepartmentId, employeeIds = []) {
+    const res = await this.fetchWithErrorHandling(
+      `${this.endpoint}/${sourceDeptId}/transfer-employees`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ targetDepartmentId, employeeIds }),
+      }
     );
     return res;
   }

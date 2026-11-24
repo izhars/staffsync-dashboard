@@ -15,6 +15,7 @@ class HolidayApi extends ApiBase {
       if (filters.year) params.append('year', filters.year);
       if (filters.month) params.append('month', filters.month);
       if (filters.type) params.append('type', filters.type);
+      if (filters.category) params.append('category', filters.category);
       if (filters.isActive !== undefined) params.append('isActive', filters.isActive);
       if (filters.search) params.append('search', filters.search);
       if (filters.page) params.append('page', filters.page);
@@ -50,6 +51,7 @@ class HolidayApi extends ApiBase {
       const params = new URLSearchParams();
       if (queryParams.type) params.append('type', queryParams.type);
       if (queryParams.month) params.append('month', queryParams.month);
+      if (queryParams.category) params.append('category', queryParams.category);
 
       const queryString = params.toString();
       const url = queryString
@@ -66,6 +68,59 @@ class HolidayApi extends ApiBase {
       };
     } catch (error) {
       return { success: false, message: error.message, holidays: [] };
+    }
+  }
+
+  // Get holidays by category (Mandatory / Restricted)
+  async getHolidaysByCategory(category, queryParams = {}) {
+    try {
+      if (!category) {
+        return { success: false, message: "Category is required" };
+      }
+
+      const params = new URLSearchParams();
+      if (queryParams.year) params.append('year', queryParams.year);
+
+      const queryString = params.toString();
+      const url = queryString
+        ? `${this.endpoint}/category/${category}?${queryString}`
+        : `${this.endpoint}/category/${category}`;
+
+      const result = await this.fetchWithErrorHandling(url);
+      return {
+        success: result.success,
+        category: result.data?.category,
+        year: result.data?.year,
+        count: result.data?.count || 0,
+        holidays: result.data?.data || [],
+        ...result.data
+      };
+    } catch (error) {
+      return { success: false, message: error.message, holidays: [] };
+    }
+  }
+
+  // Get restricted holiday summary (counts + max selectable)
+  async getRestrictedHolidaySummary(year) {
+    try {
+      const params = new URLSearchParams();
+      if (year) params.append('year', year);
+
+      const queryString = params.toString();
+      const url = queryString
+        ? `${this.endpoint}/restricted/summary?${queryString}`
+        : `${this.endpoint}/restricted/summary`;
+
+      const result = await this.fetchWithErrorHandling(url);
+      return {
+        success: result.success,
+        summary: result.data?.summary || {},
+        mandatory: result.data?.mandatory || [],
+        restricted: result.data?.restricted || [],
+        ...result.data
+      };
+    } catch (error) {
+      return { success: false, message: error.message };
     }
   }
 
@@ -146,6 +201,60 @@ class HolidayApi extends ApiBase {
     });
   }
 
+  // ✅ NEW: Upload holiday image
+  async uploadHolidayImage(id, file) {
+    if (!id) {
+      return { success: false, message: "Holiday ID is required" };
+    }
+    if (!file) {
+      return { success: false, message: "Image file is required" };
+    }
+
+    const formData = new FormData();
+    formData.append('image', file);
+
+    return this.fetchWithErrorHandling(`${this.endpoint}/${id}/image`, {
+      method: "POST",
+      body: formData,
+    });
+  }
+
+  // ✅ NEW: Update holiday image (replace)
+  async updateHolidayImage(id, file) {
+    if (!id) {
+      return { success: false, message: "Holiday ID is required" };
+    }
+    if (!file) {
+      return { success: false, message: "Image file is required" };
+    }
+
+    const formData = new FormData();
+    formData.append('image', file);
+
+    return this.fetchWithErrorHandling(`${this.endpoint}/${id}/image`, {
+      method: "PUT",
+      body: formData,
+    });
+  }
+
+  // ✅ NEW: Delete holiday image
+  async deleteHolidayImage(id) {
+    if (!id) {
+      return { success: false, message: "Holiday ID is required" };
+    }
+    return this.fetchWithErrorHandling(`${this.endpoint}/${id}/image`, {
+      method: "DELETE"
+    });
+  }
+
+  // ✅ NEW: Get holiday image
+  async getHolidayImage(id) {
+    if (!id) {
+      return { success: false, message: "Holiday ID is required" };
+    }
+    return this.fetchWithErrorHandling(`${this.endpoint}/${id}/image`);
+  }
+
   // Bulk import holidays (Superadmin access only)
   async bulkImportHolidays(file) {
     const formData = new FormData();
@@ -156,10 +265,8 @@ class HolidayApi extends ApiBase {
     return this.fetchWithErrorHandling(`${this.endpoint}/bulk-import`, {
       method: "POST",
       body: formData,
-      // DO NOT set Content-Type, let browser handle it
     });
   }
-
 
   // Export holidays (Superadmin access only)
   async exportHolidays(params = {}) {
@@ -172,11 +279,10 @@ class HolidayApi extends ApiBase {
         ? `${this.endpoint}/export?${queryParams.toString()}`
         : `${this.endpoint}/export`;
 
-      // For file downloads, you might need to handle response differently
       const response = await fetch(url, {
         method: 'GET',
         headers: {
-          'Authorization': `Bearer ${this.getAuthToken()}`, // Assuming token handling in ApiBase
+          'Authorization': `Bearer ${this.getAuthToken()}`,
         }
       });
 
@@ -212,6 +318,7 @@ class HolidayApi extends ApiBase {
       return {
         success: result.success,
         stats: result.data?.stats || {},
+        byCategory: result.data?.byCategory || [],
         dateDistribution: result.data?.dateDistribution || [],
         ...result.data
       };
@@ -230,7 +337,7 @@ class HolidayApi extends ApiBase {
     });
   }
 
-  // Get dashboard holidays (similar to employees dashboard endpoint)
+  // Get dashboard holidays
   async getDashboardHolidays() {
     try {
       const result = await this.fetchWithErrorHandling(`${BASE_URL}/dashboard/holidays`);

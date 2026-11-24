@@ -24,6 +24,17 @@ class BadgeApi extends ApiBase {
     );
   }
 
+  async updateBadge(badgeId, formData) {
+    return this.fetchWithErrorHandling(
+      `${this.endpoint}/${badgeId}`,
+      {
+        method: "PUT",
+        body: formData,
+        // Don't set Content-Type header for FormData
+      }
+    );
+  }
+
   async deleteBadge(badgeId) {
     return this.fetchWithErrorHandling(
       `${this.endpoint}/${badgeId}`,

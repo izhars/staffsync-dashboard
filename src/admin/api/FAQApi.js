@@ -20,10 +20,11 @@ class FAQApi extends ApiBase {
     });
   }
 
-  getAllFaq(){
-    return this.fetchWithErrorHandling(this.endpoint, {
+  getAllFaq(includeInactive = false) {
+    const url = includeInactive ? `${this.endpoint}?includeInactive=true` : this.endpoint;
+    return this.fetchWithErrorHandling(url, {
       method: "GET",
-       });
+    });
   }
 
   addCategory(data) {
@@ -60,10 +61,15 @@ class FAQApi extends ApiBase {
     });
   }
 
-  deleteFaq(faqId) {
-    return this.fetchWithErrorHandling(`${this.endpoint}/faq/${faqId}`, {
+  deleteFaq(faqId, permanent = true) {
+    const url = permanent ? `${this.endpoint}/faq/${faqId}?permanent=true` : `${this.endpoint}/faq/${faqId}`;
+    return this.fetchWithErrorHandling(url, {
       method: "DELETE",
     });
+  }
+
+  toggleFaqStatus(faqId, isActive) {
+    return this.updateFaq(faqId, { isActive });
   }
 
   reorderFaqs(categoryId, orderList) {

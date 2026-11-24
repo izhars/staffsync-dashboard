@@ -1,752 +1,916 @@
-import React, { useEffect, useState, useContext } from "react";
+// src/pages/AwardScreen.js
+import React, { useEffect, useState, useContext, useMemo } from "react";
 import AwardApi from "../api/AwardApi";
-import EmployeesApi from "../api/EmployeesApi"; // Add this import
-import Sidebar from '../component/Sidebar';
-import Navbar from '../component/Navbar';
+import EmployeesApi from "../api/EmployeesApi";
 import { AdminContext } from '../context/AdminContext';
-import { useTheme } from '../context/ThemeContext';
 import BadgeSelector from '../component/BadgeSelector';
+import {
+  GlobalStyles, Card, Badge, IconChip, Spinner,
+  PAGE_BG, CARD_BG, PRIMARY, COLORS, font, mono,
+  btnGhost, btnPrimary, inputStyle, selectStyle,
+} from '../designSystem';
 
-const AwardScreen = () => {
-    const [awards, setAwards] = useState([]);
-    const [employees, setEmployees] = useState([]); // New state for employees
-    const [filteredEmployees, setFilteredEmployees] = useState([]); // For search
-    const [showEmployeeDropdown, setShowEmployeeDropdown] = useState(false); // Dropdown visibility
-    const [employeeSearch, setEmployeeSearch] = useState(""); // Search term
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState("");
-    const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-    const [showCreateForm, setShowCreateForm] = useState(false);
+// ─── Inline SVG Icons ────────────────────────────────────────────────────────
+const Icon = ({ d, size = 16, color = "currentColor", style }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
+    stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"
+    style={{ flexShrink: 0, ...style }}>
+    {Array.isArray(d) ? d.map((p, i) => <path key={i} d={p} />) : <path d={d} />}
+  </svg>
+);
 
-    // Form state - Enhanced to include employee selection
-    const [formData, setFormData] = useState({
-        name: "",
-        description: "",
-        awardedTo: "", // This will store employee ID
-        selectedEmployee: null, // This will store the full employee object
-        selectedBadge: null // Add this for badge selection
+const Icons = {
+  award: ["M6 9H4.5a2.5 2.5 0 0 1 0-5H6", "M18 9h1.5a2.5 2.5 0 0 0 0-5H18", "M4 22h16", "M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22", "M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22", "M18 2H6v7a6 6 0 0 0 12 0V2Z"],
+  trophy: ["M6 9H4.5a2.5 2.5 0 0 1 0-5H6", "M18 9h1.5a2.5 2.5 0 0 0 0-5H18", "M4 22h16", "M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22", "M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22", "M18 2H6v7a6 6 0 0 0 12 0V2Z"],
+  check: "M20 6L9 17l-5-5",
+  clock: ["M12 2a10 10 0 100 20 10 10 0 000-20z", "M12 6v6l4 2"],
+  alert: ["M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z", "M12 9v4", "M12 17h.01"],
+  search: "M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z",
+  refresh: ["M23 4v6h-6", "M1 20v-6h6", "M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"],
+  user: ["M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2", "M12 11a4 4 0 100-8 4 4 0 000 8z"],
+  mail: ["M4 4h16a2 2 0 012 2v12a2 2 0 01-2 2H4a2 2 0 01-2-2V6a2 2 0 012-2z", "M22 6l-10 7L2 6"],
+  calendar: "M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z",
+  briefcase: ["M4 7h16a2 2 0 012 2v10a2 2 0 01-2 2H4a2 2 0 01-2-2V9a2 2 0 012-2z", "M16 7V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v2"],
+  inbox: ["M22 12h-6l-2 3h-4l-2-3H2", "M5.45 5.11L2 12v6a2 2 0 002 2h16a2 2 0 002-2v-6l-3.45-6.89A2 2 0 0016.76 4H7.24a2 2 0 00-1.79 1.11z"],
+  plus: ["M12 5v14", "M5 12h14"],
+  close: ["M18 6L6 18", "M6 6l12 12"],
+  medal: ["M12 15a6 6 0 100-12 6 6 0 000 12z", "M8.5 14.5L7 22l5-3 5 3-1.5-7.5"],
+  star: ["M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"],
+  filter: ["M22 3H2l8 9.46V19l4 2v-8.54L22 3z"],
+  eye: ["M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z", "M12 15a3 3 0 100-6 3 3 0 000 6z"],
+};
+
+// ─── Helpers ────────────────────────────────────────────────────────────────
+const fmtDate = (d) => {
+  if (!d) return '—';
+  try {
+    return new Date(d).toLocaleDateString('en-US', {
+      year: 'numeric', month: 'short', day: 'numeric',
     });
+  } catch { return '—'; }
+};
 
-    const { isDarkMode } = useTheme();
-    const { admin } = useContext(AdminContext) || {};
+const getInitials = (name) => {
+  if (!name) return '?';
+  return name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2);
+};
 
-    const isHRorAbove = ['superadmin', 'hr'].includes(admin?.role);
+const getAvatarColor = (name) => {
+  const colors = [
+    { bg: '#dbeafe', text: '#2563eb' },
+    { bg: '#dcfce7', text: '#16a34a' },
+    { bg: '#fef3c7', text: '#d97706' },
+    { bg: '#fce7f3', text: '#db2777' },
+    { bg: '#e0e7ff', text: '#4f46e5' },
+    { bg: '#ccfbf1', text: '#0d9488' },
+    { bg: '#fee2e2', text: '#dc2626' },
+    { bg: '#f3e8ff', text: '#9333ea' },
+  ];
+  if (!name) return colors[0];
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
+  return colors[Math.abs(hash) % colors.length];
+};
 
-    // Fetch employees when component mounts
-    useEffect(() => {
-        if (isHRorAbove) {
-            fetchEmployees();
-        }
-    }, [isHRorAbove]);
+// ─── Main Component ─────────────────────────────────────────────────────────
+const AwardScreen = () => {
+  const { admin, loading: adminLoading } = useContext(AdminContext) || {};
 
-    // Fetch employees function
-    const fetchEmployees = async () => {
-        try {
-            const res = await EmployeesApi.getAllEmployees();
-            if (res.success && res.employees) {
-                setEmployees(res.employees);
-                setFilteredEmployees(res.employees);
-            }
-        } catch (err) {
-            console.error("Error fetching employees:", err);
-        }
+  const [awards, setAwards] = useState([]);
+  const [employees, setEmployees] = useState([]);
+  const [filteredEmployees, setFilteredEmployees] = useState([]);
+  const [showEmployeeDropdown, setShowEmployeeDropdown] = useState(false);
+  const [employeeSearch, setEmployeeSearch] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [searchTerm, setSearchTerm] = useState("");
+  const [sortBy, setSortBy] = useState("newest");
+
+  const [formData, setFormData] = useState({
+    name: "",
+    description: "",
+    awardedTo: "",
+    selectedEmployee: null,
+    selectedBadge: null
+  });
+
+  const isHRorAbove = ['superadmin', 'hr_admin'].includes(admin?.role);
+
+  const showSuccess = (msg) => { setSuccess(msg); setTimeout(() => setSuccess(null), 3000); };
+
+  // ─── Fetch Employees ─────────────────────────────────────────────────────
+  const fetchEmployees = async () => {
+    try {
+      const res = await EmployeesApi.getAllEmployees();
+      if (res.success && res.employees) {
+        setEmployees(res.employees);
+        setFilteredEmployees(res.employees);
+      }
+    } catch (err) {
+      console.error("Error fetching employees:", err);
+    }
+  };
+
+  useEffect(() => {
+    if (isHRorAbove) fetchEmployees();
+  }, [isHRorAbove]);
+
+  // ─── Fetch Awards ────────────────────────────────────────────────────────
+  const fetchAwards = async () => {
+    setError("");
+    try {
+      const res = isHRorAbove
+        ? await AwardApi.getAwards()
+        : await AwardApi.getMyAwards();
+      const awardData = res.data?.data || [];
+
+      if (res.success && Array.isArray(awardData)) {
+        setAwards(awardData);
+      } else {
+        setAwards([]);
+        setError(res.message || "Invalid data received");
+      }
+    } catch (err) {
+      console.error("❌ Error fetching awards:", err);
+      setError("Something went wrong");
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  };
+
+  useEffect(() => { fetchAwards(); }, [isHRorAbove]);
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    setError("");
+    await fetchAwards();
+  };
+
+  // ─── Derived ─────────────────────────────────────────────────────────────
+  const filteredAwards = useMemo(() => {
+    let result = [...awards];
+    if (searchTerm) {
+      const term = searchTerm.toLowerCase();
+      result = result.filter(a =>
+        a.name?.toLowerCase().includes(term) ||
+        a.description?.toLowerCase().includes(term) ||
+        a.awardedTo?.firstName?.toLowerCase().includes(term) ||
+        a.awardedTo?.lastName?.toLowerCase().includes(term) ||
+        a.awardedTo?.email?.toLowerCase().includes(term) ||
+        a.awardedBy?.firstName?.toLowerCase().includes(term) ||
+        a.awardedBy?.lastName?.toLowerCase().includes(term)
+      );
+    }
+    result.sort((a, b) => {
+      switch (sortBy) {
+        case 'newest':
+          return new Date(b.dateAwarded || b.createdAt) - new Date(a.dateAwarded || a.createdAt);
+        case 'oldest':
+          return new Date(a.dateAwarded || a.createdAt) - new Date(b.dateAwarded || b.createdAt);
+        case 'name':
+          return (a.name || '').localeCompare(b.name || '');
+        default:
+          return 0;
+      }
+    });
+    return result;
+  }, [awards, searchTerm, sortBy]);
+
+  const stats = useMemo(() => {
+    const now = new Date();
+    const thisMonth = awards.filter(a => {
+      const d = new Date(a.dateAwarded || a.createdAt);
+      return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+    }).length;
+    const withBadges = awards.filter(a => a.badgeUrl).length;
+    const uniqueRecipients = new Set(awards.map(a => a.awardedTo?._id)).size;
+    return {
+      total: awards.length,
+      thisMonth,
+      withBadges,
+      uniqueRecipients,
     };
+  }, [awards]);
 
-    // Add badge selection handler
-    const handleBadgeSelect = (badge) => {
+  const hasActiveFilters = !!searchTerm;
+
+  // ─── Employee Search ─────────────────────────────────────────────────────
+  const handleEmployeeSearch = (searchTerm) => {
+    setEmployeeSearch(searchTerm);
+    if (searchTerm.trim() === "") {
+      setFilteredEmployees(employees);
+    } else {
+      const filtered = employees.filter(emp =>
+        emp.fullName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        emp.employeeId?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        emp.email?.toLowerCase().includes(searchTerm.toLowerCase())
+      );
+      setFilteredEmployees(filtered);
+    }
+  };
+
+  const handleEmployeeSelect = (employee) => {
+    setFormData({
+      ...formData,
+      awardedTo: employee._id,
+      selectedEmployee: employee
+    });
+    setEmployeeSearch(employee.fullName);
+    setShowEmployeeDropdown(false);
+  };
+
+  const clearEmployeeSelection = () => {
+    setFormData({
+      ...formData,
+      awardedTo: "",
+      selectedEmployee: null
+    });
+    setEmployeeSearch("");
+    setFilteredEmployees(employees);
+  };
+
+  // ─── Create Award ────────────────────────────────────────────────────────
+  const handleCreate = async (e) => {
+    e.preventDefault();
+    setError("");
+    setLoading(true);
+
+    try {
+      const payload = {
+        name: formData.name,
+        description: formData.description,
+        awardedTo: formData.awardedTo,
+        badgeUrl: formData.selectedBadge?.imageUrl || ""
+      };
+
+      const res = await AwardApi.createAward(payload);
+      if (res.success) {
+        await fetchAwards();
+        setShowCreateForm(false);
         setFormData({
-            ...formData,
-            selectedBadge: badge
-        });
-    };
-
-    // Handle employee search
-    const handleEmployeeSearch = (searchTerm) => {
-        setEmployeeSearch(searchTerm);
-        if (searchTerm.trim() === "") {
-            setFilteredEmployees(employees);
-        } else {
-            const filtered = employees.filter(emp =>
-                emp.fullName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                emp.employeeId.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                emp.email.toLowerCase().includes(searchTerm.toLowerCase())
-            );
-            setFilteredEmployees(filtered);
-        }
-    };
-
-    // Handle employee selection
-    const handleEmployeeSelect = (employee) => {
-        setFormData({
-            ...formData,
-            awardedTo: employee._id, // ✅ Send MongoDB _id
-            selectedEmployee: employee
-        });
-        setEmployeeSearch(employee.fullName);
-        setShowEmployeeDropdown(false);
-    };
-
-
-    // Clear employee selection
-    const clearEmployeeSelection = () => {
-        setFormData({
-            ...formData,
-            awardedTo: "",
-            selectedEmployee: null
+          name: "",
+          description: "",
+          awardedTo: "",
+          selectedEmployee: null,
+          selectedBadge: null
         });
         setEmployeeSearch("");
-        setFilteredEmployees(employees);
-    };
+        showSuccess("Award created successfully");
+      } else {
+        setError(res.message || "Failed to create award");
+      }
+    } catch (err) {
+      console.error("❌ Create award error:", err);
+      setError("Failed to create award");
+    } finally {
+      setLoading(false);
+    }
+  };
 
-    const fetchAwards = async () => {
-        setLoading(true);
-        setError("");
+  const handleInputChange = (e) => {
+    setFormData({ ...formData, [e.target.name]: e.target.value });
+  };
 
-        try {
-            const res = isHRorAbove
-                ? await AwardApi.getAwards()
-                : await AwardApi.getMyAwards();
-            const awardData = res.data?.data || [];
+  const handleBadgeSelect = (badge) => {
+    setFormData({ ...formData, selectedBadge: badge });
+  };
 
-            if (res.success && Array.isArray(awardData)) {
-                setAwards(awardData);
-            } else {
-                console.warn("⚠️ Invalid data structure:", res);
-                setAwards([]);
-                setError(res.message || "Invalid data received");
-            }
-        } catch (err) {
-            console.error("❌ Error fetching awards:", err);
-            setError("Something went wrong");
-        } finally {
-            setLoading(false);
-        }
-    };
+  // ─── Guards ──────────────────────────────────────────────────────────────
+  if (adminLoading) {
+    return (
+      <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: PAGE_BG }}>
+        <GlobalStyles />
+        <Spinner size={30} />
+      </div>
+    );
+  }
 
-    useEffect(() => {
-        fetchAwards();
-    }, [isHRorAbove]);
+  if (!admin || !admin.role) {
+    return (
+      <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: PAGE_BG }}>
+        <GlobalStyles />
+        <div style={{ background: CARD_BG, padding: 40, borderRadius: 12, textAlign: "center", border: "0.5px solid #f3f4f6", maxWidth: 340 }}>
+          <IconChip tone="red" size={44}>
+            <Icon d={Icons.alert} size={22} color={COLORS.red.text} />
+          </IconChip>
+          <h2 style={{ margin: "16px 0 6px 0", fontSize: 18, fontWeight: 700, color: "#1a1d29" }}>Access denied</h2>
+          <p style={{ color: "#6b7280", fontSize: 13, margin: 0 }}>You are not authorized to access this page.</p>
+        </div>
+      </div>
+    );
+  }
 
-    const handleCreate = async (e) => {
-        e.preventDefault();
-        setError("");
-        setLoading(true);
+  // ─── Metrics ─────────────────────────────────────────────────────────────
+  const metrics = isHRorAbove ? [
+    { label: 'Total awards', value: stats.total, icon: Icons.trophy, tone: 'blue', trend: 'All time', sub: 'All awards created' },
+    { label: 'This month', value: stats.thisMonth, icon: Icons.calendar, tone: 'green', trend: '+8%', sub: 'Awards given' },
+    { label: 'Unique recipients', value: stats.uniqueRecipients, icon: Icons.user, tone: 'purple', trend: `${stats.total > 0 ? Math.round((stats.uniqueRecipients / stats.total) * 100) : 0}%`, sub: 'Employees recognized' },
+    { label: 'With badges', value: stats.withBadges, icon: Icons.star, tone: 'amber', trend: `${stats.total > 0 ? Math.round((stats.withBadges / stats.total) * 100) : 0}%`, sub: 'Badge attached' },
+  ] : [
+    { label: 'My awards', value: stats.total, icon: Icons.trophy, tone: 'blue', trend: 'Total', sub: 'Total received' },
+    { label: 'This month', value: stats.thisMonth, icon: Icons.calendar, tone: 'green', trend: 'Recent', sub: 'Recently awarded' },
+    { label: 'With badges', value: stats.withBadges, icon: Icons.star, tone: 'amber', trend: 'Badge', sub: 'Badge attached' },
+  ];
 
-        try {
-            const payload = {
-                name: formData.name,
-                description: formData.description,
-                awardedTo: formData.awardedTo,
-                badgeUrl: formData.selectedBadge?.imageUrl || "" // Use selected badge URL
-            };
+  // ─── Render ──────────────────────────────────────────────────────────────
+  return (
+    <div className="ds-root" style={{ minHeight: "100vh", background: PAGE_BG, fontFamily: font }}>
+      <GlobalStyles />
 
-            const res = await AwardApi.createAward(payload);
-            if (res.success) {
-                // Instead of manually updating state, refetch all awards
-                await fetchAwards(); // ✅ This ensures complete data with populated fields
+      {/* ── Sticky wrapper — full-width, PAGE_BG so scrolled content is hidden ── */}
+      <div
+        style={{
+          position: 'sticky',
+          top: 0,
+          zIndex: 10,
+          background: PAGE_BG,
+          padding: '12px 12px 0',
+        }}
+      >
+        {/* Inner rounded card */}
+        <div
+          style={{
+            background: CARD_BG,
+            border: '0.5px solid #f3f4f6',
+            borderRadius: 14,
+            boxShadow: '0 1px 3px rgba(15,23,42,0.04), 0 8px 24px rgba(15,23,42,0.04)',
+          }}
+        >
+          <div style={{ padding: '12px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <IconChip tone="blue" size={28}>
+                <Icon d={Icons.trophy} size={14} color={COLORS.blue.text} />
+              </IconChip>
+              <div>
+                <div style={{ fontSize: 15, fontWeight: 600, color: '#1a1d29' }}>
+                  {isHRorAbove ? "Manage awards" : "My awards"}
+                </div>
+                <div style={{ fontSize: 12, color: '#9ca3af' }}>
+                  {isHRorAbove ? "Recognize outstanding performance" : "Your recognition and achievements"}
+                </div>
+              </div>
+            </div>
 
-                setShowCreateForm(false);
-                setFormData({
-                    name: "",
-                    description: "",
-                    awardedTo: "",
-                    selectedEmployee: null,
-                    selectedBadge: null // Add this
-                });
-                setEmployeeSearch("");
-            } else {
-                setError(res.message || "Failed to create award");
-            }
-        } catch (err) {
-            console.error("❌ Create award error:", err);
-            setError("Failed to create award");
-        } finally {
-            setLoading(false);
-        }
-    };
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <Badge tone="blue" dot>{stats.total} awards</Badge>
+              <button
+                className="ds-btn-ghost"
+                style={{ ...btnGhost, height: 32, padding: '0 12px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                onClick={handleRefresh}
+                disabled={refreshing || loading}
+              >
+                {refreshing ? <Spinner size={12} /> : <Icon d={Icons.refresh} size={12} />}
+                {refreshing ? "Refreshing…" : "Refresh"}
+              </button>
+              {isHRorAbove && (
+                <button
+                  className="ds-btn-primary"
+                  style={{ ...btnPrimary, height: 32, padding: '0 14px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                  onClick={() => setShowCreateForm(true)}
+                >
+                  <Icon d={Icons.plus} size={12} color="#fff" />
+                  New award
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
 
+      <main style={{ padding: '20px 12px 48px' }}>
 
-    const handleInputChange = (e) => {
-        setFormData({ ...formData, [e.target.name]: e.target.value });
-    };
+        {/* ── Notifications ─────────────────────────────────────────────── */}
+        {error && (
+          <Card style={{ padding: 14, marginBottom: 16, display: 'flex', alignItems: 'center', gap: 12, borderColor: COLORS.red.border, background: COLORS.red.bg }}>
+            <Icon d={Icons.alert} size={16} color={COLORS.red.text} />
+            <span style={{ color: COLORS.red.text, fontSize: 12.5, flex: 1 }}>{error}</span>
+            <button onClick={() => setError("")} style={{ background: 'none', border: 'none', color: COLORS.red.text, cursor: 'pointer', fontSize: 16 }}>×</button>
+          </Card>
+        )}
+        {success && (
+          <Card style={{ padding: 14, marginBottom: 16, display: 'flex', alignItems: 'center', gap: 12, borderColor: COLORS.green.border, background: COLORS.green.bg }}>
+            <Icon d={Icons.check} size={16} color={COLORS.green.text} />
+            <span style={{ color: COLORS.green.text, fontSize: 12.5, flex: 1 }}>{success}</span>
+            <button onClick={() => setSuccess("")} style={{ background: 'none', border: 'none', color: COLORS.green.text, cursor: 'pointer', fontSize: 16 }}>×</button>
+          </Card>
+        )}
 
-    const handleMenuToggle = () => setSidebarCollapsed(prev => !prev);
-    const sidebarWidth = sidebarCollapsed ? "80px" : "280px";
+        {/* ── Stats Cards ───────────────────────────────────────────────── */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16, marginBottom: 24 }}>
+          {metrics.map((m, idx) => (
+            <Card key={idx} delay={idx * 25} style={{ padding: 18 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+                <IconChip tone={m.tone} size={34}>
+                  <Icon d={m.icon} size={16} color={COLORS[m.tone]?.text || PRIMARY} />
+                </IconChip>
+                {m.trend && <Badge tone={m.tone}>{m.trend}</Badge>}
+              </div>
+              <div style={{ fontSize: 22, fontWeight: 700, color: '#1a1d29', fontFamily: mono, lineHeight: 1, marginBottom: 4 }}>
+                {m.value}
+              </div>
+              <div style={{ fontSize: 12.5, fontWeight: 600, color: '#374151', marginBottom: 2 }}>{m.label}</div>
+              <div style={{ fontSize: 11, color: '#9ca3af' }}>{m.sub}</div>
+            </Card>
+          ))}
+        </div>
 
-    // Employee Selector Component
-    const EmployeeSelector = () => (
-        <div style={{ position: "relative", marginBottom: "12px" }}>
-            <div style={{ position: "relative" }}>
+        {/* ── Filters ───────────────────────────────────────────────────── */}
+        <Card style={{ padding: 18, marginBottom: 16 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14, alignItems: 'end' }}>
+            <div>
+              <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#9ca3af', marginBottom: 6 }}>
+                Search
+              </label>
+              <div style={{ position: 'relative' }}>
+                <Icon d={Icons.search} size={14} color="#9ca3af" style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)' }} />
                 <input
-                    type="text"
-                    placeholder="Search and select employee *"
-                    value={employeeSearch}
-                    onChange={(e) => {
+                  style={{ ...inputStyle, paddingLeft: 34 }}
+                  placeholder="Award name, recipient, or giver…"
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#9ca3af', marginBottom: 6 }}>
+                Sort by
+              </label>
+              <select
+                style={{ ...inputStyle, cursor: 'pointer' }}
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value)}
+              >
+                <option value="newest">Newest first</option>
+                <option value="oldest">Oldest first</option>
+                <option value="name">Award name (A-Z)</option>
+              </select>
+            </div>
+          </div>
+
+          {hasActiveFilters && (
+            <div style={{ marginTop: 14 }}>
+              <button
+                className="ds-btn-ghost"
+                style={btnGhost}
+                onClick={() => setSearchTerm('')}
+              >
+                Clear all filters
+              </button>
+            </div>
+          )}
+        </Card>
+
+        {/* ── Summary bar ───────────────────────────────────────────────── */}
+        {hasActiveFilters && (
+          <div style={{
+            background: COLORS.blue.bg, border: `0.5px solid ${COLORS.blue.border}`,
+            padding: '10px 16px', borderRadius: 8, marginBottom: 16,
+            fontSize: 12.5, color: COLORS.blue.text,
+            display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10,
+          }}>
+            <span>
+              Showing <strong>{filteredAwards.length}</strong> of <strong>{awards.length}</strong> awards
+              {searchTerm && ` matching "${searchTerm}"`}
+            </span>
+          </div>
+        )}
+
+        {/* ── Grid ──────────────────────────────────────────────────────── */}
+        {loading ? (
+          <Card style={{ padding: 60, textAlign: 'center' }}>
+            <Spinner size={30} />
+            <p style={{ color: '#6b7280', fontSize: 13, marginTop: 12 }}>Loading awards…</p>
+          </Card>
+        ) : filteredAwards.length === 0 ? (
+          <Card style={{ textAlign: 'center', padding: '56px 20px' }}>
+            <div style={{ display: 'inline-flex', marginBottom: 14 }}>
+              <IconChip tone="slate" size={48}>
+                <Icon d={Icons.trophy} size={22} color="#9ca3af" />
+              </IconChip>
+            </div>
+            <h3 style={{ color: '#1a1d29', marginBottom: 8, fontSize: 16, fontWeight: 600 }}>
+              {isHRorAbove ? "No awards created yet" : "No awards received"}
+            </h3>
+            <p style={{ color: '#9ca3af', fontSize: 13, maxWidth: 400, margin: '0 auto 18px' }}>
+              {isHRorAbove
+                ? 'Start recognizing outstanding performance by creating your first award.'
+                : 'Awards will appear here when you receive recognition for your work.'}
+            </p>
+            {hasActiveFilters ? (
+              <button
+                className="ds-btn-primary"
+                style={btnPrimary}
+                onClick={() => setSearchTerm('')}
+              >
+                Clear filters
+              </button>
+            ) : isHRorAbove && (
+              <button
+                className="ds-btn-primary"
+                style={btnPrimary}
+                onClick={() => setShowCreateForm(true)}
+              >
+                <Icon d={Icons.plus} size={12} color="#fff" />
+                Create first award
+              </button>
+            )}
+          </Card>
+        ) : (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: 16 }}>
+            {filteredAwards.map((award) => (
+              <AwardCard key={award._id} award={award} isHRorAbove={isHRorAbove} />
+            ))}
+          </div>
+        )}
+      </main>
+
+      {/* ── Create Form Modal ───────────────────────────────────────────── */}
+      {showCreateForm && (
+        <div
+          style={{
+            position: "fixed", top: 0, left: 0, right: 0, bottom: 0,
+            backgroundColor: "rgba(15,23,42,0.6)",
+            backdropFilter: "blur(4px)",
+            display: "flex", alignItems: "center", justifyContent: "center",
+            zIndex: 1000, padding: 20,
+          }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setShowEmployeeDropdown(false);
+              setShowCreateForm(false);
+            }
+          }}
+        >
+          <div style={{
+            backgroundColor: CARD_BG,
+            padding: 24,
+            borderRadius: 12,
+            width: "100%",
+            maxWidth: 520,
+            maxHeight: "90vh",
+            overflowY: "auto",
+            boxShadow: "0 10px 25px rgba(0,0,0,0.2)",
+            border: "0.5px solid #f3f4f6",
+          }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <IconChip tone="blue" size={32}>
+                  <Icon d={Icons.trophy} size={16} color={COLORS.blue.text} />
+                </IconChip>
+                <div>
+                  <div style={{ fontSize: 15, fontWeight: 600, color: '#1a1d29' }}>Create new award</div>
+                  <div style={{ fontSize: 12, color: '#9ca3af' }}>Recognize an outstanding employee</div>
+                </div>
+              </div>
+              <button
+                onClick={() => { setShowCreateForm(false); clearEmployeeSelection(); }}
+                style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9ca3af', padding: 4 }}
+              >
+                <Icon d={Icons.close} size={18} color="#9ca3af" />
+              </button>
+            </div>
+
+            <form onSubmit={handleCreate}>
+              <div style={{ marginBottom: 14 }}>
+                <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#9ca3af', marginBottom: 6 }}>
+                  Award name *
+                </label>
+                <input
+                  type="text"
+                  name="name"
+                  placeholder="e.g. Employee of the Month"
+                  value={formData.name}
+                  onChange={handleInputChange}
+                  required
+                  style={inputStyle}
+                />
+              </div>
+
+              <div style={{ marginBottom: 14 }}>
+                <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#9ca3af', marginBottom: 6 }}>
+                  Description
+                </label>
+                <textarea
+                  name="description"
+                  placeholder="Describe the achievement…"
+                  value={formData.description}
+                  onChange={handleInputChange}
+                  rows="3"
+                  style={{ ...inputStyle, resize: "vertical", fontFamily: 'inherit' }}
+                />
+              </div>
+
+              {/* Employee Selector */}
+              <div style={{ marginBottom: 14 }}>
+                <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#9ca3af', marginBottom: 6 }}>
+                  Recipient *
+                </label>
+                <div style={{ position: "relative" }}>
+                  <div style={{ position: "relative" }}>
+                    <input
+                      type="text"
+                      placeholder="Search by name, ID, or email…"
+                      value={employeeSearch}
+                      onChange={(e) => {
                         handleEmployeeSearch(e.target.value);
                         setShowEmployeeDropdown(true);
-                    }}
-                    onFocus={() => setShowEmployeeDropdown(true)}
-                    required
-                    style={{
-                        ...inputStyle(isDarkMode),
+                      }}
+                      onFocus={() => setShowEmployeeDropdown(true)}
+                      required
+                      style={{
+                        ...inputStyle,
                         paddingRight: formData.selectedEmployee ? "80px" : "40px"
-                    }}
-                />
+                      }}
+                    />
 
-                {/* Search Icon */}
-                <div style={{
-                    position: "absolute",
-                    right: formData.selectedEmployee ? "40px" : "12px",
-                    top: "50%",
-                    transform: "translateY(-50%)",
-                    cursor: "pointer",
-                    color: isDarkMode ? '#94a3b8' : '#64748b'
-                }}>
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <circle cx="11" cy="11" r="8"></circle>
-                        <path d="M21 21l-4.35-4.35"></path>
-                    </svg>
-                </div>
+                    <div style={{
+                      position: "absolute",
+                      right: formData.selectedEmployee ? "40px" : "12px",
+                      top: "50%",
+                      transform: "translateY(-50%)",
+                      color: '#9ca3af'
+                    }}>
+                      <Icon d={Icons.search} size={14} color="#9ca3af" />
+                    </div>
 
-                {/* Clear Button */}
-                {formData.selectedEmployee && (
-                    <button
+                    {formData.selectedEmployee && (
+                      <button
                         type="button"
                         onClick={clearEmployeeSelection}
                         style={{
-                            position: "absolute",
-                            right: "12px",
-                            top: "50%",
-                            transform: "translateY(-50%)",
-                            background: "none",
-                            border: "none",
-                            cursor: "pointer",
-                            color: "#ef4444",
-                            padding: "2px"
+                          position: "absolute", right: "12px", top: "50%",
+                          transform: "translateY(-50%)",
+                          background: "none", border: "none", cursor: "pointer",
+                          color: COLORS.red.text, padding: "2px"
                         }}
-                    >
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                            <line x1="18" y1="6" x2="6" y2="18"></line>
-                            <line x1="6" y1="6" x2="18" y2="18"></line>
-                        </svg>
-                    </button>
-                )}
-            </div>
+                      >
+                        <Icon d={Icons.close} size={14} color={COLORS.red.text} />
+                      </button>
+                    )}
+                  </div>
 
-            {/* Dropdown */}
-            {showEmployeeDropdown && filteredEmployees.length > 0 && (
-                <div style={{
-                    position: "absolute",
-                    top: "100%",
-                    left: 0,
-                    right: 0,
-                    backgroundColor: isDarkMode ? '#334155' : 'white',
-                    border: `1px solid ${isDarkMode ? '#475569' : '#e2e8f0'}`,
-                    borderRadius: "6px",
-                    boxShadow: "0 4px 6px rgba(0,0,0,0.1)",
-                    maxHeight: "200px",
-                    overflowY: "auto",
-                    zIndex: 1000
-                }}>
-                    {filteredEmployees.map((employee) => (
-                        <div
-                            key={employee._id}
-                            onClick={() => handleEmployeeSelect(employee)}
-                            style={{
-                                padding: "12px",
-                                cursor: "pointer",
-                                borderBottom: `1px solid ${isDarkMode ? '#475569' : '#e2e8f0'}`,
-                                backgroundColor: isDarkMode ? '#334155' : 'white',
-                                transition: "background-color 0.2s"
-                            }}
-                            onMouseEnter={(e) => {
-                                e.target.style.backgroundColor = isDarkMode ? '#475569' : '#f8fafc';
-                            }}
-                            onMouseLeave={(e) => {
-                                e.target.style.backgroundColor = isDarkMode ? '#334155' : 'white';
-                            }}
-                        >
-                            <div style={{
-                                fontWeight: "500",
-                                color: isDarkMode ? '#e2e8f0' : '#1e293b',
-                                marginBottom: "2px"
-                            }}>
-                                {employee.fullName}
-                            </div>
-                            <div style={{
-                                fontSize: "0.8rem",
-                                color: isDarkMode ? '#94a3b8' : '#64748b'
-                            }}>
-                                {employee.employeeId} • {employee.email}
-                            </div>
-                            <div style={{
-                                fontSize: "0.75rem",
-                                color: isDarkMode ? '#94a3b8' : '#64748b'
-                            }}>
-                                {employee.designation} • {employee.department?.name}
-                            </div>
-                        </div>
-                    ))}
-                </div>
-            )}
-
-            {/* No results message */}
-            {showEmployeeDropdown && filteredEmployees.length === 0 && employeeSearch && (
-                <div style={{
-                    position: "absolute",
-                    top: "100%",
-                    left: 0,
-                    right: 0,
-                    backgroundColor: isDarkMode ? '#334155' : 'white',
-                    border: `1px solid ${isDarkMode ? '#475569' : '#e2e8f0'}`,
-                    borderRadius: "6px",
-                    padding: "12px",
-                    textAlign: "center",
-                    color: isDarkMode ? '#94a3b8' : '#64748b',
-                    zIndex: 1000
-                }}>
-                    No employees found
-                </div>
-            )}
-        </div>
-    );
-
-    // Enhanced Empty State Component
-    const EmptyState = () => (
-        <div style={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: "60px 20px",
-            textAlign: "center",
-            backgroundColor: isDarkMode ? '#1e293b' : 'white',
-            borderRadius: "12px",
-            boxShadow: "0 4px 6px rgba(0,0,0,0.1)"
-        }}>
-            {/* Award Icon */}
-            <div style={{
-                width: "80px",
-                height: "80px",
-                backgroundColor: isDarkMode ? '#334155' : '#f1f5f9',
-                borderRadius: "50%",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                marginBottom: "24px",
-                border: `2px solid ${isDarkMode ? '#475569' : '#e2e8f0'}`
-            }}>
-                <svg
-                    width="40"
-                    height="40"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke={isDarkMode ? '#94a3b8' : '#64748b'}
-                    strokeWidth="1.5"
-                >
-                    <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
-                    <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
-                    <path d="M4 22h16" />
-                    <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
-                    <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
-                    <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
-                </svg>
-            </div>
-
-            {/* Title */}
-            <h2 style={{
-                color: isDarkMode ? '#e2e8f0' : '#1e293b',
-                fontSize: "1.5rem",
-                fontWeight: "600",
-                margin: "0 0 12px 0"
-            }}>
-                {isHRorAbove ? "No Awards Created Yet" : "No Awards Received"}
-            </h2>
-
-            {/* Description */}
-            <p style={{
-                color: isDarkMode ? '#94a3b8' : '#64748b',
-                fontSize: "1rem",
-                lineHeight: "1.5",
-                margin: "0 0 32px 0",
-                maxWidth: "400px"
-            }}>
-                {isHRorAbove
-                    ? "Start recognizing outstanding performance by creating your first award. Build a culture of appreciation and motivation."
-                    : "Awards will appear here when you receive recognition for your outstanding work. Keep up the great effort!"
-                }
-            </p>
-
-            {/* Action Button - Only for HR and above */}
-            {isHRorAbove && (
-                <button
-                    onClick={() => setShowCreateForm(true)}
-                    style={{
-                        padding: "12px 24px",
-                        backgroundColor: "#3b82f6",
-                        color: "white",
-                        border: "none",
-                        borderRadius: "8px",
-                        fontSize: "1rem",
-                        fontWeight: "500",
-                        cursor: "pointer",
-                        transition: "background-color 0.2s",
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "8px"
-                    }}
-                    onMouseEnter={(e) => e.target.style.backgroundColor = "#2563eb"}
-                    onMouseLeave={(e) => e.target.style.backgroundColor = "#3b82f6"}
-                >
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <line x1="12" y1="5" x2="12" y2="19"></line>
-                        <line x1="5" y1="12" x2="19" y2="12"></line>
-                    </svg>
-                    Create First Award
-                </button>
-            )}
-
-            {/* Alternative actions for employees */}
-            {!isHRorAbove && (
-                <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", justifyContent: "center" }}>
-                    <button
-                        onClick={fetchAwards}
-                        disabled={loading}
-                        style={{
-                            padding: "10px 20px",
-                            backgroundColor: isDarkMode ? '#334155' : '#f8fafc',
-                            color: isDarkMode ? '#e2e8f0' : '#475569',
-                            border: `1px solid ${isDarkMode ? '#475569' : '#e2e8f0'}`,
-                            borderRadius: "6px",
-                            cursor: loading ? "not-allowed" : "pointer",
-                            fontSize: "0.9rem"
-                        }}
-                    >
-                        {loading ? "Refreshing..." : "Refresh"}
-                    </button>
-                </div>
-            )}
-        </div>
-    );
-
-    return (
-        <div style={{
-            display: "flex",
-            height: "100vh",
-            backgroundColor: isDarkMode ? '#0f172a' : '#f8f9fa'
-        }}>
-            <Sidebar
-                isCollapsed={sidebarCollapsed}
-                onToggle={handleMenuToggle}
-                isDarkMode={isDarkMode}
-            />
-
-            <div style={{
-                flex: 1,
-                marginLeft: sidebarWidth,
-                display: "flex",
-                flexDirection: "column",
-                backgroundColor: isDarkMode ? '#0f172a' : '#f8f9fa'
-            }}>
-                <Navbar
-                    onMenuClick={handleMenuToggle}
-                    isCollapsed={sidebarCollapsed}
-                    isDarkMode={isDarkMode}
-                    admin={admin}
-                />
-
-                <div style={{
-                    flex: 1,
-                    padding: "20px",
-                    paddingTop: "80px",
-                    overflow: "auto"
-                }}>
+                  {showEmployeeDropdown && filteredEmployees.length > 0 && (
                     <div style={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        marginBottom: "20px"
+                      position: "absolute", top: "calc(100% + 4px)", left: 0, right: 0,
+                      backgroundColor: CARD_BG,
+                      border: `0.5px solid #f3f4f6`,
+                      borderRadius: 8,
+                      boxShadow: "0 4px 12px rgba(0,0,0,0.08)",
+                      maxHeight: 220, overflowY: "auto", zIndex: 1000,
                     }}>
-                        <h1 style={{
-                            margin: 0,
-                            color: isDarkMode ? '#e2e8f0' : '#1e293b',
-                            fontSize: "1.8rem",
-                            fontWeight: "600"
-                        }}>
-                            {isHRorAbove ? "Manage Awards" : "My Awards"}
-                        </h1>
-
-                        <div style={{ display: "flex", gap: "10px" }}>
-                            <button
-                                onClick={fetchAwards}
-                                disabled={loading}
-                                style={{
-                                    padding: "8px 16px",
-                                    backgroundColor: "#10b981",
-                                    color: "white",
-                                    border: "none",
-                                    borderRadius: "6px",
-                                    cursor: loading ? "not-allowed" : "pointer",
-                                    opacity: loading ? 0.7 : 1
-                                }}
-                            >
-                                {loading ? "Loading..." : "Refresh"}
-                            </button>
-
-                            {isHRorAbove && (
-                                <button
-                                    onClick={() => setShowCreateForm(true)}
-                                    style={{
-                                        padding: "8px 16px",
-                                        backgroundColor: "#3b82f6",
-                                        color: "white",
-                                        border: "none",
-                                        borderRadius: "6px",
-                                        cursor: "pointer"
-                                    }}
-                                >
-                                    + Add Award
-                                </button>
-                            )}
+                      {filteredEmployees.map((employee) => (
+                        <div
+                          key={employee._id}
+                          onClick={() => handleEmployeeSelect(employee)}
+                          style={{
+                            padding: "10px 12px",
+                            cursor: "pointer",
+                            borderBottom: `0.5px solid #f3f4f6`,
+                            transition: "background-color 0.15s",
+                          }}
+                          onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#f9fafb'}
+                          onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
+                        >
+                          <div style={{ fontWeight: 600, color: '#1a1d29', fontSize: 13, marginBottom: 2 }}>
+                            {employee.fullName}
+                          </div>
+                          <div style={{ fontSize: 11.5, color: '#9ca3af' }}>
+                            {employee.employeeId} • {employee.email}
+                          </div>
+                          {employee.designation && (
+                            <div style={{ fontSize: 11, color: '#9ca3af', marginTop: 2 }}>
+                              {employee.designation}{employee.department?.name ? ` • ${employee.department.name}` : ''}
+                            </div>
+                          )}
                         </div>
+                      ))}
                     </div>
+                  )}
 
-                    {error && (
-                        <div style={{
-                            backgroundColor: isDarkMode ? "#1f1917" : "#fef2f2",
-                            color: "#ef4444",
-                            padding: "12px",
-                            borderRadius: "6px",
-                            marginBottom: "20px"
-                        }}>
-                            {error}
-                        </div>
-                    )}
-
-                    {/* Create Form Modal */}
-                    {showCreateForm && (
-                        <div style={{
-                            position: "fixed",
-                            top: 0, left: 0, right: 0, bottom: 0,
-                            backgroundColor: "rgba(0,0,0,0.5)",
-                            display: "flex",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            zIndex: 1000
-                        }} onClick={(e) => {
-                            // Close dropdown when clicking outside
-                            if (e.target === e.currentTarget) {
-                                setShowEmployeeDropdown(false);
-                            }
-                        }}>
-                            <div style={{
-                                backgroundColor: isDarkMode ? '#1e293b' : 'white',
-                                padding: "24px",
-                                borderRadius: "12px",
-                                width: "90%",
-                                maxWidth: "500px",
-                                boxShadow: "0 10px 25px rgba(0,0,0,0.2)"
-                            }}>
-                                <h2 style={{ marginTop: 0, color: isDarkMode ? '#e2e8f0' : '#1e293b' }}>
-                                    Create New Award
-                                </h2>
-                                <form onSubmit={handleCreate}>
-                                    <input
-                                        type="text"
-                                        name="name"
-                                        placeholder="Award Name *"
-                                        value={formData.name}
-                                        onChange={handleInputChange}
-                                        required
-                                        style={inputStyle(isDarkMode)}
-                                    />
-                                    <textarea
-                                        name="description"
-                                        placeholder="Description"
-                                        value={formData.description}
-                                        onChange={handleInputChange}
-                                        rows="3"
-                                        style={{ ...inputStyle(isDarkMode), resize: "vertical" }}
-                                    />
-
-                                    {/* Replace the employee ID input with the EmployeeSelector */}
-                                    <EmployeeSelector />
-
-                                    <BadgeSelector
-                                        selectedBadge={formData.selectedBadge}
-                                        onBadgeSelect={handleBadgeSelect}
-                                        isDarkMode={isDarkMode}
-                                        disabled={loading}
-                                    />
-
-                                    <div style={{ display: "flex", gap: "10px", marginTop: "16px" }}>
-                                        <button
-                                            type="submit"
-                                            disabled={loading || !formData.selectedEmployee}
-                                            style={{
-                                                flex: 1,
-                                                padding: "10px",
-                                                backgroundColor: !formData.selectedEmployee ? "#94a3b8" : "#10b981",
-                                                color: "white",
-                                                border: "none",
-                                                borderRadius: "6px",
-                                                cursor: loading || !formData.selectedEmployee ? "not-allowed" : "pointer"
-                                            }}
-                                        >
-                                            {loading ? "Creating..." : "Create Award"}
-                                        </button>
-                                        <button
-                                            type="button"
-                                            onClick={() => {
-                                                setShowCreateForm(false);
-                                                clearEmployeeSelection();
-                                            }}
-                                            style={{
-                                                flex: 1,
-                                                padding: "10px",
-                                                backgroundColor: isDarkMode ? '#475569' : '#e2e8f0',
-                                                color: isDarkMode ? '#e2e8f0' : '#1e293b',
-                                                border: "none",
-                                                borderRadius: "6px",
-                                                cursor: "pointer"
-                                            }}
-                                        >
-                                            Cancel
-                                        </button>
-                                    </div>
-                                </form>
-                            </div>
-                        </div>
-                    )}
-
-                    {/* Main Content - Show Empty State or Awards Table */}
-                    {loading && awards.length === 0 ? (
-                        <div style={{
-                            backgroundColor: isDarkMode ? '#1e293b' : 'white',
-                            borderRadius: "12px",
-                            padding: "40px",
-                            textAlign: "center",
-                            boxShadow: "0 4px 6px rgba(0,0,0,0.1)"
-                        }}>
-                            <div style={{
-                                display: "inline-block",
-                                width: "40px",
-                                height: "40px",
-                                border: `3px solid ${isDarkMode ? '#475569' : '#e2e8f0'}`,
-                                borderTop: "3px solid #3b82f6",
-                                borderRadius: "50%",
-                                animation: "spin 1s linear infinite",
-                                marginBottom: "16px"
-                            }}></div>
-                            <p style={{ color: isDarkMode ? '#94a3b8' : '#64748b', margin: 0 }}>
-                                Loading awards...
-                            </p>
-                            <style>{`
-                                @keyframes spin {
-                                    0% { transform: rotate(0deg); }
-                                    100% { transform: rotate(360deg); }
-                                }
-                            `}</style>
-                        </div>
-                    ) : awards.length === 0 ? (
-                        <EmptyState />
-                    ) : (
-                        <div style={{
-                            backgroundColor: isDarkMode ? '#1e293b' : 'white',
-                            borderRadius: "12px",
-                            overflow: "hidden",
-                            boxShadow: "0 4px 6px rgba(0,0,0,0.1)"
-                        }}>
-                            <div style={{ overflowX: "auto" }}>
-                                <table style={{ width: "100%", borderCollapse: "collapse" }}>
-                                    <thead>
-                                        <tr style={{ backgroundColor: isDarkMode ? '#334155' : '#f8fafc' }}>
-                                            <th style={thStyle(isDarkMode)}>Award</th>
-                                            <th style={thStyle(isDarkMode)}>Recipient</th>
-                                            <th style={thStyle(isDarkMode)}>Given By</th>
-                                            <th style={thStyle(isDarkMode)}>Date</th>
-                                            {isHRorAbove && <th style={thStyle(isDarkMode)}>Badge</th>}
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {awards.map((award) => (
-                                            <tr key={award._id} style={{
-                                                borderBottom: `1px solid ${isDarkMode ? '#475569' : '#e2e8f0'}`
-                                            }}>
-                                                <td style={tdStyle(isDarkMode)}>
-                                                    <div>
-                                                        <div style={{ fontWeight: "600" }}>{award.name}</div>
-                                                        {award.description && (
-                                                            <div style={{ fontSize: "0.875rem", color: isDarkMode ? '#94a3b8' : '#64748b', marginTop: "4px" }}>
-                                                                {award.description}
-                                                            </div>
-                                                        )}
-                                                    </div>
-                                                </td>
-                                                <td style={tdStyle(isDarkMode)}>
-                                                    {award.awardedTo?.firstName} {award.awardedTo?.lastName}
-                                                    <div style={{ fontSize: "0.8rem", color: isDarkMode ? '#94a3b8' : '#64748b' }}>
-                                                        {award.awardedTo?.email}
-                                                    </div>
-                                                </td>
-                                                <td style={tdStyle(isDarkMode)}>
-                                                    {award.awardedBy?.firstName} {award.awardedBy?.lastName}
-                                                </td>
-                                                <td style={tdStyle(isDarkMode)}>
-                                                    {new Date(award.dateAwarded).toLocaleDateString()}
-                                                </td>
-                                                {isHRorAbove && (
-                                                    <td style={tdStyle(isDarkMode)}>
-                                                        {award.badgeUrl ? (
-                                                            <img
-                                                                src={award.badgeUrl}
-                                                                alt="Badge"
-                                                                style={{ width: "40px", height: "40px", objectFit: "contain" }}
-                                                            />
-                                                        ) : (
-                                                            <span style={{ color: '#94a3b8' }}>—</span>
-                                                        )}
-                                                    </td>
-                                                )}
-                                            </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                    )}
+                  {showEmployeeDropdown && filteredEmployees.length === 0 && employeeSearch && (
+                    <div style={{
+                      position: "absolute", top: "calc(100% + 4px)", left: 0, right: 0,
+                      backgroundColor: CARD_BG,
+                      border: `0.5px solid #f3f4f6`,
+                      borderRadius: 8, padding: 14, textAlign: "center",
+                      color: '#9ca3af', fontSize: 12.5, zIndex: 1000,
+                    }}>
+                      No employees found
+                    </div>
+                  )}
                 </div>
-            </div>
+
+                {formData.selectedEmployee && (
+                  <div style={{
+                    marginTop: 8, padding: '8px 12px',
+                    background: COLORS.green.bg,
+                    border: `0.5px solid ${COLORS.green.border}`,
+                    borderRadius: 6, display: 'flex', alignItems: 'center', gap: 8,
+                  }}>
+                    <Icon d={Icons.check} size={12} color={COLORS.green.text} />
+                    <span style={{ fontSize: 11.5, color: COLORS.green.text, fontWeight: 500 }}>
+                      Selected: {formData.selectedEmployee.fullName}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <div style={{ marginBottom: 14 }}>
+                <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#9ca3af', marginBottom: 6 }}>
+                  Badge
+                </label>
+                <BadgeSelector
+                  selectedBadge={formData.selectedBadge}
+                  onBadgeSelect={handleBadgeSelect}
+                  isDarkMode={false}
+                  disabled={loading}
+                />
+              </div>
+
+              <div style={{ display: "flex", gap: 10, marginTop: 20 }}>
+                <button
+                  type="submit"
+                  disabled={loading || !formData.selectedEmployee}
+                  className="ds-btn-primary"
+                  style={{
+                    ...btnPrimary,
+                    flex: 1,
+                    justifyContent: 'center',
+                    opacity: (!formData.selectedEmployee || loading) ? 0.5 : 1,
+                    cursor: (!formData.selectedEmployee || loading) ? "not-allowed" : "pointer",
+                    display: 'inline-flex', alignItems: 'center', gap: 6,
+                  }}
+                >
+                  {loading ? <Spinner size={12} /> : <Icon d={Icons.check} size={12} color="#fff" />}
+                  {loading ? "Creating…" : "Create award"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setShowCreateForm(false); clearEmployeeSelection(); }}
+                  className="ds-btn-ghost"
+                  style={{ ...btnGhost, flex: 1, justifyContent: 'center' }}
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
-    );
+      )}
+    </div>
+  );
 };
 
-// Reusable styles
-const inputStyle = (isDark) => ({
-    width: "100%",
-    padding: "10px",
-    marginBottom: "12px",
-    borderRadius: "6px",
-    border: `1px solid ${isDark ? '#475569' : '#e2e8f0'}`,
-    backgroundColor: isDark ? '#334155' : 'white',
-    color: isDark ? '#e2e8f0' : '#1e293b',
-    fontSize: "1rem"
-});
+// ─── Award Card ─────────────────────────────────────────────────────────────
+const AwardCard = ({ award, isHRorAbove }) => {
+  const recipientName = award.awardedTo
+    ? `${award.awardedTo.firstName || ''} ${award.awardedTo.lastName || ''}`.trim()
+    : 'Unknown';
+  const giverName = award.awardedBy
+    ? `${award.awardedBy.firstName || ''} ${award.awardedBy.lastName || ''}`.trim()
+    : '—';
+  const avatarColor = getAvatarColor(recipientName);
 
-const thStyle = (isDark) => ({
-    padding: "16px 12px",
-    textAlign: "left",
-    fontWeight: "600",
-    color: isDark ? '#e2e8f0' : '#1e293b',
-    fontSize: "0.875rem",
-    textTransform: "uppercase",
-    letterSpacing: "0.05em"
-});
+  return (
+    <Card
+      style={{
+        padding: 20, position: 'relative', overflow: 'hidden',
+        display: 'flex', flexDirection: 'column', gap: 14,
+      }}
+      onMouseEnter={(e) => {
+        e.currentTarget.style.transform = 'translateY(-2px)';
+        e.currentTarget.style.boxShadow = '0 8px 24px rgba(15,23,42,0.08)';
+      }}
+      onMouseLeave={(e) => {
+        e.currentTarget.style.transform = 'translateY(0)';
+        e.currentTarget.style.boxShadow = 'none';
+      }}
+    >
+      <div style={{
+        position: 'absolute', top: 0, bottom: 0, left: 0,
+        width: 3, background: COLORS.blue.text,
+      }} />
 
-const tdStyle = (isDark) => ({
-    padding: "16px 12px",
-    color: isDark ? '#cbd5e1' : '#334155',
-    fontSize: "0.95rem"
-});
+      {/* Header */}
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+          <IconChip tone="blue" size={40}>
+            <Icon d={Icons.trophy} size={18} color={COLORS.blue.text} />
+          </IconChip>
+          <div style={{ minWidth: 0 }}>
+            <div style={{
+              fontSize: 14, fontWeight: 700, color: '#1a1d29',
+              overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+            }}>
+              {award.name || 'Untitled Award'}
+            </div>
+            {award.description && (
+              <div style={{
+                fontSize: 11.5, color: '#9ca3af', marginTop: 2,
+                overflow: 'hidden', textOverflow: 'ellipsis',
+                display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
+              }}>
+                {award.description}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Badges row */}
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+        <Badge tone="blue">
+          <Icon d={Icons.trophy} size={10} color={COLORS.blue.text} />
+          AWARD
+        </Badge>
+        {award.badgeUrl && (
+          <Badge tone="amber">
+            <Icon d={Icons.star} size={10} color={COLORS.amber.text} />
+            BADGE
+          </Badge>
+        )}
+      </div>
+
+      {/* Recipient */}
+      <div style={{
+        padding: 12, background: '#f9fafb', borderRadius: 10,
+        border: '0.5px solid #f3f4f6',
+        display: 'flex', alignItems: 'center', gap: 10,
+      }}>
+        <div style={{
+          width: 36, height: 36, borderRadius: '50%',
+          background: avatarColor.bg, color: avatarColor.text,
+          display: 'flex', alignItems: 'center', justifyContent: 'center',
+          fontSize: 13, fontWeight: 700, flexShrink: 0,
+        }}>
+          {getInitials(recipientName)}
+        </div>
+        <div style={{ minWidth: 0, flex: 1 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+            <Icon d={Icons.user} size={11} color="#9ca3af" />
+            <span style={{ fontSize: 12, fontWeight: 600, color: '#374151', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {recipientName}
+            </span>
+          </div>
+          {award.awardedTo?.email && (
+            <div style={{ fontSize: 11, color: '#9ca3af', marginTop: 2, display: 'flex', alignItems: 'center', gap: 4 }}>
+              <Icon d={Icons.mail} size={10} color="#9ca3af" />
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {award.awardedTo.email}
+              </span>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Dates + Giver */}
+      <div style={{
+        display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8,
+        padding: 12, background: '#f9fafb', borderRadius: 10,
+        border: '0.5px solid #f3f4f6',
+      }}>
+        <div>
+          <div style={{ fontSize: 10.5, fontWeight: 600, color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 4 }}>
+            Date
+          </div>
+          <div style={{ fontSize: 11.5, color: '#374151', fontWeight: 500, display: 'flex', alignItems: 'center', gap: 4 }}>
+            <Icon d={Icons.calendar} size={10} color="#9ca3af" />
+            {fmtDate(award.dateAwarded || award.createdAt)}
+          </div>
+        </div>
+        <div>
+          <div style={{ fontSize: 10.5, fontWeight: 600, color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 4 }}>
+            Given by
+          </div>
+          <div style={{ fontSize: 11.5, color: '#374151', fontWeight: 500, display: 'flex', alignItems: 'center', gap: 4 }}>
+            <Icon d={Icons.user} size={10} color="#9ca3af" />
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {giverName}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Badge preview */}
+      {award.badgeUrl && (
+        <div style={{ display: 'flex', justifyContent: 'center', padding: '8px 0' }}>
+          <img
+            src={award.badgeUrl}
+            alt="Award badge"
+            style={{
+              width: 56, height: 56, objectFit: "contain",
+              filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.1))',
+            }}
+          />
+        </div>
+      )}
+    </Card>
+  );
+};
 
 export default AwardScreen;

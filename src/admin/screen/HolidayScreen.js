@@ -1,138 +1,100 @@
 // src/admin/component/HolidayScreen.js
-import React, { useState, useEffect, useCallback } from 'react';
-import {
-  Box,
-  Typography,
-  Stack,
-  Button,
-  TextField,
-  Select,
-  FormControl,
-  InputLabel,
-  MenuItem,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
-  DialogContentText,
-  Alert,
-  CircularProgress,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  IconButton,
-  Chip,
-  Grid,
-  Card,
-  CardContent,
-  Paper,
-  useMediaQuery,
-  Pagination as MuiPagination,
-  Fade,
-  Slide,
-  Zoom
-} from '@mui/material';
-import {
-  Add as AddIcon,
-  Edit as EditIcon,
-  Delete as DeleteIcon,
-  Search as SearchIcon,
-  FilterList as FilterIcon,
-  Refresh as RefreshIcon,
-  Download as DownloadIcon,
-  CalendarToday as CalendarIcon,
-  Event as EventIcon,
-  Upload as UploadIcon
-} from '@mui/icons-material';
-import { DatePicker } from '@mui/x-date-pickers/DatePicker';
-import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
-import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
+import React, { useState, useEffect, useCallback, useContext, useMemo, useRef } from 'react';
 import { format, isAfter, isBefore } from 'date-fns';
-import { styled, alpha } from '@mui/material/styles';
 import { useSnackbar } from 'notistack';
-import Sidebar from '../component/Sidebar';
-import Navbar from '../component/Navbar';
 import { AdminContext } from '../context/AdminContext';
-import { useContext } from 'react';
 import holidayApi from '../api/HolidayApi';
-import { useTheme } from '../context/ThemeContext';
+import {
+  GlobalStyles, Card, Badge, IconChip, Spinner,
+  PAGE_BG, CARD_BG, PRIMARY, COLORS, font, mono,
+  btnGhost, btnPrimary, inputStyle, selectStyle,
+} from '../designSystem';
 
-// Enhanced Styled components
-const GradientCard = styled(Card)(({ theme }) => ({
-  background: `linear-gradient(135deg, ${alpha(theme.palette.primary.main, 0.1)} 0%, ${alpha(theme.palette.secondary.main, 0.1)} 100%)`,
-  backdropFilter: 'blur(10px)',
-  border: `1px solid ${alpha(theme.palette.primary.main, 0.2)}`,
-  borderRadius: '16px',
-  boxShadow: '0 8px 32px rgba(0, 0, 0, 0.1)',
-  transition: 'all 0.3s ease-in-out',
-  '&:hover': {
-    transform: 'translateY(-4px)',
-    boxShadow: '0 12px 48px rgba(0, 0, 0, 0.15)',
-  },
-}));
+// ─── Inline SVG Icons ────────────────────────────────────────────────────────
+const Icon = ({ d, size = 16, color = "currentColor", style }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
+    stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"
+    style={{ flexShrink: 0, ...style }}>
+    {Array.isArray(d) ? d.map((p, i) => <path key={i} d={p} />) : <path d={d} />}
+  </svg>
+);
 
-const StyledTableContainer = styled(TableContainer)(({ theme }) => ({
-  borderRadius: '12px',
-  overflow: 'hidden',
-  marginBottom: theme.spacing(3),
-  background: `linear-gradient(145deg, ${alpha(theme.palette.background.paper, 0.9)} 0%, ${alpha(theme.palette.background.paper, 0.7)} 100%)`,
-  backdropFilter: 'blur(10px)',
-}));
+const Icons = {
+  calendar: "M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z",
+  event: ["M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z", "M8 14h.01", "M12 14h.01", "M16 14h.01"],
+  add: ["M12 5v14", "M5 12h14"],
+  edit: ["M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7", "M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"],
+  trash: ["M3 6h18", "M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6", "M10 11v6M14 11v6"],
+  search: "M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z",
+  refresh: ["M23 4v6h-6", "M1 20v-6h6", "M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"],
+  download: ["M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4", "M7 10l5 5 5-5", "M12 15V3"],
+  upload: ["M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4", "M17 8l-5-5-5 5", "M12 3v12"],
+  filter: ["M22 3H2l8 9.46V19l4 2v-8.54L22 3z"],
+  warning: ["M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z", "M12 9v4", "M12 17h.01"],
+  clipboard: ["M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2", "M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"],
+  info: ["M12 2a10 10 0 100 20 10 10 0 000-20z", "M12 16v-4", "M12 8h.01"],
+  inbox: ["M22 12h-6l-2 3h-4l-2-3H2", "M5.45 5.11L2 12v6a2 2 0 002 2h16a2 2 0 002-2v-6l-3.45-6.89A2 2 0 0016.76 4H7.24a2 2 0 00-1.79 1.11z"],
+  shield: ["M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z", "M9 12l2 2 4-4"],
+  sliders: ["M4 21v-7", "M4 10V3", "M12 21v-9", "M12 8V3", "M20 21v-5", "M20 12V3", "M1 14h6", "M9 8h6", "M17 16h6"],
+  image: ["M19 3H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2V5a2 2 0 00-2-2z", "M8.5 10a1.5 1.5 0 100-3 1.5 1.5 0 000 3z", "M21 15l-5-5L5 21"],
+  camera: ["M23 19a2 2 0 01-2 2H3a2 2 0 01-2-2V8a2 2 0 012-2h4l2-3h6l2 3h4a2 2 0 012 2z", "M12 17a4 4 0 100-8 4 4 0 000 8z"],
+  close: ["M18 6L6 18", "M6 6l12 12"],
+  check: "M20 6L9 17l-5-5",
+};
 
-const ActionButton = styled(Button)(({ theme }) => ({
-  borderRadius: '10px',
-  padding: '8px 16px',
-  fontWeight: 600,
-  textTransform: 'none',
-  transition: 'all 0.2s ease-in-out',
-  '&:hover': {
-    transform: 'translateY(-2px)',
-  },
-}));
+// ─── Constants ──────────────────────────────────────────────────────────────
+const HOLIDAY_TYPES = ['National', 'Festival', 'Regional', 'Religious'];
+const HOLIDAY_CATEGORIES = ['Mandatory', 'Restricted'];
 
-const StatCard = styled(Card)(({ theme, color = 'primary' }) => ({
-  padding: theme.spacing(2.5),
-  borderRadius: '16px',
-  background: `linear-gradient(135deg, ${alpha(theme.palette[color].main, 0.15)} 0%, ${alpha(theme.palette[color].light, 0.1)} 100%)`,
-  border: `1px solid ${alpha(theme.palette[color].main, 0.2)}`,
-  position: 'relative',
-  overflow: 'hidden',
-  '&::before': {
-    content: '""',
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: '4px',
-    background: `linear-gradient(90deg, ${theme.palette[color].main}, ${theme.palette[color].light})`,
-  },
-}));
+const TYPE_TONE = {
+  National: 'blue',
+  Festival: 'amber',
+  Regional: 'green',
+  Religious: 'purple',
+};
 
+const CATEGORY_TONE = {
+  Mandatory: 'red',
+  Restricted: 'amber',
+};
+
+const MAX_IMAGE_SIZE = 10 * 1024 * 1024; // 10MB
+const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp', 'image/svg+xml'];
+
+// ─── Helpers ────────────────────────────────────────────────────────────────
+const fmtDate = (d) => {
+  if (!d) return '—';
+  try { return format(new Date(d), 'MMM dd, yyyy'); } catch { return '—'; }
+};
+
+const isUpcoming = (date) => {
+  try { return isAfter(new Date(date), new Date()); } catch { return false; }
+};
+
+const formatFileSize = (bytes) => {
+  if (!bytes) return '0 B';
+  const k = 1024;
+  const sizes = ['B', 'KB', 'MB', 'GB'];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+};
+
+// ─── Main Component ─────────────────────────────────────────────────────────
 const HolidayScreen = () => {
-  // UI states
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-
-  // Get theme from context
-  const { isDarkMode } = useTheme();
   const { admin, loading: adminLoading } = useContext(AdminContext) || {};
+  const { enqueueSnackbar } = useSnackbar();
 
-  const [openImportModal, setOpenImportModal] = useState(false);
-  const [importFile, setImportFile] = useState(null);
-  const [importLoading, setImportLoading] = useState(false);
-
-  // HolidayScreen specific states
   const [holidays, setHolidays] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [filters, setFilters] = useState({
     year: new Date().getFullYear(),
     month: '',
     type: '',
+    category: '',
     search: '',
     page: 1,
-    limit: 10
+    limit: 10,
   });
   const [pagination, setPagination] = useState({});
   const [selectedHoliday, setSelectedHoliday] = useState(null);
@@ -140,40 +102,29 @@ const HolidayScreen = () => {
     name: '',
     date: null,
     description: '',
-    type: 'Festival'
+    type: 'Festival',
+    category: 'Mandatory',
+    maxAllowed: null,
+    applicableTo: ['all'],
   });
   const [actionType, setActionType] = useState('create');
   const [openModal, setOpenModal] = useState(false);
   const [openConfirm, setOpenConfirm] = useState(false);
   const [dateValue, setDateValue] = useState(null);
-  const [stats, setStats] = useState({
-    total: 0,
-    upcoming: 0,
-    past: 0
-  });
+  const [openImportModal, setOpenImportModal] = useState(false);
+  const [importFile, setImportFile] = useState(null);
+  const [importLoading, setImportLoading] = useState(false);
 
-  const { enqueueSnackbar } = useSnackbar();
-  const isMobile = useMediaQuery('(max-width:768px)');
+  // Image state
+  const [imageFile, setImageFile] = useState(null);
+  const [imagePreview, setImagePreview] = useState(null);
+  const [imageUploading, setImageUploading] = useState(false);
+  const [imageDeleting, setImageDeleting] = useState(false);
+  const [openImageViewer, setOpenImageViewer] = useState(false);
+  const [viewerImage, setViewerImage] = useState(null);
+  const imageInputRef = useRef(null);
 
-  const holidayTypes = ['National', 'Festival', 'Regional', 'Religious'];
-
-  // Enhanced Theme configuration
-  const themeColors = {
-    background: isDarkMode ? "#0f172a" : "#f8fafc",
-    cardBg: isDarkMode ? "#1e293b" : "#ffffff",
-    textPrimary: isDarkMode ? "#f1f5f9" : "#1e293b",
-    textSecondary: isDarkMode ? "#94a3b8" : "#64748b",
-    border: isDarkMode ? "#334155" : "#e2e8f0",
-    accent: isDarkMode ? "#3b82f6" : "#2563eb",
-    hoverBg: isDarkMode ? "rgba(255, 255, 255, 0.08)" : "rgba(0, 0, 0, 0.04)",
-    gradient: isDarkMode
-      ? "linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #334155 100%)"
-      : "linear-gradient(135deg, #f8fafc 0%, #ffffff 50%, #f1f5f9 100%)",
-  };
-
-  const sidebarWidth = sidebarCollapsed ? "80px" : "280px";
-
-  // Fetch holidays
+  // ─── Fetch ────────────────────────────────────────────────────────────────
   const fetchHolidays = useCallback(async () => {
     setLoading(true);
     try {
@@ -181,17 +132,6 @@ const HolidayScreen = () => {
       if (result.success) {
         setHolidays(result.holidays || []);
         setPagination(result.pagination || {});
-
-        // Calculate statistics
-        const now = new Date();
-        const upcoming = result.holidays.filter(h => isAfter(new Date(h.date), now)).length;
-        const past = result.holidays.filter(h => isBefore(new Date(h.date), now)).length;
-
-        setStats({
-          total: result.holidays.length,
-          upcoming,
-          past
-        });
       } else {
         enqueueSnackbar(result.message || 'Failed to fetch holidays', { variant: 'error' });
       }
@@ -202,43 +142,150 @@ const HolidayScreen = () => {
     }
   }, [filters, enqueueSnackbar]);
 
-  useEffect(() => {
-    fetchHolidays();
-  }, [fetchHolidays]);
+  useEffect(() => { fetchHolidays(); }, [fetchHolidays]);
 
-  const handleMenuToggle = () => {
-    setSidebarCollapsed(prev => !prev);
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    await fetchHolidays();
+    setTimeout(() => setRefreshing(false), 800);
   };
 
-  // Your existing handlers (keep the same functionality)
+  // ─── Derived stats ────────────────────────────────────────────────────────
+  const stats = useMemo(() => {
+    const now = new Date();
+    const total = holidays.length;
+    const upcoming = holidays.filter(h => isAfter(new Date(h.date), now)).length;
+    const past = holidays.filter(h => isBefore(new Date(h.date), now)).length;
+    const mandatory = holidays.filter(h => h.category === 'Mandatory').length;
+    const restricted = holidays.filter(h => h.category === 'Restricted').length;
+    const withImages = holidays.filter(h => h.image?.url).length;
+    return { total, upcoming, past, mandatory, restricted, withImages };
+  }, [holidays]);
+
+  // ─── Filter handlers ──────────────────────────────────────────────────────
   const handleFilterChange = (key, value) => {
-    setFilters(prev => ({
-      ...prev,
-      [key]: value,
-      page: 1
-    }));
-  };
-
-  const applyFilters = () => {
-    fetchHolidays();
+    setFilters(prev => ({ ...prev, [key]: value, page: 1 }));
   };
 
   const resetFilters = () => {
-    const currentYear = new Date().getFullYear();
     setFilters({
-      year: currentYear,
+      year: new Date().getFullYear(),
       month: '',
       type: '',
+      category: '',
       search: '',
       page: 1,
-      limit: 10
+      limit: 10,
     });
-    fetchHolidays();
   };
 
+  const hasActiveFilters = filters.month || filters.type || filters.category || filters.search;
+
+  // ─── Image handlers ───────────────────────────────────────────────────────
+  const handleImageSelect = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
+      enqueueSnackbar('Invalid image type. Allowed: JPG, PNG, GIF, WebP, SVG', { variant: 'error' });
+      return;
+    }
+
+    if (file.size > MAX_IMAGE_SIZE) {
+      enqueueSnackbar(`Image too large. Max size: ${formatFileSize(MAX_IMAGE_SIZE)}`, { variant: 'error' });
+      return;
+    }
+
+    setImageFile(file);
+
+    const reader = new FileReader();
+    reader.onloadend = () => setImagePreview(reader.result);
+    reader.readAsDataURL(file);
+  };
+
+  const clearImageSelection = () => {
+    setImageFile(null);
+    setImagePreview(null);
+    if (imageInputRef.current) {
+      imageInputRef.current.value = '';
+    }
+  };
+
+  const handleImageUpload = async (holidayId) => {
+    if (!imageFile || !holidayId) return;
+
+    setImageUploading(true);
+    try {
+      const result = await holidayApi.uploadHolidayImage(holidayId, imageFile);
+
+      if (result.success) {
+        enqueueSnackbar('Holiday image uploaded successfully', { variant: 'success' });
+        clearImageSelection();
+        fetchHolidays();
+
+        if (selectedHoliday?._id === holidayId) {
+          const updatedHoliday = result.data?.data?.holiday || result.data?.holiday || result.data;
+          setSelectedHoliday(updatedHoliday);
+        }
+      } else {
+        enqueueSnackbar(result.message || 'Failed to upload image', { variant: 'error' });
+      }
+    } catch (error) {
+      enqueueSnackbar(error.message, { variant: 'error' });
+    } finally {
+      setImageUploading(false);
+    }
+  };
+
+  const handleImageDelete = async (holidayId) => {
+    if (!holidayId) return;
+
+    setImageDeleting(true);
+    try {
+      const result = await holidayApi.deleteHolidayImage(holidayId);
+      if (result.success) {
+        enqueueSnackbar('Holiday image deleted successfully', { variant: 'success' });
+        fetchHolidays();
+        if (selectedHoliday?._id === holidayId) {
+          setSelectedHoliday(result.data);
+        }
+      } else {
+        enqueueSnackbar(result.message || 'Failed to delete image', { variant: 'error' });
+      }
+    } catch (error) {
+      enqueueSnackbar(error.message, { variant: 'error' });
+    } finally {
+      setImageDeleting(false);
+    }
+  };
+
+  const openImagePreview = (holiday) => {
+    if (holiday.image?.url) {
+      setViewerImage({ url: holiday.image.url, name: holiday.name });
+      setOpenImageViewer(true);
+    }
+  };
+
+  // ─── CRUD handlers ────────────────────────────────────────────────────────
   const handleSubmit = async () => {
     try {
-      const submitData = { ...formData, date: dateValue };
+      const submitData = {
+        name: formData.name?.trim(),
+        date: dateValue,
+        description: formData.description?.trim() || '',
+        type: formData.type,
+        category: formData.category,
+      };
+
+      if (formData.category === 'Restricted') {
+        submitData.maxAllowed =
+          formData.maxAllowed === '' || formData.maxAllowed === null || formData.maxAllowed === undefined
+            ? null
+            : Number(formData.maxAllowed);
+      } else {
+        submitData.maxAllowed = null;
+      }
+
       let result;
       if (actionType === 'create') {
         result = await holidayApi.createHoliday(submitData);
@@ -247,16 +294,45 @@ const HolidayScreen = () => {
       }
 
       if (result.success) {
+        let holidayId = null;
+
+        if (actionType === 'create') {
+          const rawData = result.data;
+
+          holidayId =
+            rawData?.data?.[0]?._id ||
+            rawData?.[0]?._id ||
+            rawData?._id ||
+            rawData?.data?._id ||
+            rawData?.holiday?._id ||
+            rawData?.data?.holiday?._id;
+        } else {
+          holidayId = selectedHoliday?._id;
+        }
+
+        if (imageFile && holidayId) {
+          await handleImageUpload(holidayId);
+        } else if (imageFile && !holidayId) {
+          console.warn('[HolidayScreen] Could not resolve holiday id for image upload', result);
+          enqueueSnackbar('Holiday saved, but image upload failed (ID not found)', { variant: 'warning' });
+        }
+
         enqueueSnackbar(
           `Holiday ${actionType === 'create' ? 'created' : 'updated'} successfully`,
           { variant: 'success' }
         );
+
         setOpenModal(false);
         fetchHolidays();
-        setFormData({ name: '', date: null, description: '', type: 'Festival' });
+        setFormData({
+          name: '', date: null, description: '',
+          type: 'Festival', category: 'Mandatory',
+          maxAllowed: null, applicableTo: ['all'],
+        });
         setDateValue(null);
         setSelectedHoliday(null);
         setActionType('create');
+        clearImageSelection();
       } else {
         enqueueSnackbar(result.message || 'Failed to save holiday', { variant: 'error' });
       }
@@ -267,9 +343,14 @@ const HolidayScreen = () => {
 
   const openCreateModal = () => {
     setActionType('create');
-    setFormData({ name: '', date: null, description: '', type: 'Festival' });
+    setFormData({
+      name: '', date: null, description: '',
+      type: 'Festival', category: 'Mandatory',
+      maxAllowed: null, applicableTo: ['all'],
+    });
     setDateValue(null);
     setSelectedHoliday(null);
+    clearImageSelection();
     setOpenModal(true);
   };
 
@@ -279,886 +360,1000 @@ const HolidayScreen = () => {
       name: holiday.name,
       date: holiday.date,
       description: holiday.description || '',
-      type: holiday.type
+      type: holiday.type,
+      category: holiday.category || 'Mandatory',
+      maxAllowed: holiday.maxAllowed ?? null,
+      applicableTo: holiday.applicableTo || ['all'],
     });
     setDateValue(new Date(holiday.date));
     setSelectedHoliday(holiday);
+    clearImageSelection();
     setOpenModal(true);
   };
 
   const handleDelete = async (id) => {
+    if (!id) {
+      enqueueSnackbar('Holiday ID missing', { variant: 'error' });
+      return;
+    }
+
     try {
       const result = await holidayApi.deleteHoliday(id);
-      if (result.success) {
+
+      const ok = result.success || result.data?.success;
+
+      if (ok) {
         enqueueSnackbar('Holiday deleted successfully', { variant: 'success' });
         setOpenConfirm(false);
-        fetchHolidays();
+        setSelectedHoliday(null);
+
+        await fetchHolidays();
       } else {
-        enqueueSnackbar(result.message || 'Failed to delete holiday', { variant: 'error' });
+        enqueueSnackbar(
+          result.message || result.data?.message || 'Failed to delete holiday',
+          { variant: 'error' }
+        );
+      }
+    } catch (error) {
+      console.error('Delete error:', error);
+      enqueueSnackbar(error.message || 'Failed to delete holiday', { variant: 'error' });
+    }
+  };
+
+  const handlePageChange = (newPage) => {
+    setFilters(prev => ({ ...prev, page: newPage }));
+  };
+
+  const handleImport = async () => {
+    setImportLoading(true);
+    try {
+      const response = await holidayApi.bulkImportHolidays(importFile);
+      if (response.success) {
+        enqueueSnackbar(
+          `Successfully imported ${response.imported} holidays${response.errors > 0 ? ` with ${response.errors} errors` : ''}`,
+          { variant: 'success' }
+        );
+        fetchHolidays();
+        setOpenImportModal(false);
+        setImportFile(null);
+      } else {
+        enqueueSnackbar(response.message || 'Import failed', { variant: 'error' });
       }
     } catch (error) {
       enqueueSnackbar(error.message, { variant: 'error' });
+    } finally {
+      setImportLoading(false);
     }
   };
 
-  const handlePageChange = (event, page) => {
-    setFilters(prev => ({ ...prev, page }));
-  };
-
-  const formatDate = (dateString) => {
-    return format(new Date(dateString), 'MMM dd, yyyy');
-  };
-
-  const getTypeColor = (type) => {
-    const colors = {
-      National: 'primary',
-      Festival: 'warning',
-      Regional: 'success',
-      Religious: 'secondary'
-    };
-    return colors[type] || 'default';
-  };
-
-  const getStatusColor = (date) => {
-    const today = new Date();
-    const holidayDate = new Date(date);
-
-    if (isAfter(holidayDate, today)) {
-      return 'info';
-    } else {
-      return 'default';
-    }
-  };
-
-  // Loading state
-  if (!admin) {
+  // ─── Guards ───────────────────────────────────────────────────────────────
+  if (adminLoading) {
     return (
-      <div
-        style={{
-          padding: '50px',
-          textAlign: 'center',
-          height: '100vh',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          background: themeColors.gradient,
-          color: themeColors.textPrimary
-        }}
-      >
-        <div>You are not authorized to access this page.</div>
+      <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: PAGE_BG }}>
+        <GlobalStyles />
+        <Spinner size={30} />
       </div>
     );
   }
 
-  return (
-    <LocalizationProvider dateAdapter={AdapterDateFns}>
-      <div style={{
-        display: "flex",
-        height: "100vh",
-        background: themeColors.gradient
-      }}>
-        <Sidebar
-          isCollapsed={sidebarCollapsed}
-          onToggle={handleMenuToggle}
-          isDarkMode={isDarkMode}
-        />
-
-        <div style={{
-          flex: 1,
-          display: "flex",
-          flexDirection: "column",
-          marginLeft: sidebarWidth,
-          background: themeColors.gradient
-        }}>
-          <Navbar
-            onMenuClick={handleMenuToggle}
-            isCollapsed={sidebarCollapsed}
-            isDarkMode={isDarkMode}
-            admin={admin}
-          />
-
-          {/* Main content */}
-          <main
-            style={{
-              flex: 1,
-              overflow: 'auto',
-              padding: '24px',
-              paddingTop: '94px',
-              transition: 'all 0.3s ease',
-            }}
-          >
-            {/* Enhanced Header */}
-            <Fade in timeout={800}>
-              <Box sx={{ mb: 4 }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-                  <EventIcon sx={{
-                    fontSize: 32,
-                    color: themeColors.accent,
-                    mr: 2,
-                    background: `linear-gradient(135deg, ${themeColors.accent}, #8b5cf6)`,
-                    borderRadius: '12px',
-                    p: 1
-                  }} />
-                  <Box>
-                    <Typography variant="h4" sx={{
-                      fontWeight: 800,
-                      background: `linear-gradient(135deg, ${themeColors.textPrimary}, ${themeColors.accent})`,
-                      backgroundClip: 'text',
-                      WebkitBackgroundClip: 'text',
-                      WebkitTextFillColor: 'transparent',
-                      mb: 0.5
-                    }}>
-                      Holiday Management
-                    </Typography>
-                    <Typography variant="h6" sx={{
-                      color: themeColors.textSecondary,
-                      fontWeight: 400
-                    }}>
-                      Manage company holidays and observances
-                    </Typography>
-                  </Box>
-                </Box>
-
-                {/* Statistics Cards */}
-                <Slide in timeout={1000} direction="up">
-                  <Grid container spacing={3} sx={{ mb: 4 }}>
-                    <Grid item xs={12} sm={4}>
-                      <StatCard color="primary">
-                        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                          <Box>
-                            <Typography variant="h4" sx={{ fontWeight: 700, color: themeColors.textPrimary }}>
-                              {stats.total}
-                            </Typography>
-                            <Typography variant="body2" sx={{ color: themeColors.textSecondary, fontWeight: 600 }}>
-                              Total Holidays
-                            </Typography>
-                          </Box>
-                          <CalendarIcon sx={{
-                            fontSize: 40,
-                            color: 'primary.main',
-                            opacity: 0.8
-                          }} />
-                        </Box>
-                      </StatCard>
-                    </Grid>
-                    <Grid item xs={12} sm={4}>
-                      <StatCard color="success">
-                        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                          <Box>
-                            <Typography variant="h4" sx={{ fontWeight: 700, color: themeColors.textPrimary }}>
-                              {stats.upcoming}
-                            </Typography>
-                            <Typography variant="body2" sx={{ color: themeColors.textSecondary, fontWeight: 600 }}>
-                              Upcoming
-                            </Typography>
-                          </Box>
-                          <EventIcon sx={{
-                            fontSize: 40,
-                            color: 'success.main',
-                            opacity: 0.8
-                          }} />
-                        </Box>
-                      </StatCard>
-                    </Grid>
-                    <Grid item xs={12} sm={4}>
-                      <StatCard color="info">
-                        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                          <Box>
-                            <Typography variant="h4" sx={{ fontWeight: 700, color: themeColors.textPrimary }}>
-                              {stats.past}
-                            </Typography>
-                            <Typography variant="body2" sx={{ color: themeColors.textSecondary, fontWeight: 600 }}>
-                              Past Holidays
-                            </Typography>
-                          </Box>
-                          <DownloadIcon sx={{
-                            fontSize: 40,
-                            color: 'info.main',
-                            opacity: 0.8
-                          }} />
-                        </Box>
-                      </StatCard>
-                    </Grid>
-                  </Grid>
-                </Slide>
-              </Box>
-            </Fade>
-
-            {/* Action Buttons Section */}
-            <GradientCard sx={{ mb: 3 }}>
-              <CardContent>
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 2 }}>
-                  <Typography variant="h6" sx={{
-                    fontWeight: 600,
-                    color: themeColors.textPrimary,
-                    display: 'flex',
-                    alignItems: 'center'
-                  }}>
-                    <FilterIcon sx={{ mr: 1 }} />
-                    Quick Actions
-                  </Typography>
-
-                  <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-                    <ActionButton
-                      variant="contained"
-                      color="success"
-                      startIcon={<AddIcon />}
-                      onClick={openCreateModal}
-                    >
-                      Add Holiday
-                    </ActionButton>
-
-                    <ActionButton
-                      variant="outlined"
-                      color="primary"
-                      startIcon={<UploadIcon />}
-                      onClick={() => setOpenImportModal(true)}
-                    >
-                      Import Holidays
-                    </ActionButton>
-
-                    <ActionButton
-                      variant="outlined"
-                      startIcon={<RefreshIcon />}
-                      onClick={resetFilters}
-                    >
-                      Refresh
-                    </ActionButton>
-                  </Stack>
-                </Box>
-              </CardContent>
-            </GradientCard>
-
-            {/* Enhanced Filters */}
-            <GradientCard sx={{ mb: 3 }}>
-              <CardContent>
-                <Typography variant="h6" sx={{
-                  mb: 3,
-                  fontWeight: 600,
-                  color: themeColors.textPrimary,
-                  display: 'flex',
-                  alignItems: 'center'
-                }}>
-                  <FilterIcon sx={{ mr: 1 }} />
-                  Filter Holidays
-                </Typography>
-
-                <Grid container spacing={2} alignItems="center">
-                  <Grid item xs={12} md={2}>
-                    <FormControl fullWidth size="small">
-                      <InputLabel sx={{ color: themeColors.textSecondary }}>Year</InputLabel>
-                      <Select
-                        value={filters.year}
-                        label="Year"
-                        onChange={(e) => handleFilterChange('year', e.target.value)}
-                        sx={{
-                          color: themeColors.textPrimary,
-                          borderRadius: '8px',
-                          '& .MuiOutlinedInput-notchedOutline': {
-                            borderColor: themeColors.border,
-                          },
-                          '&:hover .MuiOutlinedInput-notchedOutline': {
-                            borderColor: themeColors.accent,
-                          },
-                        }}
-                      >
-                        {Array.from({ length: 31 }, (_, i) => 2000 + i).map(year => (
-                          <MenuItem key={year} value={year}>{year}</MenuItem>
-                        ))}
-                      </Select>
-                    </FormControl>
-                  </Grid>
-
-                  <Grid item xs={12} md={2}>
-                    <FormControl fullWidth size="small">
-                      <InputLabel sx={{ color: themeColors.textSecondary }}>Month</InputLabel>
-                      <Select
-                        value={filters.month}
-                        label="Month"
-                        onChange={(e) => handleFilterChange('month', e.target.value)}
-                        sx={{
-                          color: themeColors.textPrimary,
-                          borderRadius: '8px',
-                          '& .MuiOutlinedInput-notchedOutline': {
-                            borderColor: themeColors.border,
-                          },
-                        }}
-                      >
-                        <MenuItem value="">All Months</MenuItem>
-                        {Array.from({ length: 12 }, (_, i) => (
-                          <MenuItem key={i + 1} value={i + 1}>
-                            {new Date(0, i).toLocaleString('default', { month: 'long' })}
-                          </MenuItem>
-                        ))}
-                      </Select>
-                    </FormControl>
-                  </Grid>
-
-                  <Grid item xs={12} md={2}>
-                    <FormControl fullWidth size="small">
-                      <InputLabel sx={{ color: themeColors.textSecondary }}>Type</InputLabel>
-                      <Select
-                        value={filters.type}
-                        label="Type"
-                        onChange={(e) => handleFilterChange('type', e.target.value)}
-                        sx={{
-                          color: themeColors.textPrimary,
-                          borderRadius: '8px',
-                          '& .MuiOutlinedInput-notchedOutline': {
-                            borderColor: themeColors.border,
-                          },
-                        }}
-                      >
-                        <MenuItem value="">All Types</MenuItem>
-                        {holidayTypes.map(type => (
-                          <MenuItem key={type} value={type}>{type}</MenuItem>
-                        ))}
-                      </Select>
-                    </FormControl>
-                  </Grid>
-
-                  <Grid item xs={12} md={3}>
-                    <TextField
-                      fullWidth
-                      size="small"
-                      placeholder="Search holidays..."
-                      value={filters.search}
-                      onChange={(e) => handleFilterChange('search', e.target.value)}
-                      InputProps={{
-                        startAdornment: <SearchIcon sx={{ mr: 1, color: themeColors.textSecondary }} />,
-                        sx: { borderRadius: '8px' }
-                      }}
-                      sx={{
-                        '& .MuiOutlinedInput-root': {
-                          color: themeColors.textPrimary,
-                          '& fieldset': { borderColor: themeColors.border },
-                          '&:hover fieldset': { borderColor: themeColors.accent },
-                          '&.Mui-focused fieldset': { borderColor: themeColors.accent },
-                        },
-                      }}
-                    />
-                  </Grid>
-
-                  <Grid item xs={12} md={3}>
-                    <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-                      <ActionButton
-                        variant="contained"
-                        startIcon={<SearchIcon />}
-                        onClick={applyFilters}
-                        size="small"
-                      >
-                        Apply Filters
-                      </ActionButton>
-                      <ActionButton
-                        variant="outlined"
-                        startIcon={<RefreshIcon />}
-                        onClick={resetFilters}
-                        size="small"
-                      >
-                        Reset
-                      </ActionButton>
-                    </Stack>
-                  </Grid>
-                </Grid>
-              </CardContent>
-            </GradientCard>
-
-            {/* Import Modal */}
-            <Dialog
-              open={openImportModal}
-              onClose={() => setOpenImportModal(false)}
-              maxWidth="sm"
-              fullWidth
-              TransitionComponent={Zoom}
-            >
-              <DialogTitle sx={{
-                fontWeight: 700,
-                textAlign: 'center',
-                borderBottom: `1px solid ${themeColors.border}`,
-                pb: 2
-              }}>
-                📁 Bulk Import Holidays
-              </DialogTitle>
-              <DialogContent sx={{ mt: 2 }}>
-                <Box sx={{ textAlign: 'center', mb: 2 }}>
-                  <UploadIcon sx={{ fontSize: 48, color: 'primary.main', mb: 2 }} />
-                  <Typography variant="h6" gutterBottom>
-                    Upload Holiday CSV File
-                  </Typography>
-                </Box>
-
-                <input
-                  type="file"
-                  accept=".csv"
-                  onChange={(e) => setImportFile(e.target.files[0])}
-                  style={{
-                    width: '100%',
-                    padding: '12px',
-                    border: `2px dashed ${themeColors.border}`,
-                    borderRadius: '8px',
-                    margin: '16px 0'
-                  }}
-                />
-
-                <Alert severity="info" sx={{ borderRadius: '8px', mb: 2 }}>
-                  <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                    CSV Format Requirements:
-                  </Typography>
-                  <Typography variant="body2">
-                    Required columns: <strong>name, date (YYYY-MM-DD), type</strong><br />
-                    Optional columns: <strong>description</strong><br />
-                    Supported types: National, Festival, Regional, Religious
-                  </Typography>
-                </Alert>
-
-                <Box sx={{
-                  p: 2,
-                  backgroundColor: themeColors.hoverBg,
-                  borderRadius: '8px',
-                  border: `1px solid ${themeColors.border}`
-                }}>
-                  <Typography variant="caption" sx={{ fontFamily: 'monospace' }}>
-                    name,date,type,description<br />
-                    "New Year","2024-01-01","National","Celebration of new year"<br />
-                    "Diwali","2024-11-12","Festival","Festival of lights"
-                  </Typography>
-                </Box>
-              </DialogContent>
-              <DialogActions sx={{ p: 3, borderTop: `1px solid ${themeColors.border}` }}>
-                <Button
-                  onClick={() => {
-                    setOpenImportModal(false);
-                    setImportFile(null);
-                  }}
-                  sx={{
-                    color: themeColors.textSecondary,
-                    borderRadius: '8px',
-                    px: 3
-                  }}
-                >
-                  Cancel
-                </Button>
-                <ActionButton
-                  disabled={!importFile || importLoading}
-                  onClick={async () => {
-                    console.log("🟢 Import button clicked");
-                    console.log("📁 File:", importFile);
-
-                    setImportLoading(true);
-                    try {
-                      const response = await holidayApi.bulkImportHolidays(importFile);
-                      console.log("📤 API response:", response);
-
-                      if (response.success) {
-                        enqueueSnackbar(
-                          `Successfully imported ${response.imported} holidays${response.errors > 0 ? ` with ${response.errors} errors` : ''}`,
-                          { variant: 'success' }
-                        );
-                        fetchHolidays();
-                        setOpenImportModal(false);
-                        setImportFile(null);
-                      } else {
-                        enqueueSnackbar(response.message || 'Import failed', { variant: 'error' });
-                      }
-                    } catch (error) {
-                      console.log("❌ API call error:", error);
-                      enqueueSnackbar(error.message, { variant: 'error' });
-                    } finally {
-                      setImportLoading(false);
-                    }
-                  }}
-                  variant="contained"
-                  startIcon={importLoading ? <CircularProgress size={16} /> : <UploadIcon />}
-                >
-                  {importLoading ? 'Importing...' : 'Import Holidays'}
-                </ActionButton>
-              </DialogActions>
-            </Dialog>
-
-            {/* Enhanced Holidays Table */}
-            <GradientCard>
-              <CardContent>
-                {loading ? (
-                  <Box display="flex" justifyContent="center" alignItems="center" py={8}>
-                    <CircularProgress size={40} />
-                  </Box>
-                ) : (
-                  <>
-                    {holidays.length === 0 ? (
-                      <Alert severity="info" sx={{ borderRadius: '12px' }}>
-                        No holidays found matching your criteria.
-                      </Alert>
-                    ) : (
-                      <>
-                        <StyledTableContainer>
-                          <Table>
-                            <TableHead>
-                              <TableRow>
-                                <TableCell sx={{
-                                  color: themeColors.textPrimary,
-                                  fontWeight: 'bold',
-                                  fontSize: '0.95rem',
-                                  py: 2
-                                }}>Holiday Name</TableCell>
-                                <TableCell sx={{
-                                  color: themeColors.textPrimary,
-                                  fontWeight: 'bold',
-                                  fontSize: '0.95rem',
-                                  py: 2
-                                }}>Date</TableCell>
-                                <TableCell sx={{
-                                  color: themeColors.textPrimary,
-                                  fontWeight: 'bold',
-                                  fontSize: '0.95rem',
-                                  py: 2
-                                }}>Type</TableCell>
-                                <TableCell sx={{
-                                  color: themeColors.textPrimary,
-                                  fontWeight: 'bold',
-                                  fontSize: '0.95rem',
-                                  py: 2
-                                }}>Description</TableCell>
-                                <TableCell sx={{
-                                  color: themeColors.textPrimary,
-                                  fontWeight: 'bold',
-                                  fontSize: '0.95rem',
-                                  py: 2
-                                }}>Status</TableCell>
-                                <TableCell align="right" sx={{
-                                  color: themeColors.textPrimary,
-                                  fontWeight: 'bold',
-                                  fontSize: '0.95rem',
-                                  py: 2
-                                }}>Actions</TableCell>
-                              </TableRow>
-                            </TableHead>
-                            <TableBody>
-                              {holidays.map((holiday, index) => (
-                                <Fade in timeout={500} key={holiday._id}>
-                                  <TableRow
-                                    hover
-                                    sx={{
-                                      '&:hover': {
-                                        backgroundColor: themeColors.hoverBg,
-                                        transform: 'scale(1.01)',
-                                        transition: 'all 0.2s ease-in-out'
-                                      },
-                                      '& td': {
-                                        py: 2,
-                                        borderBottom: `1px solid ${themeColors.border}`,
-                                      }
-                                    }}
-                                  >
-                                    <TableCell sx={{
-                                      color: themeColors.textPrimary,
-                                      fontWeight: 500
-                                    }}>
-                                      <Box sx={{ display: 'flex', alignItems: 'center' }}>
-                                        <EventIcon sx={{
-                                          mr: 1,
-                                          fontSize: 20,
-                                          color: themeColors.accent
-                                        }} />
-                                        {holiday.name}
-                                      </Box>
-                                    </TableCell>
-                                    <TableCell sx={{ color: themeColors.textPrimary }}>
-                                      <Chip
-                                        icon={<CalendarIcon />}
-                                        label={formatDate(holiday.date)}
-                                        variant="outlined"
-                                        size="small"
-                                        sx={{ borderRadius: '6px' }}
-                                      />
-                                    </TableCell>
-                                    <TableCell>
-                                      <Chip
-                                        label={holiday.type}
-                                        color={getTypeColor(holiday.type)}
-                                        size="small"
-                                        sx={{
-                                          borderRadius: '6px',
-                                          fontWeight: 600
-                                        }}
-                                      />
-                                    </TableCell>
-                                    <TableCell sx={{ color: themeColors.textPrimary }}>
-                                      <Typography variant="body2" noWrap sx={{ maxWidth: 200 }}>
-                                        {holiday.description || '-'}
-                                      </Typography>
-                                    </TableCell>
-                                    <TableCell>
-                                      <Chip
-                                        label={getStatusColor(holiday.date) === 'info' ? 'Upcoming' : 'Past'}
-                                        color={getStatusColor(holiday.date)}
-                                        size="small"
-                                        sx={{
-                                          borderRadius: '6px',
-                                          fontWeight: 600
-                                        }}
-                                      />
-                                    </TableCell>
-                                    <TableCell align="right">
-                                      <Stack direction="row" spacing={1} justifyContent="flex-end">
-                                        <IconButton
-                                          color="primary"
-                                          onClick={() => openEditModal(holiday)}
-                                          size="small"
-                                          sx={{
-                                            background: alpha('#1976d2', 0.1),
-                                            '&:hover': {
-                                              background: alpha('#1976d2', 0.2),
-                                            }
-                                          }}
-                                        >
-                                          <EditIcon fontSize="small" />
-                                        </IconButton>
-                                        <IconButton
-                                          color="error"
-                                          onClick={() => {
-                                            setSelectedHoliday(holiday);
-                                            setOpenConfirm(true);
-                                          }}
-                                          size="small"
-                                          sx={{
-                                            background: alpha('#d32f2f', 0.1),
-                                            '&:hover': {
-                                              background: alpha('#d32f2f', 0.2),
-                                            }
-                                          }}
-                                        >
-                                          <DeleteIcon fontSize="small" />
-                                        </IconButton>
-                                      </Stack>
-                                    </TableCell>
-                                  </TableRow>
-                                </Fade>
-                              ))}
-                            </TableBody>
-                          </Table>
-                        </StyledTableContainer>
-
-                        {pagination.pages > 1 && (
-                          <Box display="flex" justifyContent="center" mt={3}>
-                            <MuiPagination
-                              count={pagination.pages}
-                              page={pagination.current}
-                              onChange={handlePageChange}
-                              color="primary"
-                              shape="rounded"
-                              sx={{
-                                '& .MuiPaginationItem-root': {
-                                  color: themeColors.textPrimary,
-                                  borderColor: themeColors.border,
-                                  borderRadius: '8px',
-                                  fontWeight: 600,
-                                },
-                                '& .MuiPaginationItem-root.Mui-selected': {
-                                  background: `linear-gradient(135deg, ${themeColors.accent}, #8b5cf6)`,
-                                  color: 'white',
-                                  boxShadow: '0 4px 12px rgba(59, 130, 246, 0.3)',
-                                },
-                                '& .MuiPaginationItem-root:hover': {
-                                  backgroundColor: themeColors.hoverBg,
-                                },
-                              }}
-                            />
-                          </Box>
-                        )}
-                      </>
-                    )}
-                  </>
-                )}
-              </CardContent>
-            </GradientCard>
-
-            {/* Enhanced Modals */}
-            <Dialog
-              open={openModal}
-              onClose={() => setOpenModal(false)}
-              maxWidth="sm"
-              fullWidth
-              TransitionComponent={Slide}
-              PaperProps={{
-                sx: {
-                  borderRadius: '16px',
-                  background: themeColors.cardBg,
-                  backgroundImage: 'none',
-                }
-              }}
-            >
-              <DialogTitle sx={{
-                color: themeColors.textPrimary,
-                fontWeight: 700,
-                fontSize: '1.25rem',
-                borderBottom: `1px solid ${themeColors.border}`,
-                pb: 2
-              }}>
-                {actionType === 'create' ? '🎉 Add New Holiday' : '✏️ Edit Holiday'}
-              </DialogTitle>
-              <DialogContent sx={{ mt: 2 }}>
-                <Stack spacing={3}>
-                  <TextField
-                    fullWidth
-                    label="Holiday Name"
-                    value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    required
-                    sx={{
-                      '& .MuiOutlinedInput-root': {
-                        borderRadius: '8px',
-                        color: themeColors.textPrimary,
-                        '& fieldset': { borderColor: themeColors.border },
-                        '&:hover fieldset': { borderColor: themeColors.accent },
-                        '&.Mui-focused fieldset': { borderColor: themeColors.accent },
-                      },
-                      '& .MuiInputLabel-root': { color: themeColors.textSecondary },
-                    }}
-                  />
-
-                  <DatePicker
-                    label="Holiday Date"
-                    value={dateValue}
-                    onChange={(newValue) => {
-                      setDateValue(newValue);
-                      setFormData({ ...formData, date: newValue });
-                    }}
-                    renderInput={(params) => (
-                      <TextField
-                        {...params}
-                        fullWidth
-                        required
-                        sx={{
-                          '& .MuiOutlinedInput-root': {
-                            borderRadius: '8px',
-                            color: themeColors.textPrimary,
-                            '& fieldset': { borderColor: themeColors.border },
-                            '&:hover fieldset': { borderColor: themeColors.accent },
-                            '&.Mui-focused fieldset': { borderColor: themeColors.accent },
-                          },
-                          '& .MuiInputLabel-root': { color: themeColors.textSecondary },
-                        }}
-                      />
-                    )}
-                  />
-
-                  <FormControl fullWidth>
-                    <InputLabel sx={{ color: themeColors.textSecondary }}>Holiday Type</InputLabel>
-                    <Select
-                      value={formData.type}
-                      label="Holiday Type"
-                      onChange={(e) => setFormData({ ...formData, type: e.target.value })}
-                      sx={{
-                        borderRadius: '8px',
-                        color: themeColors.textPrimary,
-                        '& .MuiOutlinedInput-notchedOutline': { borderColor: themeColors.border },
-                        '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: themeColors.accent },
-                        '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: themeColors.accent },
-                      }}
-                    >
-                      {holidayTypes.map(type => (
-                        <MenuItem key={type} value={type}>{type}</MenuItem>
-                      ))}
-                    </Select>
-                  </FormControl>
-
-                  <TextField
-                    fullWidth
-                    label="Description"
-                    multiline
-                    rows={3}
-                    value={formData.description}
-                    onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                    sx={{
-                      '& .MuiOutlinedInput-root': {
-                        borderRadius: '8px',
-                        color: themeColors.textPrimary,
-                        '& fieldset': { borderColor: themeColors.border },
-                        '&:hover fieldset': { borderColor: themeColors.accent },
-                        '&.Mui-focused fieldset': { borderColor: themeColors.accent },
-                      },
-                      '& .MuiInputLabel-root': { color: themeColors.textSecondary },
-                    }}
-                  />
-                </Stack>
-              </DialogContent>
-              <DialogActions sx={{ p: 3, borderTop: `1px solid ${themeColors.border}` }}>
-                <Button
-                  onClick={() => setOpenModal(false)}
-                  sx={{
-                    color: themeColors.textSecondary,
-                    borderRadius: '8px',
-                    px: 3
-                  }}
-                >
-                  Cancel
-                </Button>
-                <ActionButton onClick={handleSubmit} variant="contained">
-                  {actionType === 'create' ? 'Create Holiday' : 'Update Holiday'}
-                </ActionButton>
-              </DialogActions>
-            </Dialog>
-
-            {/* Enhanced Delete Confirmation Modal */}
-            <Dialog
-              open={openConfirm}
-              onClose={() => setOpenConfirm(false)}
-              maxWidth="sm"
-              TransitionComponent={Zoom}
-              PaperProps={{
-                sx: {
-                  borderRadius: '16px',
-                  background: themeColors.cardBg,
-                  backgroundImage: 'none',
-                }
-              }}
-            >
-              <DialogTitle sx={{
-                color: themeColors.textPrimary,
-                fontWeight: 700,
-                textAlign: 'center'
-              }}>
-                🗑️ Confirm Delete
-              </DialogTitle>
-              <DialogContent>
-                <DialogContentText sx={{
-                  color: themeColors.textSecondary,
-                  textAlign: 'center',
-                  fontSize: '1rem'
-                }}>
-                  Are you sure you want to delete
-                  <strong style={{ color: themeColors.textPrimary, display: 'block', margin: '8px 0' }}>
-                    "{selectedHoliday?.name}"
-                  </strong>
-                  This action cannot be undone.
-                </DialogContentText>
-              </DialogContent>
-              <DialogActions sx={{ justifyContent: 'center', pb: 3 }}>
-                <Button
-                  onClick={() => setOpenConfirm(false)}
-                  sx={{
-                    color: themeColors.textSecondary,
-                    borderRadius: '8px',
-                    px: 4
-                  }}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  onClick={() => handleDelete(selectedHoliday?._id)}
-                  color="error"
-                  variant="contained"
-                  sx={{ borderRadius: '8px', px: 4 }}
-                >
-                  Delete
-                </Button>
-              </DialogActions>
-            </Dialog>
-          </main>
+  if (!admin || !admin.role) {
+    return (
+      <div style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", background: PAGE_BG }}>
+        <GlobalStyles />
+        <div style={{ background: CARD_BG, padding: 40, borderRadius: 12, textAlign: "center", border: "0.5px solid #f3f4f6", maxWidth: 340 }}>
+          <IconChip tone="red" size={44}>
+            <Icon d={Icons.warning} size={22} color={COLORS.red.text} />
+          </IconChip>
+          <h2 style={{ margin: "16px 0 6px 0", fontSize: 18, fontWeight: 700, color: "#1a1d29" }}>Access denied</h2>
+          <p style={{ color: "#6b7280", fontSize: 13, margin: 0 }}>You are not authorized to access this page.</p>
         </div>
       </div>
-    </LocalizationProvider>
+    );
+  }
+
+  // ─── Render ───────────────────────────────────────────────────────────────
+  const metrics = [
+    { label: 'Total holidays', value: stats.total, icon: Icons.calendar, tone: 'blue', sub: 'All records' },
+    { label: 'Upcoming', value: stats.upcoming, icon: Icons.event, tone: 'green', sub: 'Ahead of today' },
+    { label: 'Mandatory', value: stats.mandatory, icon: Icons.shield, tone: 'red', sub: 'Must be observed' },
+    { label: 'Restricted', value: stats.restricted, icon: Icons.sliders, tone: 'amber', sub: 'Optional holidays' },
+  ];
+
+  return (
+    <div className="ds-root" style={{ minHeight: "100vh", background: PAGE_BG, fontFamily: font }}>
+      <GlobalStyles />
+
+      {/* ── Sticky wrapper — full-width, PAGE_BG so scrolled content is hidden ── */}
+      <div
+        style={{
+          position: 'sticky',
+          top: 0,
+          zIndex: 10,
+          background: PAGE_BG,
+          padding: '12px 12px 0',
+        }}
+      >
+        {/* Inner rounded card */}
+        <div
+          style={{
+            background: CARD_BG,
+            border: '0.5px solid #f3f4f6',
+            borderRadius: 14,
+            boxShadow: '0 1px 3px rgba(15,23,42,0.04), 0 8px 24px rgba(15,23,42,0.04)',
+          }}
+        >
+          <div style={{ padding: '12px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <IconChip tone="blue" size={28}>
+                <Icon d={Icons.event} size={14} color={COLORS.blue.text} />
+              </IconChip>
+              <div>
+                <div style={{ fontSize: 15, fontWeight: 600, color: '#1a1d29' }}>Holiday management</div>
+                <div style={{ fontSize: 12, color: '#9ca3af' }}>Manage company holidays and observances</div>
+              </div>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <Badge tone="blue" dot>{stats.upcoming} upcoming</Badge>
+              <button
+                className="ds-btn-ghost"
+                style={{ ...btnGhost, height: 32, padding: '0 12px', fontSize: 12 }}
+                onClick={handleRefresh}
+                disabled={refreshing || loading}
+              >
+                {refreshing ? <Spinner size={12} /> : <Icon d={Icons.refresh} size={12} />}
+                {refreshing ? "Refreshing…" : "Refresh"}
+              </button>
+              <button
+                className="ds-btn-primary"
+                style={{ ...btnPrimary, height: 32, padding: '0 14px', fontSize: 12 }}
+                onClick={openCreateModal}
+              >
+                <Icon d={Icons.add} size={12} color="#fff" /> Add holiday
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <main style={{ padding: '20px 12px 48px' }}>
+
+        {/* ── Stats Cards ───────────────────────────────────────────────── */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16, marginBottom: 24 }}>
+          {metrics.map((m, idx) => (
+            <Card key={idx} delay={idx * 25} style={{ padding: 18 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+                <IconChip tone={m.tone} size={34}>
+                  <Icon d={m.icon} size={16} color={COLORS[m.tone]?.text || PRIMARY} />
+                </IconChip>
+              </div>
+              <div style={{ fontSize: 22, fontWeight: 700, color: '#1a1d29', fontFamily: mono, lineHeight: 1, marginBottom: 4 }}>
+                {m.value}
+              </div>
+              <div style={{ fontSize: 12.5, fontWeight: 600, color: '#374151', marginBottom: 2 }}>{m.label}</div>
+              <div style={{ fontSize: 11, color: '#9ca3af' }}>{m.sub}</div>
+            </Card>
+          ))}
+        </div>
+
+        {/* ── Quick Actions ─────────────────────────────────────────────── */}
+        <Card style={{ padding: 18, marginBottom: 16 }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Icon d={Icons.filter} size={14} color="#9ca3af" />
+              <span style={{ fontSize: 13, fontWeight: 600, color: '#374151' }}>Quick actions</span>
+              {stats.withImages > 0 && (
+                <Badge tone="purple" style={{ marginLeft: 8 }}>
+                  <Icon d={Icons.image} size={10} color={COLORS.purple?.text} />
+                  {stats.withImages} with images
+                </Badge>
+              )}
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button className="ds-btn-ghost" style={btnGhost} onClick={() => setOpenImportModal(true)}>
+                <Icon d={Icons.upload} size={12} /> Import holidays
+              </button>
+              <button className="ds-btn-ghost" style={btnGhost} onClick={resetFilters}>
+                <Icon d={Icons.refresh} size={12} /> Reset filters
+              </button>
+            </div>
+          </div>
+        </Card>
+
+        {/* ── Filters ──────────────────────────────────────────────────── */}
+        <Card style={{ padding: 18, marginBottom: 16 }}>
+          <div style={{ fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 14, display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Icon d={Icons.filter} size={14} color="#9ca3af" /> Filter holidays
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 14, alignItems: 'end' }}>
+            <div>
+              <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#9ca3af', marginBottom: 6 }}>Year</label>
+              <select
+                style={{ ...inputStyle, cursor: 'pointer' }}
+                value={filters.year}
+                onChange={(e) => handleFilterChange('year', e.target.value)}
+              >
+                {Array.from({ length: 31 }, (_, i) => 2000 + i).map(year => (
+                  <option key={year} value={year}>{year}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#9ca3af', marginBottom: 6 }}>Month</label>
+              <select
+                style={{ ...inputStyle, cursor: 'pointer' }}
+                value={filters.month}
+                onChange={(e) => handleFilterChange('month', e.target.value)}
+              >
+                <option value="">All months</option>
+                {Array.from({ length: 12 }, (_, i) => (
+                  <option key={i + 1} value={i + 1}>
+                    {new Date(0, i).toLocaleString('default', { month: 'long' })}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#9ca3af', marginBottom: 6 }}>Type</label>
+              <select
+                style={{ ...inputStyle, cursor: 'pointer' }}
+                value={filters.type}
+                onChange={(e) => handleFilterChange('type', e.target.value)}
+              >
+                <option value="">All types</option>
+                {HOLIDAY_TYPES.map(type => (
+                  <option key={type} value={type}>{type}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#9ca3af', marginBottom: 6 }}>Category</label>
+              <select
+                style={{ ...inputStyle, cursor: 'pointer' }}
+                value={filters.category}
+                onChange={(e) => handleFilterChange('category', e.target.value)}
+              >
+                <option value="">All categories</option>
+                {HOLIDAY_CATEGORIES.map(cat => (
+                  <option key={cat} value={cat}>{cat}</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#9ca3af', marginBottom: 6 }}>Search</label>
+              <div style={{ position: 'relative' }}>
+                <Icon d={Icons.search} size={14} color="#9ca3af" style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)' }} />
+                <input
+                  style={{ ...inputStyle, paddingLeft: 34 }}
+                  placeholder="Search holidays…"
+                  value={filters.search}
+                  onChange={(e) => handleFilterChange('search', e.target.value)}
+                />
+              </div>
+            </div>
+          </div>
+
+          {hasActiveFilters && (
+            <div style={{ marginTop: 14 }}>
+              <button className="ds-btn-ghost" style={btnGhost} onClick={resetFilters}>
+                Clear all filters
+              </button>
+            </div>
+          )}
+        </Card>
+
+        {/* ── Table ────────────────────────────────────────────────────── */}
+        {loading ? (
+          <Card style={{ padding: 60, textAlign: 'center' }}>
+            <Spinner size={30} />
+            <p style={{ color: '#6b7280', fontSize: 13, marginTop: 12 }}>Loading holidays…</p>
+          </Card>
+        ) : holidays.length === 0 ? (
+          <Card style={{ textAlign: 'center', padding: '56px 20px' }}>
+            <div style={{ display: 'inline-flex', marginBottom: 14 }}>
+              <IconChip tone="slate" size={48}>
+                <Icon d={Icons.inbox} size={22} color="#9ca3af" />
+              </IconChip>
+            </div>
+            <h3 style={{ color: '#1a1d29', marginBottom: 8, fontSize: 16, fontWeight: 600 }}>No holidays found</h3>
+            <p style={{ color: '#9ca3af', fontSize: 13, maxWidth: 360, margin: '0 auto 18px' }}>
+              {hasActiveFilters ? 'Try adjusting your search criteria or filters' : 'No holidays have been added yet.'}
+            </p>
+            {hasActiveFilters ? (
+              <button className="ds-btn-primary" style={btnPrimary} onClick={resetFilters}>Clear all filters</button>
+            ) : (
+              <button className="ds-btn-primary" style={btnPrimary} onClick={openCreateModal}>
+                <Icon d={Icons.add} size={12} color="#fff" /> Add first holiday
+              </button>
+            )}
+          </Card>
+        ) : (
+          <Card style={{ overflow: 'hidden' }}>
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'separate', borderSpacing: 0, fontSize: 13, minWidth: 1100 }}>
+                <thead>
+                  <tr style={{ background: '#f9fafb' }}>
+                    {['Holiday', 'Date', 'Type', 'Category', 'Description', 'Status', 'Actions'].map((h, idx) => (
+                      <th key={idx} style={{
+                        padding: '12px 16px', textAlign: idx === 6 ? 'right' : 'left', fontWeight: 600,
+                        color: '#9ca3af', fontSize: 11, textTransform: 'uppercase',
+                        letterSpacing: '0.06em', borderBottom: '0.5px solid #f3f4f6',
+                        whiteSpace: 'nowrap',
+                      }}>{h}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {holidays.map((holiday) => {
+                    const upcoming = isUpcoming(holiday.date);
+                    const typeTone = TYPE_TONE[holiday.type] || 'slate';
+                    const categoryTone = CATEGORY_TONE[holiday.category] || 'slate';
+                    const hasImage = !!holiday.image?.url;
+
+                    return (
+                      <tr
+                        key={holiday._id}
+                        style={{ borderBottom: '0.5px solid #f3f4f6', transition: 'background 0.15s ease' }}
+                        onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = '#f9fafb'; }}
+                        onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'transparent'; }}
+                      >
+                        <td style={{ padding: 14 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                            {hasImage ? (
+                              <div
+                                onClick={() => openImagePreview(holiday)}
+                                style={{
+                                  width: 36, height: 36, borderRadius: 8, overflow: 'hidden',
+                                  cursor: 'pointer', flexShrink: 0,
+                                  border: '0.5px solid #f3f4f6',
+                                  background: '#f9fafb',
+                                }}
+                                title="Click to view image"
+                              >
+                                <img
+                                  src={holiday.image.url}
+                                  alt={holiday.name}
+                                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                                  onError={(e) => {
+                                    e.target.style.display = 'none';
+                                    e.target.parentElement.innerHTML = `
+                                      <div style="display:flex;align-items:center;justify-content:center;height:100%;color:#9ca3af">
+                                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                                          <path d="M19 3H5a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2V5a2 2 0 00-2-2z"/>
+                                          <path d="M8.5 10a1.5 1.5 0 100-3 1.5 1.5 0 000 3z"/>
+                                          <path d="M21 15l-5-5L5 21"/>
+                                        </svg>
+                                      </div>
+                                    `;
+                                  }}
+                                />
+                              </div>
+                            ) : (
+                              <IconChip tone={typeTone} size={36}>
+                                <Icon d={Icons.event} size={14} color={COLORS[typeTone]?.text || PRIMARY} />
+                              </IconChip>
+                            )}
+                            <div>
+                              <div style={{ color: '#1a1d29', fontWeight: 600, fontSize: 13 }}>{holiday.name}</div>
+                              {hasImage && (
+                                <div style={{ fontSize: 10.5, color: '#9ca3af', marginTop: 2, display: 'flex', alignItems: 'center', gap: 3 }}>
+                                  <Icon d={Icons.image} size={9} color="#9ca3af" />
+                                  Has image
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </td>
+
+                        <td style={{ padding: 14 }}>
+                          <Badge tone="slate">
+                            <Icon d={Icons.calendar} size={10} color={COLORS.slate.text} />
+                            {fmtDate(holiday.date)}
+                          </Badge>
+                        </td>
+
+                        <td style={{ padding: 14 }}>
+                          <Badge tone={typeTone}>{holiday.type}</Badge>
+                        </td>
+
+                        <td style={{ padding: 14 }}>
+                          <Badge tone={categoryTone}>
+                            <Icon
+                              d={holiday.category === 'Restricted' ? Icons.sliders : Icons.shield}
+                              size={10}
+                              color={COLORS[categoryTone]?.text}
+                            />
+                            {holiday.category || 'Mandatory'}
+                          </Badge>
+                          {holiday.category === 'Restricted' && holiday.maxAllowed && (
+                            <div style={{ fontSize: 10.5, color: '#9ca3af', marginTop: 4 }}>
+                              Max {holiday.maxAllowed}
+                            </div>
+                          )}
+                        </td>
+
+                        <td style={{ padding: 14 }}>
+                          <div title={holiday.description || '-'} style={{
+                            maxWidth: 200, overflow: 'hidden', textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap', color: '#6b7280', fontSize: 12.5, cursor: 'help',
+                          }}>
+                            {holiday.description || '—'}
+                          </div>
+                        </td>
+
+                        <td style={{ padding: 14 }}>
+                          <Badge tone={upcoming ? 'blue' : 'slate'} dot>
+                            {upcoming ? 'Upcoming' : 'Past'}
+                          </Badge>
+                        </td>
+
+                        <td style={{ padding: 14, textAlign: 'right' }}>
+                          <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+                            {hasImage ? (
+                              <button
+                                onClick={() => handleImageDelete(holiday._id)}
+                                disabled={imageDeleting}
+                                style={{
+                                  ...btnGhost, height: 28, padding: '0 10px', fontSize: 11.5,
+                                  color: COLORS.red.text, background: COLORS.red.bg,
+                                  borderColor: COLORS.red.border,
+                                }}
+                                title="Remove image"
+                              >
+                                <Icon d={Icons.close} size={11} color={COLORS.red.text} />
+                              </button>
+                            ) : (
+                              <button
+                                onClick={() => {
+                                  openEditModal(holiday);
+                                  setTimeout(() => imageInputRef.current?.click(), 100);
+                                }}
+                                style={{
+                                  ...btnGhost, height: 28, padding: '0 10px', fontSize: 11.5,
+                                  color: COLORS.purple?.text || '#7c3aed',
+                                  background: COLORS.purple?.bg || '#f5f3ff',
+                                  borderColor: COLORS.purple?.border || '#ddd6fe',
+                                }}
+                                title="Add image"
+                              >
+                                <Icon d={Icons.camera} size={11} color={COLORS.purple?.text || '#7c3aed'} />
+                              </button>
+                            )}
+                            <button
+                              onClick={() => openEditModal(holiday)}
+                              style={{ ...btnGhost, height: 28, padding: '0 10px', fontSize: 11.5, color: COLORS.blue.text, background: COLORS.blue.bg, borderColor: COLORS.blue.border }}
+                            >
+                              <Icon d={Icons.edit} size={11} color={COLORS.blue.text} /> Edit
+                            </button>
+                            <button
+                              onClick={() => { setSelectedHoliday(holiday); setOpenConfirm(true); }}
+                              style={{ ...btnGhost, height: 28, padding: '0 10px', fontSize: 11.5, color: COLORS.red.text, background: COLORS.red.bg, borderColor: COLORS.red.border }}
+                            >
+                              <Icon d={Icons.trash} size={11} color={COLORS.red.text} /> Delete
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {pagination.pages > 1 && (
+              <div style={{
+                padding: '14px 18px', borderTop: '0.5px solid #f3f4f6',
+                display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10,
+              }}>
+                <div style={{ fontSize: 12, color: '#9ca3af' }}>
+                  Page {pagination.current} of {pagination.pages} · {pagination.total || holidays.length} records
+                </div>
+                <div style={{ display: 'flex', gap: 4 }}>
+                  <button
+                    className="ds-btn-ghost"
+                    style={{ ...btnGhost, height: 30, padding: '0 12px', fontSize: 12 }}
+                    onClick={() => handlePageChange(Math.max(1, pagination.current - 1))}
+                    disabled={pagination.current <= 1}
+                  >
+                    ← Prev
+                  </button>
+                  {Array.from({ length: Math.min(5, pagination.pages) }, (_, i) => {
+                    const start = Math.max(1, Math.min(pagination.current - 2, pagination.pages - 4));
+                    const page = start + i;
+                    const active = page === pagination.current;
+                    return (
+                      <button
+                        key={page}
+                        onClick={() => handlePageChange(page)}
+                        style={{
+                          ...btnGhost,
+                          height: 30, minWidth: 30, padding: '0 8px', fontSize: 12,
+                          background: active ? PRIMARY : '#fff',
+                          color: active ? '#fff' : '#374151',
+                          borderColor: active ? PRIMARY : '#e5e7eb',
+                          fontWeight: active ? 600 : 500,
+                        }}
+                      >
+                        {page}
+                      </button>
+                    );
+                  })}
+                  <button
+                    className="ds-btn-ghost"
+                    style={{ ...btnGhost, height: 30, padding: '0 12px', fontSize: 12 }}
+                    onClick={() => handlePageChange(Math.min(pagination.pages, pagination.current + 1))}
+                    disabled={pagination.current >= pagination.pages}
+                  >
+                    Next →
+                  </button>
+                </div>
+              </div>
+            )}
+          </Card>
+        )}
+      </main>
+
+      {/* ── Create/Edit Modal ─────────────────────────────────────────────── */}
+      {openModal && (
+        <DialogShell onClose={() => { setOpenModal(false); clearImageSelection(); }} maxWidth={620}>
+          <DialogHeader
+            title={actionType === 'create' ? '🎉 Add new holiday' : '✏️ Edit holiday'}
+            onClose={() => { setOpenModal(false); clearImageSelection(); }}
+          />
+          <div style={{ padding: 24, maxHeight: '65vh', overflowY: 'auto' }}>
+
+            {/* Image upload section */}
+            <div style={{ marginBottom: 20 }}>
+              <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#9ca3af', marginBottom: 8 }}>
+                Holiday image
+              </label>
+              <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start' }}>
+                <div style={{
+                  width: 120, height: 120, borderRadius: 10, overflow: 'hidden',
+                  border: `2px dashed ${imagePreview ? COLORS.blue.border : '#e5e7eb'}`,
+                  background: imagePreview ? '#fff' : '#f9fafb',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                  flexShrink: 0, position: 'relative',
+                }}>
+                  {imagePreview ? (
+                    <>
+                      <img
+                        src={imagePreview}
+                        alt="Preview"
+                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                      />
+                      <button
+                        type="button"
+                        onClick={clearImageSelection}
+                        style={{
+                          position: 'absolute', top: 4, right: 4,
+                          width: 22, height: 22, borderRadius: '50%',
+                          background: 'rgba(15,23,42,0.7)', border: 'none',
+                          color: '#fff', cursor: 'pointer',
+                          display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        }}
+                      >
+                        <Icon d={Icons.close} size={12} color="#fff" />
+                      </button>
+                    </>
+                  ) : selectedHoliday?.image?.url ? (
+                    <img
+                      src={selectedHoliday.image.url}
+                      alt={selectedHoliday.name}
+                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                    />
+                  ) : (
+                    <div style={{ textAlign: 'center', color: '#9ca3af' }}>
+                      <Icon d={Icons.image} size={24} color="#9ca3af" />
+                      <div style={{ fontSize: 10, marginTop: 4 }}>No image</div>
+                    </div>
+                  )}
+                </div>
+
+                <div style={{ flex: 1 }}>
+                  <input
+                    ref={imageInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handleImageSelect}
+                    style={{ display: 'none' }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => imageInputRef.current?.click()}
+                    style={{
+                      ...btnGhost, width: '100%', height: 36,
+                      marginBottom: 8, justifyContent: 'center',
+                    }}
+                  >
+                    <Icon d={Icons.camera} size={13} /> Choose image
+                  </button>
+
+                  {selectedHoliday?.image?.url && !imagePreview && (
+                    <div style={{
+                      padding: 8, background: COLORS.blue.bg,
+                      borderRadius: 6, fontSize: 11, color: COLORS.blue.text,
+                      marginBottom: 8,
+                    }}>
+                      <Icon d={Icons.info} size={11} color={COLORS.blue.text} style={{ marginRight: 4 }} />
+                      Current image will be replaced
+                    </div>
+                  )}
+
+                  {imageFile && (
+                    <div style={{
+                      padding: 8, background: COLORS.green?.bg || '#f0fdf4',
+                      borderRadius: 6, fontSize: 11, color: COLORS.green?.text || '#16a34a',
+                    }}>
+                      <div style={{ fontWeight: 600, marginBottom: 2 }}>Selected: {imageFile.name}</div>
+                      <div style={{ opacity: 0.8 }}>{formatFileSize(imageFile.size)}</div>
+                    </div>
+                  )}
+
+                  <div style={{ fontSize: 10.5, color: '#9ca3af', marginTop: 8, lineHeight: 1.5 }}>
+                    JPG, PNG, GIF, WebP, SVG · Max {formatFileSize(MAX_IMAGE_SIZE)}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div style={{ height: 1, background: '#f3f4f6', margin: '4px 0 20px' }} />
+
+            <div style={{ marginBottom: 16 }}>
+              <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#9ca3af', marginBottom: 6 }}>
+                Holiday name *
+              </label>
+              <input
+                style={inputStyle}
+                value={formData.name}
+                onChange={(e) => setFormData((prev) => ({ ...prev, name: e.target.value }))}
+                placeholder="e.g., Diwali"
+              />
+            </div>
+
+            <div style={{ marginBottom: 16 }}>
+              <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#9ca3af', marginBottom: 6 }}>
+                Holiday date *
+              </label>
+              <input
+                type="date"
+                style={inputStyle}
+                value={dateValue ? format(dateValue, 'yyyy-MM-dd') : ''}
+                onChange={(e) => {
+                  const d = e.target.value ? new Date(e.target.value) : null;
+                  setDateValue(d);
+                  setFormData((prev) => ({ ...prev, date: d }));
+                }}
+              />
+            </div>
+
+            <div style={{ marginBottom: 16 }}>
+              <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#9ca3af', marginBottom: 6 }}>
+                Holiday type *
+              </label>
+              <select
+                style={{ ...inputStyle, cursor: 'pointer' }}
+                value={formData.type}
+                onChange={(e) => setFormData((prev) => ({ ...prev, type: e.target.value }))}
+              >
+                {HOLIDAY_TYPES.map(type => (
+                  <option key={type} value={type}>{type}</option>
+                ))}
+              </select>
+            </div>
+
+            <div style={{ marginBottom: 16 }}>
+              <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#9ca3af', marginBottom: 6 }}>
+                Holiday category *
+              </label>
+              <div style={{ display: 'flex', gap: 10 }}>
+                {HOLIDAY_CATEGORIES.map((cat) => {
+                  const active = formData.category === cat;
+                  const tone = CATEGORY_TONE[cat];
+                  return (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() =>
+                        setFormData((prev) => ({
+                          ...prev,
+                          category: cat,
+                          maxAllowed: cat === 'Mandatory' ? null : prev.maxAllowed,
+                        }))
+                      }
+                      style={{
+                        flex: 1,
+                        padding: '12px 14px',
+                        borderRadius: 8,
+                        border: `1px solid ${active ? COLORS[tone].border : '#e5e7eb'}`,
+                        background: active ? COLORS[tone].bg : '#fff',
+                        color: active ? COLORS[tone].text : '#374151',
+                        fontWeight: active ? 600 : 500,
+                        fontSize: 13,
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: 8,
+                        transition: 'all 0.15s ease',
+                      }}
+                    >
+                      <Icon
+                        d={cat === 'Mandatory' ? Icons.shield : Icons.sliders}
+                        size={14}
+                        color={active ? COLORS[tone].text : '#9ca3af'}
+                      />
+                      {cat}
+                    </button>
+                  );
+                })}
+              </div>
+              <div style={{ fontSize: 11, color: '#9ca3af', marginTop: 6 }}>
+                {formData.category === 'Mandatory'
+                  ? 'All employees must observe this holiday.'
+                  : 'Employees can choose this from optional holidays.'}
+              </div>
+            </div>
+
+            {formData.category === 'Restricted' && (
+              <div style={{ marginBottom: 16 }}>
+                <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#9ca3af', marginBottom: 6 }}>
+                  Max allowed per employee
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  style={inputStyle}
+                  value={formData.maxAllowed ?? ''}
+                  onChange={(e) => {
+                    const raw = e.target.value;
+                    const v = raw === '' ? null : parseInt(raw, 10);
+                    setFormData((prev) => ({
+                      ...prev,
+                      maxAllowed: Number.isNaN(v) ? null : v,
+                    }));
+                  }}
+                  placeholder="e.g., 2 (leave empty for unlimited)"
+                />
+                <div style={{ fontSize: 11, color: '#9ca3af', marginTop: 6 }}>
+                  How many restricted holidays an employee may take from the full list.
+                </div>
+              </div>
+            )}
+
+            <div>
+              <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#9ca3af', marginBottom: 6 }}>
+                Description
+              </label>
+              <textarea
+                rows={3}
+                style={{ ...inputStyle, height: 'auto', padding: 12, resize: 'vertical', fontFamily: font }}
+                value={formData.description}
+                onChange={(e) => setFormData((prev) => ({ ...prev, description: e.target.value }))}
+                placeholder="Optional description…"
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <button className="ds-btn-ghost" style={btnGhost} onClick={() => { setOpenModal(false); clearImageSelection(); }}>Cancel</button>
+            <button
+              className="ds-btn-primary"
+              style={btnPrimary}
+              onClick={handleSubmit}
+              disabled={!formData.name.trim() || !dateValue || imageUploading}
+            >
+              {imageUploading ? <Spinner size={12} color="#fff" /> : null}
+              {imageUploading ? 'Uploading image…' : (actionType === 'create' ? 'Create holiday' : 'Update holiday')}
+            </button>
+          </DialogFooter>
+        </DialogShell>
+      )}
+
+      {/* ── Image Viewer Modal ────────────────────────────────────────────── */}
+      {openImageViewer && viewerImage && (
+        <div
+          onClick={() => { setOpenImageViewer(false); setViewerImage(null); }}
+          style={{
+            position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.85)',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            zIndex: 2000, padding: 40, cursor: 'zoom-out',
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              maxWidth: '90vw', maxHeight: '90vh', position: 'relative',
+              borderRadius: 12, overflow: 'hidden',
+              boxShadow: '0 25px 50px rgba(0,0,0,0.5)',
+            }}
+          >
+            <img
+              src={viewerImage.url}
+              alt={viewerImage.name}
+              style={{ maxWidth: '90vw', maxHeight: '85vh', display: 'block', objectFit: 'contain' }}
+            />
+            <div style={{
+              position: 'absolute', bottom: 0, left: 0, right: 0,
+              padding: '12px 16px', background: 'linear-gradient(transparent, rgba(0,0,0,0.8))',
+              color: '#fff', fontSize: 13, fontWeight: 600,
+            }}>
+              {viewerImage.name}
+            </div>
+            <button
+              onClick={() => { setOpenImageViewer(false); setViewerImage(null); }}
+              style={{
+                position: 'absolute', top: 12, right: 12,
+                width: 36, height: 36, borderRadius: 8,
+                background: 'rgba(255,255,255,0.15)', backdropFilter: 'blur(8px)',
+                border: 'none', color: '#fff', cursor: 'pointer',
+                display: 'flex', alignItems: 'center', justifyContent: 'center',
+              }}
+            >
+              <Icon d={Icons.close} size={18} color="#fff" />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* ── Delete Confirmation Modal ─────────────────────────────────────── */}
+      {openConfirm && (
+        <DialogShell onClose={() => setOpenConfirm(false)} maxWidth={440}>
+          <DialogHeader title="🗑️ Confirm delete" onClose={() => setOpenConfirm(false)} />
+          <div style={{ padding: 24, textAlign: 'center' }}>
+            <div style={{ display: 'inline-flex', marginBottom: 14 }}>
+              <IconChip tone="red" size={44}>
+                <Icon d={Icons.warning} size={22} color={COLORS.red.text} />
+              </IconChip>
+            </div>
+            <p style={{ color: '#6b7280', fontSize: 13, margin: 0, lineHeight: 1.6 }}>
+              Are you sure you want to delete
+            </p>
+            <div style={{ fontSize: 15, fontWeight: 700, color: '#1a1d29', margin: '8px 0' }}>
+              "{selectedHoliday?.name}"
+            </div>
+            {selectedHoliday?.image?.url && (
+              <p style={{ color: COLORS.red.text, fontSize: 12, margin: '8px 0 0' }}>
+                ⚠️ This holiday has an image that will also be deleted.
+              </p>
+            )}
+            <p style={{ color: '#9ca3af', fontSize: 12.5, margin: '8px 0 0' }}>
+              This action cannot be undone.
+            </p>
+          </div>
+          <DialogFooter>
+            <button className="ds-btn-ghost" style={btnGhost} onClick={() => setOpenConfirm(false)}>Cancel</button>
+            <button
+              className="ds-btn-primary"
+              style={{ ...btnPrimary, background: COLORS.red.text }}
+              onClick={() => handleDelete(selectedHoliday?._id)}
+            >
+              Delete holiday
+            </button>
+          </DialogFooter>
+        </DialogShell>
+      )}
+
+      {/* ── Import Modal ──────────────────────────────────────────────────── */}
+      {openImportModal && (
+        <DialogShell onClose={() => { setOpenImportModal(false); setImportFile(null); }} maxWidth={560}>
+          <DialogHeader title="📁 Bulk import holidays" onClose={() => { setOpenImportModal(false); setImportFile(null); }} />
+          <div style={{ padding: 24, maxHeight: '65vh', overflowY: 'auto' }}>
+            <div style={{ textAlign: 'center', marginBottom: 20 }}>
+              <div style={{ display: 'inline-flex', marginBottom: 10 }}>
+                <IconChip tone="blue" size={48}>
+                  <Icon d={Icons.upload} size={22} color={COLORS.blue.text} />
+                </IconChip>
+              </div>
+              <div style={{ fontSize: 14, fontWeight: 600, color: '#1a1d29' }}>Upload holiday CSV file</div>
+            </div>
+
+            <input
+              type="file"
+              accept=".csv,.json"
+              onChange={(e) => setImportFile(e.target.files[0])}
+              style={{
+                width: '100%', padding: 12,
+                border: `1px dashed ${COLORS.blue.border}`,
+                borderRadius: 8, marginBottom: 16,
+                fontFamily: font, fontSize: 13, background: COLORS.blue.bg,
+              }}
+            />
+
+            <div style={{
+              padding: 14, background: COLORS.blue.bg,
+              border: `0.5px solid ${COLORS.blue.border}`,
+              borderRadius: 8, marginBottom: 14,
+            }}>
+              <div style={{ fontSize: 12, fontWeight: 600, color: COLORS.blue.text, marginBottom: 6 }}>
+                CSV format requirements:
+              </div>
+              <div style={{ fontSize: 11.5, color: COLORS.blue.text, lineHeight: 1.7 }}>
+                Required: <strong>name, date (YYYY-MM-DD), type</strong><br />
+                Optional: <strong>category, maxAllowed, description, imageUrl</strong><br />
+                Types: {HOLIDAY_TYPES.join(', ')}<br />
+                Categories: {HOLIDAY_CATEGORIES.join(', ')}
+              </div>
+            </div>
+
+            <div style={{
+              padding: 14, background: '#f9fafb',
+              border: '0.5px solid #f3f4f6', borderRadius: 8,
+            }}>
+              <div style={{ fontSize: 10.5, fontWeight: 600, color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 6 }}>
+                Example
+              </div>
+              <pre style={{ margin: 0, fontSize: 11, fontFamily: mono, color: '#374151', lineHeight: 1.6, overflowX: 'auto' }}>
+                {`name,date,type,category,maxAllowed,description,imageUrl
+"Republic Day","2026-01-26","National","Mandatory",,"National holiday","https://example.com/republic.jpg"
+"Onam","2026-08-26","Regional","Restricted",2,"Optional regional festival","https://example.com/onam.jpg"`}
+              </pre>
+            </div>
+          </div>
+          <DialogFooter>
+            <button
+              className="ds-btn-ghost"
+              style={btnGhost}
+              onClick={() => { setOpenImportModal(false); setImportFile(null); }}
+            >
+              Cancel
+            </button>
+            <button
+              className="ds-btn-primary"
+              style={btnPrimary}
+              onClick={handleImport}
+              disabled={!importFile || importLoading}
+            >
+              {importLoading ? <Spinner size={12} color="#fff" accent="#fff" /> : <Icon d={Icons.upload} size={12} color="#fff" />}
+              {importLoading ? 'Importing…' : 'Import holidays'}
+            </button>
+          </DialogFooter>
+        </DialogShell>
+      )}
+    </div>
   );
 };
+
+// ─── Dialog Shell Components ────────────────────────────────────────────────
+const DialogShell = ({ children, onClose, maxWidth = 560 }) => (
+  <div
+    onClick={onClose}
+    style={{
+      position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.4)',
+      display: 'flex', alignItems: 'center', justifyContent: 'center',
+      zIndex: 1000, padding: 20,
+    }}
+  >
+    <div
+      onClick={(e) => e.stopPropagation()}
+      style={{
+        background: CARD_BG, borderRadius: 12, maxWidth, width: '100%',
+        maxHeight: '90vh', overflow: 'hidden', display: 'flex', flexDirection: 'column',
+        border: '0.5px solid #f3f4f6', boxShadow: '0 20px 40px rgba(15,23,42,0.16)',
+        animation: 'fadeUp 0.2s ease',
+      }}
+    >
+      {children}
+    </div>
+  </div>
+);
+
+const DialogHeader = ({ title, onClose }) => (
+  <div style={{ padding: '18px 24px', borderBottom: '0.5px solid #f3f4f6', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+    <div style={{ fontSize: 16, fontWeight: 700, color: '#1a1d29' }}>{title}</div>
+    <button
+      onClick={onClose}
+      style={{
+        background: '#f3f4f6', border: 'none', color: '#374151', cursor: 'pointer',
+        fontSize: 18, width: 32, height: 32, borderRadius: 8,
+        display: 'flex', alignItems: 'center', justifyContent: 'center',
+      }}
+    >×</button>
+  </div>
+);
+
+const DialogFooter = ({ children }) => (
+  <div style={{ padding: '14px 24px', borderTop: '0.5px solid #f3f4f6', display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+    {children}
+  </div>
+);
 
 export default HolidayScreen;

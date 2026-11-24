@@ -1,6 +1,158 @@
+// src/component/TodayAttendanceCard.js
 import React from "react";
 import PunchButton from "../component/PunchButton";
+import {
+  Card, Badge, IconChip,
+  CARD_BG, PRIMARY, COLORS, font, mono,
+} from "../designSystem";
 
+// ─── Inline SVG Icons ────────────────────────────────────────────────────────
+const Icon = ({ d, size = 16, color = "currentColor", style }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
+    stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"
+    style={{ flexShrink: 0, ...style }}>
+    {Array.isArray(d) ? d.map((p, i) => <path key={i} d={p} />) : <path d={d} />}
+  </svg>
+);
+
+const Icons = {
+  calendar: "M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z",
+  clock: ["M12 2a10 10 0 100 20 10 10 0 000-20z", "M12 6v6l4 2"],
+  check: "M20 6L9 17l-5-5",
+  login: ["M15 3h4a2 2 0 012 2v14a2 2 0 01-2 2h-4", "M10 17l5-5-5-5", "M15 12H3"],
+  logout: ["M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4", "M16 17l5-5-5-5", "M21 12H9"],
+  location: ["M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z", "M12 13a3 3 0 100-6 3 3 0 000 6z"],
+  monitor: ["M20 3H4a2 2 0 00-2 2v11a2 2 0 002 2h16a2 2 0 002-2V5a2 2 0 00-2-2z", "M8 21h8", "M12 17v4"],
+  phone: ["M5 2h14a2 2 0 012 2v16a2 2 0 01-2 2H5a2 2 0 01-2-2V4a2 2 0 012-2z", "M12 18h.01"],
+  warning: ["M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z", "M12 9v4", "M12 17h.01"],
+  target: ["M12 2a10 10 0 100 20 10 10 0 000-20z", "M12 8a4 4 0 100 8 4 4 0 000-8z", "M12 12h.01"],
+  timer: ["M12 2a10 10 0 100 20 10 10 0 000-20z", "M12 6v6l4 2"],
+  shield: ["M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"],
+  shieldOff: ["M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z", "M4 4l16 16"],
+  fingerprint: ["M12 2a10 10 0 00-6.88 17.23", "M12 6a6 6 0 00-6 6c0 1.5.5 3 1.5 4", "M12 10a2 2 0 00-2 2c0 2 1 4 2 5", "M17 8a8 8 0 011 8", "M14 22a10 10 0 006-12"],
+};
+
+// ─── Helpers ────────────────────────────────────────────────────────────────
+const STATUS_TONE = {
+  present: "green", absent: "red",
+  "half-day": "amber", holiday: "purple",
+};
+
+const statusTone = (s) => STATUS_TONE[s?.toLowerCase()] || "slate";
+
+const fmtCheckInTime = (raw) => {
+  if (!raw) return "";
+  try {
+    return new Date(raw.replace(" ", "T")).toLocaleString("en-US", {
+      month: "short", day: "numeric",
+      hour: "numeric", minute: "2-digit", hour12: true,
+    });
+  } catch { return raw; }
+};
+
+const fmtWorkHours = (h) => {
+  const n = h?.toFixed ? h.toFixed(2) : Number(h || 0).toFixed(2);
+  return `${n} hours`;
+};
+
+const VERIFICATION_LABEL = {
+  OFFICE_NETWORK: "Office network",
+  GPS: "GPS",
+  FACE: "Face",
+  MANUAL: "Manual",
+  NONE: "None",
+};
+
+const prettyVerification = (v) =>
+  VERIFICATION_LABEL[v] || (v ? v.replace(/_/g, " ").toLowerCase() : "—");
+
+const prettySource = (p) => {
+  if (!p) return "—";
+  if (p === "desktop") return "Desktop";
+  if (p === "mobile") return "Mobile";
+  return p.charAt(0).toUpperCase() + p.slice(1);
+};
+
+const toneForVerification = (v) => {
+  if (v === "FACE") return "green";
+  if (v === "GPS") return "blue";
+  if (v === "OFFICE_NETWORK") return "purple";
+  if (v === "MANUAL") return "amber";
+  return "slate";
+};
+
+// ─── Grid cell primitives ───────────────────────────────────────────────────
+const InfoTile = ({ tone = "slate", icon, label, value, valueColor }) => {
+  const c = COLORS[tone] || COLORS.slate;
+  return (
+    <div style={{
+      display: "flex", alignItems: "center", gap: 10, padding: 10,
+      background: "#f9fafb", borderRadius: 10, border: "0.5px solid #f3f4f6",
+      minWidth: 0,
+    }}>
+      {icon ? (
+        <IconChip tone={tone} size={30}>
+          <Icon d={icon} size={14} color={c.text} />
+        </IconChip>
+      ) : (
+        <span style={{
+          width: 8, height: 8, borderRadius: "50%",
+          background: c.text, flexShrink: 0, marginLeft: 4,
+        }} />
+      )}
+      <div style={{ minWidth: 0, flex: 1 }}>
+        <div style={{ fontSize: 11, color: "#9ca3af", marginBottom: 2 }}>{label}</div>
+        <div style={{
+          fontSize: 13.5, fontWeight: 700,
+          color: valueColor || "#1a1d29",
+          textTransform: "capitalize",
+          whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis",
+        }}>{value}</div>
+      </div>
+    </div>
+  );
+};
+
+const DetailTile = ({ icon, label, value, monoValue, truncate, tone, valueColor }) => {
+  const c = tone ? (COLORS[tone] || COLORS.slate) : null;
+  return (
+    <div style={{
+      padding: 10, background: "#f9fafb", borderRadius: 10,
+      border: "0.5px solid #f3f4f6", minWidth: 0,
+    }}>
+      <div style={{
+        fontSize: 11, color: "#9ca3af", marginBottom: 3, fontWeight: 600,
+        display: "flex", alignItems: "center", gap: 5,
+      }}>
+        {icon && <Icon d={icon} size={11} color={c ? c.text : "#9ca3af"} />}
+        {label}
+      </div>
+      <div
+        title={truncate ? value : undefined}
+        style={{
+          fontSize: 13, color: valueColor || "#1a1d29", fontWeight: 600,
+          fontFamily: monoValue ? mono : font,
+          whiteSpace: truncate ? "nowrap" : "normal",
+          overflow: truncate ? "hidden" : "visible",
+          textOverflow: truncate ? "ellipsis" : "clip",
+        }}
+      >{value}</div>
+    </div>
+  );
+};
+
+const SectionTitle = ({ children }) => (
+  <div style={{
+    gridColumn: "1 / -1",
+    fontSize: 10.5, fontWeight: 700, color: "#9ca3af",
+    textTransform: "uppercase", letterSpacing: "0.06em",
+    marginTop: 2,
+  }}>
+    {children}
+  </div>
+);
+
+// ─── Main Component ─────────────────────────────────────────────────────────
 const TodayAttendanceCard = React.memo(({
   attendance,
   onPunchIn,
@@ -30,6 +182,7 @@ const TodayAttendanceCard = React.memo(({
     lateBy = 0,
     isShortAttendance = false,
     shortByMinutes = 0,
+    workHours = 0,
   } = attendanceData;
 
   const location = checkIn?.location || checkOut?.location || {};
@@ -37,259 +190,315 @@ const TodayAttendanceCard = React.memo(({
 
   let deviceInfo = checkIn?.deviceInfo || checkOut?.deviceInfo;
   if (typeof deviceInfo === "string") {
-    try {
-      deviceInfo = JSON.parse(deviceInfo);
-    } catch (e) {
-      deviceInfo = { raw: deviceInfo };
-    }
+    try { deviceInfo = JSON.parse(deviceInfo); }
+    catch { deviceInfo = { raw: deviceInfo }; }
   }
 
-  const getStatusColor = (s) => {
-    switch (s?.toLowerCase()) {
-      case "present": return "var(--success)";
-      case "absent": return "var(--error)";
-      case "half-day": return "var(--warning)";
-      case "holiday": return "var(--accent)";
-      default: return "var(--text-muted)";
-    }
-  };
+  // ── Punch meta ──────────────────────────────────────────────────────────
+  const inGpsBypassed = checkIn?.isGpsBypassed === true;
+  const inBypassReason = checkIn?.bypassReason;
+  const inClientIp = checkIn?.clientIp;
 
+  const outPunchedFrom = checkOut?.punchedFrom;
+  const outVerification = checkOut?.verificationMethod;
+  const outGpsBypassed = checkOut?.isGpsBypassed === true;
+
+  const faceVerified = checkIn?.faceVerified || checkOut?.faceVerified;
+  const faceSimilarity = checkIn?.faceSimilarity ?? checkOut?.faceSimilarity;
+  const faceModel = checkIn?.faceModel || checkOut?.faceModel;
+  const faceLiveness = checkIn?.faceLivenessPassed || checkOut?.faceLivenessPassed;
+  const faceThreshold = checkIn?.faceThreshold ?? checkOut?.faceThreshold;
+
+  const tone = statusTone(status);
   const formattedDate = attendanceDate
-    ? new Date(attendanceDate).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
+    ? new Date(attendanceDate).toLocaleDateString("en-GB", {
+        day: "numeric", month: "short", year: "numeric",
+      })
     : "N/A";
 
+  const punchMsg = canPunchIn
+    ? "Ready to start your day?"
+    : canPunchOut
+      ? "Working… ready to punch out?"
+      : "Great work today!";
+
+  // Pick which punch's meta to show (prefer check-in, fall back to check-out)
+  const activePunch = isCheckedIn ? checkIn : checkOut;
+  const activeVerification = activePunch?.verificationMethod;
+  const activeSource = activePunch?.punchedFrom;
+
   return (
-    <div className={`tac-card${isLate ? " is-late" : ""}`}>
-      <style>{`
-        .tac-card {
-          background: var(--card);
-          border-radius: 14px;
-          padding: 22px;
-          border: 1px solid var(--border);
-          border-left: 3px solid var(--border);
-          box-shadow: 0 1px 2px rgba(15,23,42,0.04);
-          animation: tac-fade-in 0.3s ease;
-          height: 100%;
-          position: relative;
-          overflow: hidden;
-        }
-        .tac-card.is-late { border-left-color: var(--warning); }
-        @keyframes tac-fade-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+    <Card style={{
+      padding: 16,
+      position: "relative",
+      overflow: "hidden",
+      borderLeft: `3px solid ${isLate ? COLORS.amber.text : "#f3f4f6"}`,
+    }}>
 
-        .tac-late-ribbon {
-          position: absolute; top: 0; right: 0; background: var(--warning); color: #fff;
-          padding: 4px 12px; font-size: 11.5px; font-weight: 700; border-bottom-left-radius: 10px;
-        }
-        .tac-header {
-          font-size: 17px; font-weight: 700; margin-bottom: 18px; color: var(--text-primary);
-          display: flex; align-items: center; gap: 8px; font-family: 'Sora','Inter',sans-serif;
-        }
-        .tac-header-date { font-size: 13px; color: var(--text-muted); margin-left: auto; font-weight: 500; }
-
-        .tac-punch-row {
-          display: flex; justify-content: center; gap: 12px; margin-bottom: 18px;
-          padding: 16px; background: var(--card-secondary); border-radius: 12px; border: 1px solid var(--border-light);
-        }
-        .tac-status-msg {
-          font-size: 12.5px; color: var(--text-muted); text-align: center; padding: 8px;
-          background: var(--card-secondary); border-radius: 8px; margin-bottom: 18px;
-        }
-
-        .tac-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin-bottom: 20px; }
-        .tac-info-item {
-          display: flex; align-items: center; gap: 12px; padding: 12px;
-          background: var(--card-secondary); border-radius: 10px; border: 1px solid var(--border-light);
-        }
-        .tac-info-icon {
-          width: 34px; height: 34px; border-radius: 9px; display: flex; align-items: center;
-          justify-content: center; font-size: 16px; flex-shrink: 0;
-        }
-        .tac-info-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
-        .tac-info-label { font-size: 12.5px; color: var(--text-secondary); margin-bottom: 2px; }
-        .tac-info-value { font-size: 15px; font-weight: 700; color: var(--text-primary); text-transform: capitalize; }
-
-        .tac-section { margin-bottom: 20px; }
-        .tac-section-title {
-          font-size: 12.5px; font-weight: 700; color: var(--text-secondary); margin-bottom: 10px;
-          text-transform: uppercase; letter-spacing: 0.06em;
-        }
-        .tac-detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
-        .tac-detail-card { padding: 14px; background: var(--card-secondary); border-radius: 10px; border: 1px solid var(--border-light); }
-        .tac-detail-label {
-          font-size: 11.5px; color: var(--text-secondary); margin-bottom: 4px; font-weight: 600;
-          display: flex; align-items: center; gap: 6px;
-        }
-        .tac-detail-value { font-size: 14.5px; color: var(--text-primary); font-weight: 600; }
-        .tac-detail-value.truncate { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-
-        .tac-device-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; }
-        .tac-device-label { font-size: 11.5px; color: var(--text-secondary); margin-bottom: 3px; }
-        .tac-device-value { font-size: 13px; color: var(--text-primary); }
-      `}</style>
-
-      {isLate && <div className="tac-late-ribbon">⏰ Late Entry</div>}
-
-      <h3 className="tac-header">
-        <span style={{ fontSize: "19px" }}>📅</span>
-        Today's Attendance
-        {attendanceDate && <span className="tac-header-date">{formattedDate}</span>}
-      </h3>
-
-      <div className="tac-punch-row">
-        <PunchButton type="in" onClick={onPunchIn} disabled={!canPunchIn} loading={punchLoading} />
-        <PunchButton type="out" onClick={onPunchOut} disabled={!canPunchOut} loading={punchLoading} />
-      </div>
-
-      <div className="tac-status-msg">
-        {canPunchIn ? "Ready to start your day?" : canPunchOut ? "Working… ready to punch out?" : "Great work today!"}
-      </div>
-
-      <div className="tac-grid">
-        <div className="tac-info-item">
-          <div className="tac-info-dot" style={{ background: getStatusColor(status) }} />
-          <div>
-            <div className="tac-info-label">Status</div>
-            <div className="tac-info-value" style={{ color: getStatusColor(status) }}>{status}</div>
-          </div>
+      {/* ── Late ribbon ─────────────────────────────────────────────────── */}
+      {isLate && (
+        <div style={{
+          position: "absolute", top: 0, right: 0,
+          background: COLORS.amber.text, color: "#fff",
+          padding: "3px 10px", fontSize: 11, fontWeight: 700,
+          borderBottomLeftRadius: 10,
+          display: "flex", alignItems: "center", gap: 4,
+        }}>
+          <Icon d={Icons.clock} size={10} color="#fff" />
+          Late entry
         </div>
+      )}
 
-        <div className="tac-info-item">
-          <div className="tac-info-dot" style={{ background: isCheckedIn ? "var(--success)" : "var(--error)" }} />
-          <div>
-            <div className="tac-info-label">Punch Status</div>
-            <div className="tac-info-value">
-              {isCheckedIn ? "Checked In" : "Not Checked In"}
-              {isCheckedOut && " & Out"}
+      {/* ── Grid body ───────────────────────────────────────────────────── */}
+      <div style={{
+        display: "grid",
+        gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
+        gap: 8,
+      }}>
+
+        {/* Header row */}
+        <div style={{
+          gridColumn: "1 / -1",
+          display: "flex", alignItems: "center", gap: 8,
+          marginBottom: 4, paddingRight: isLate ? 90 : 0,
+        }}>
+          <IconChip tone="blue" size={28}>
+            <Icon d={Icons.calendar} size={14} color={COLORS.blue.text} />
+          </IconChip>
+          <div style={{ fontSize: 15, fontWeight: 700, color: "#1a1d29" }}>
+            Today's attendance
+          </div>
+          {attendanceDate && (
+            <div style={{ fontSize: 11.5, color: "#9ca3af", marginLeft: "auto", fontWeight: 500 }}>
+              {formattedDate}
             </div>
-          </div>
+          )}
         </div>
+
+        {/* Punch buttons row */}
+        <div style={{
+          gridColumn: "1 / -1",
+          display: "flex", justifyContent: "center", gap: 10,
+          padding: 12, background: "#f9fafb", borderRadius: 12,
+          border: "0.5px solid #f3f4f6",
+        }}>
+          <PunchButton type="in"  onClick={onPunchIn}  disabled={!canPunchIn}  loading={punchLoading} />
+          <PunchButton type="out" onClick={onPunchOut} disabled={!canPunchOut} loading={punchLoading} />
+        </div>
+
+        {/* Status message row */}
+        <div style={{
+          gridColumn: "1 / -1",
+          fontSize: 12, color: "#6b7280", textAlign: "center",
+          padding: 6, background: "#f9fafb", borderRadius: 8,
+        }}>
+          {punchMsg}
+        </div>
+
+        {/* ── Info tiles ──────────────────────────────────────────────── */}
+        <InfoTile
+          tone={tone}
+          label="Status"
+          value={status}
+          valueColor={COLORS[tone]?.text}
+        />
+
+        <InfoTile
+          tone={isCheckedIn ? "green" : "red"}
+          label="Punch status"
+          value={
+            isCheckedIn
+              ? `Checked in${isCheckedOut ? " & out" : ""}`
+              : "Not checked in"
+          }
+        />
 
         {isLate && (
-          <div className="tac-info-item">
-            <div className="tac-info-icon" style={{ background: "rgba(217,119,6,0.12)" }}>⏰</div>
-            <div>
-              <div className="tac-info-label" style={{ color: "var(--warning)" }}>Late By</div>
-              <div className="tac-info-value">{lateBy} minutes</div>
-            </div>
-          </div>
+          <InfoTile
+            tone="amber"
+            icon={Icons.clock}
+            label="Late by"
+            value={`${lateBy} minutes`}
+            valueColor={COLORS.amber.text}
+          />
         )}
 
-        <div className="tac-info-item">
-          <div className="tac-info-icon" style={{ background: "rgba(21,94,117,0.12)" }}>⏱️</div>
-          <div>
-            <div className="tac-info-label">Work Hours</div>
-            <div className="tac-info-value" style={{ color: "var(--primary)" }}>
-              {(currentWorkHours?.toFixed ? currentWorkHours.toFixed(2) : Number(currentWorkHours || 0).toFixed(2))} hours
-            </div>
-          </div>
-        </div>
+        <InfoTile
+          tone="blue"
+          icon={Icons.timer}
+          label="Work hours"
+          value={fmtWorkHours(workHours || currentWorkHours)}
+          valueColor={COLORS.blue.text}
+        />
 
         {isShortAttendance && (
-          <div className="tac-info-item">
-            <div className="tac-info-icon" style={{ background: "rgba(220,38,38,0.10)" }}>⚠️</div>
-            <div>
-              <div className="tac-info-label" style={{ color: "var(--error)" }}>Short Attendance</div>
-              <div className="tac-info-value">Short by {shortByMinutes} minutes</div>
-            </div>
-          </div>
+          <InfoTile
+            tone="red"
+            icon={Icons.warning}
+            label="Short attendance"
+            value={`Short by ${shortByMinutes} minutes`}
+            valueColor={COLORS.red.text}
+          />
         )}
 
         {isComboOff && (
-          <div className="tac-info-item">
-            <div className="tac-info-icon" style={{ background: "rgba(124,58,237,0.12)" }}>🎯</div>
-            <div>
-              <div className="tac-info-label" style={{ color: "var(--accent)" }}>Combo Off</div>
-              <div className="tac-info-value">Active</div>
-            </div>
-          </div>
+          <InfoTile
+            tone="purple"
+            icon={Icons.target}
+            label="Combo off"
+            value="Active"
+            valueColor={COLORS.purple.text}
+          />
+        )}
+
+        {/* ── Punch meta: source + verification ──────────────────────── */}
+        {(activeSource || activeVerification) && (
+          <SectionTitle>Punch details</SectionTitle>
+        )}
+
+        {activeSource && (
+          <DetailTile
+            icon={activeSource === "mobile" ? Icons.phone : Icons.monitor}
+            label="Punched from"
+            value={prettySource(activeSource)}
+          />
+        )}
+
+        {activeVerification && (
+          <DetailTile
+            icon={Icons.shield}
+            label="Verification"
+            value={prettyVerification(activeVerification)}
+            tone={toneForVerification(activeVerification)}
+            valueColor={(COLORS[toneForVerification(activeVerification)] || COLORS.slate).text}
+          />
+        )}
+
+        {inClientIp && (
+          <DetailTile
+            label="Client IP"
+            value={inClientIp}
+            monoValue
+          />
+        )}
+
+        {/* GPS bypass — important to surface */}
+        {inGpsBypassed && (
+          <DetailTile
+            icon={Icons.shieldOff}
+            label="GPS bypassed"
+            value={inBypassReason || "Yes"}
+            tone="amber"
+            valueColor={COLORS.amber.text}
+          />
+        )}
+
+        {outGpsBypassed && !inGpsBypassed && (
+          <DetailTile
+            icon={Icons.shieldOff}
+            label="GPS bypassed (out)"
+            value="Yes"
+            tone="amber"
+            valueColor={COLORS.amber.text}
+          />
+        )}
+
+        {/* ── Face verification (only if any face data exists) ───────── */}
+        {(faceVerified || faceSimilarity != null || faceModel) && (
+          <>
+            <SectionTitle>Face verification</SectionTitle>
+
+            <DetailTile
+              icon={Icons.fingerprint}
+              label="Verified"
+              value={faceVerified ? "Yes" : "No"}
+              tone={faceVerified ? "green" : "red"}
+              valueColor={(faceVerified ? COLORS.green : COLORS.red).text}
+            />
+
+            {faceSimilarity != null && (
+              <DetailTile
+                label="Similarity"
+                value={`${(faceSimilarity * 100).toFixed(1)}%`}
+                monoValue
+              />
+            )}
+
+            {faceThreshold != null && (
+              <DetailTile
+                label="Threshold"
+                value={`${(faceThreshold * 100).toFixed(0)}%`}
+                monoValue
+              />
+            )}
+
+            {faceModel && (
+              <DetailTile label="Model" value={faceModel} monoValue />
+            )}
+
+            <DetailTile
+              icon={Icons.check}
+              label="Liveness"
+              value={faceLiveness ? "Passed" : "Not passed"}
+              tone={faceLiveness ? "green" : "slate"}
+              valueColor={(faceLiveness ? COLORS.green : COLORS.slate).text}
+            />
+          </>
+        )}
+
+        {/* ── Time + Location details ─────────────────────────────────── */}
+        {(checkInTimeFormatted || checkOutTimeFormatted || (location && address)) && (
+          <SectionTitle>Time &amp; location</SectionTitle>
+        )}
+
+        {checkInTimeFormatted && (
+          <DetailTile
+            icon={Icons.login}
+            label="Check in"
+            value={fmtCheckInTime(checkInTimeFormatted)}
+          />
+        )}
+
+        {checkOutTimeFormatted && (
+          <DetailTile
+            icon={Icons.logout}
+            label="Check out"
+            value={checkOutTimeFormatted}
+          />
+        )}
+
+        {location && address && (
+          <DetailTile
+            icon={Icons.location}
+            label="Location"
+            value={address}
+            truncate
+          />
+        )}
+
+        {/* ── Check-out method (if punched out) ──────────────────────── */}
+        {isCheckedOut && outVerification && (
+          <DetailTile
+            icon={Icons.logout}
+            label="Check-out via"
+            value={`${prettyVerification(outVerification)} · ${prettySource(outPunchedFrom)}`}
+          />
+        )}
+
+        {/* ── Browser (only remaining device field) ──────────────────── */}
+        {deviceInfo?.userAgent && (
+          <>
+            <SectionTitle>Device information</SectionTitle>
+            <DetailTile
+              label="Browser"
+              value={deviceInfo.userAgent.split("/")[0]}
+              monoValue
+              truncate
+            />
+          </>
         )}
       </div>
-
-      <div className="tac-section">
-        <h4 className="tac-section-title">Time Details</h4>
-        <div className="tac-detail-grid">
-          {checkInTimeFormatted && (
-            <div className="tac-detail-card">
-              <div className="tac-detail-label"><span>⏰</span> Check In Time</div>
-              <div className="tac-detail-value">
-                {new Date(checkInTimeFormatted.replace(" ", "T")).toLocaleString("en-US", {
-                  month: "short",
-                  day: "numeric",
-                  hour: "numeric",
-                  minute: "2-digit",
-                  hour12: true,
-                })}
-              </div>
-            </div>
-          )}
-
-          {checkOutTimeFormatted && (
-            <div className="tac-detail-card">
-              <div className="tac-detail-label"><span>🏃</span> Check Out Time</div>
-              <div className="tac-detail-value">{checkOutTimeFormatted}</div>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {location && address && (
-        <div className="tac-section">
-          <h4 className="tac-section-title">Location Information</h4>
-          <div className="tac-detail-card">
-            <div className="tac-detail-label"><span>📍</span> Check-in Location</div>
-            <div className="tac-detail-value" style={{ fontWeight: 500 }}>{address}</div>
-          </div>
-        </div>
-      )}
-
-      {deviceInfo && (
-        <div className="tac-section">
-          <h4 className="tac-section-title">Device Information</h4>
-          <div className="tac-detail-card">
-            <div className="tac-device-grid">
-              {deviceInfo.userAgent && (
-                <div>
-                  <div className="tac-device-label">Browser</div>
-                  <div className="tac-device-value tac-detail-value truncate" style={{ fontSize: "13px" }}>
-                    {deviceInfo.userAgent.split("/")[0]}
-                  </div>
-                </div>
-              )}
-              {deviceInfo.platform && (
-                <div>
-                  <div className="tac-device-label">Platform</div>
-                  <div className="tac-device-value">{deviceInfo.platform}</div>
-                </div>
-              )}
-              {deviceInfo.language && (
-                <div>
-                  <div className="tac-device-label">Language</div>
-                  <div className="tac-device-value">{deviceInfo.language}</div>
-                </div>
-              )}
-              {deviceInfo.timezone && (
-                <div>
-                  <div className="tac-device-label">Timezone</div>
-                  <div className="tac-device-value">{deviceInfo.timezone}</div>
-                </div>
-              )}
-              {deviceInfo.screenResolution && (
-                <div>
-                  <div className="tac-device-label">Resolution</div>
-                  <div className="tac-device-value">{deviceInfo.screenResolution}</div>
-                </div>
-              )}
-              {deviceInfo.timestamp && (
-                <div>
-                  <div className="tac-device-label">Device Time</div>
-                  <div className="tac-device-value">{new Date(deviceInfo.timestamp).toLocaleString()}</div>
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+    </Card>
   );
 });
 

@@ -1,911 +1,534 @@
-import React, { useState, useEffect, useContext } from 'react';
-import { useParams, useNavigate, useLocation } from 'react-router-dom';
-import Sidebar from '../component/Sidebar';
-import Navbar from '../component/Navbar';
-import { AdminContext } from '../context/AdminContext';
-import { useTheme } from '../context/ThemeContext';
-import taskApi from '../api/TaskApi';
-import EmployeesApi from '../api/EmployeesApi';
+// src/pages/TaskDetail.js
+import React, { useEffect, useMemo, useState } from "react";
+import { useParams, useNavigate } from "react-router-dom";
+import { useTheme } from "../context/ThemeContext";
+import taskApi from "../api/TaskApi";
+import EmployeesApi from "../api/EmployeesApi";
 
+import {
+  font, mono,
+  PRIMARY,
+  GlobalStyles,
+  Card, Badge, IconChip,
+  btnGhost, btnPrimary,
+  Spinner,
+  getTheme,
+} from "../designSystem"; // ← adjust import path to your design-system module
+
+// ─── Inline SVG Icons ───────────────────────────────────────────────────────
+const Icon = ({ d, size = 16, color = "currentColor", style }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
+    stroke={color} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"
+    style={{ flexShrink: 0, ...style }}>
+    {Array.isArray(d) ? d.map((p, i) => <path key={i} d={p} />) : <path d={d} />}
+  </svg>
+);
+
+const Icons = {
+  arrowLeft: ["M19 12H5", "M12 19l-7-7 7-7"],
+  check: "M20 6L9 17l-5-5",
+  x: ["M18 6L6 18", "M6 6l12 12"],
+  clock: ["M12 2a10 10 0 100 20 10 10 0 000-20z", "M12 6v6l4 2"],
+  calendar: "M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 012 2v14a2 2 0 01-2 2H5a2 2 0 01-2-2V6a2 2 0 012-2z",
+  user: ["M20 21v-2a4 4 0 00-4-4H8a4 4 0 00-4 4v2", "M12 11a4 4 0 100-8 4 4 0 000 8z"],
+  tag: ["M20.59 13.41l-7.17 7.17a2 2 0 01-2.83 0L2 12V2h10l8.59 8.59a2 2 0 010 2.82z", "M7 7h.01"],
+  message: "M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z",
+  edit: ["M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7", "M18.5 2.5a2.12 2.12 0 013 3L12 15l-4 1 1-4 9.5-9.5z"],
+  trash: ["M3 6h18", "M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2", "M19 6v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6", "M10 11v6", "M14 11v6"],
+  checkCircle: ["M22 11.08V12a10 10 0 11-5.93-9.14", "M22 4L12 14.01l-3-3"],
+  alert: ["M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z", "M12 9v4", "M12 17h.01"],
+  plus: ["M12 5v14", "M5 12h14"],
+  send: ["M22 2L11 13", "M22 2l-7 20-4-9-9-4 20-7z"],
+  folder: "M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z",
+  flag: ["M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z", "M4 22v-7"],
+};
+
+// ─── Helpers ────────────────────────────────────────────────────────────────
+const formatDate = (s) => {
+  if (!s) return "—";
+  try { return new Date(s).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" }); }
+  catch { return "—"; }
+};
+
+const formatDateTime = (s) => {
+  if (!s) return "—";
+  try {
+    return new Date(s).toLocaleString("en-US", {
+      year: "numeric", month: "short", day: "numeric",
+      hour: "2-digit", minute: "2-digit",
+    });
+  } catch { return "—"; }
+};
+
+const formatCommentDate = (s) => {
+  if (!s) return "";
+  const date = new Date(s), now = new Date();
+  const diffMs = now - date;
+  const m = Math.floor(diffMs / 60000);
+  const h = Math.floor(diffMs / 3600000);
+  const d = Math.floor(diffMs / 86400000);
+  if (m < 1) return "Just now";
+  if (m < 60) return `${m}m ago`;
+  if (h < 24) return `${h}h ago`;
+  if (d < 7) return `${d}d ago`;
+  return date.toLocaleDateString("en-US", {
+    month: "short", day: "numeric",
+    ...(date.getFullYear() !== now.getFullYear() && { year: "numeric" }),
+  });
+};
+
+const STATUS_META = {
+  open:        { tone: "amber",  label: "Open",        icon: Icons.flag },
+  "in-progress": { tone: "blue", label: "In Progress", icon: Icons.clock },
+  inprogress:  { tone: "blue",   label: "In Progress", icon: Icons.clock },
+  completed:   { tone: "green",  label: "Completed",   icon: Icons.checkCircle },
+};
+
+const getStatusMeta = (status) => {
+  if (!status) return STATUS_META.open;
+  const key = String(status).toLowerCase().replace(/\s+/g, "-");
+  return STATUS_META[key] || STATUS_META[status] || STATUS_META.open;
+};
+
+// ─── Small theme-aware subcomponents ────────────────────────────────────────
+const StatCard = ({ label, value, icon, tone, sub, isDark }) => {
+  const t = getTheme(isDark);
+  return (
+    <Card style={{ padding: 16 }}>
+      <div style={{ display: "flex", alignItems: "center", marginBottom: 10 }}>
+        <IconChip tone={tone} size={32}>
+          <Icon d={icon} size={15} color={t.colors[tone].text} />
+        </IconChip>
+      </div>
+      <div style={{
+        fontSize: 20, fontWeight: 700, color: t.textPrimary,
+        fontFamily: mono, lineHeight: 1, marginBottom: 4,
+      }}>
+        {value}
+      </div>
+      <div style={{ fontSize: 12, fontWeight: 600, color: t.textSecondary, marginBottom: 2 }}>
+        {label}
+      </div>
+      <div style={{ fontSize: 10.5, color: t.textMuted }}>{sub}</div>
+    </Card>
+  );
+};
+
+const InfoTile = ({ label, icon, children, isDark }) => {
+  const t = getTheme(isDark);
+  return (
+    <Card style={{ padding: 14 }}>
+      <div style={{
+        fontSize: 11, fontWeight: 600, color: t.textMuted,
+        textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 8,
+      }}>
+        {label}
+      </div>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: t.textPrimary }}>
+        {icon && <Icon d={icon} size={13} color={t.textSecondary} />}
+        {children}
+      </div>
+    </Card>
+  );
+};
+
+// ─── Main Component ─────────────────────────────────────────────────────────
 const TaskDetail = () => {
-    const { id } = useParams();
-    const navigate = useNavigate();
-    const location = useLocation();
-    
-    const { isDarkMode } = useTheme();
-    const { admin, loading: adminLoading } = useContext(AdminContext) || {};
-    
-    // UI states
-    const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-    
-    // Data states
-    const [task, setTask] = useState(null);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState('');
-    const [commentText, setCommentText] = useState('');
-    const [employees, setEmployees] = useState([]);
-    const [submitting, setSubmitting] = useState(false);
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const { isDarkMode } = useTheme();
 
-    // Theme configuration
-    const themeColors = {
-        background: isDarkMode ? "#0f172a" : "#f8f9fa",
-        cardBg: isDarkMode ? "#1e293b" : "white",
-        textPrimary: isDarkMode ? "#e2e8f0" : "#1e293b",
-        textSecondary: isDarkMode ? "#94a3b8" : "#64748b",
-        border: isDarkMode ? "#334155" : "#e2e8f0",
-        accent: isDarkMode ? "#3b82f6" : "#2563eb",
-        success: isDarkMode ? "#10b981" : "#16a34a",
-        danger: isDarkMode ? "#ef4444" : "#dc2626",
-        warning: isDarkMode ? "#f59e0b" : "#d97706",
-        info: isDarkMode ? "#0ea5e9" : "#0284c7",
-    };
+  const t = getTheme(isDarkMode);
 
-    const sidebarWidth = sidebarCollapsed ? "80px" : "280px";
+  const [task, setTask] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [commentText, setCommentText] = useState("");
+  const [employees, setEmployees] = useState([]);
+  const [submitting, setSubmitting] = useState(false);
 
-    // Fetch task details
-    const fetchTask = async () => {
-        setLoading(true);
-        setError('');
+  const fetchTask = async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const res = await taskApi.getTask(id);
+      let data = null;
+      if (res?.data?.data?.data) data = res.data.data.data;
+      else if (res?.data?.data) data = res.data.data;
+      else if (res?.data) data = res.data;
+      else if (res?.success && res.data) data = res.data;
 
-        try {
-            const res = await taskApi.getTask(id);
-            console.log('Task detail response:', res);
-
-            let taskData = null;
-            if (res?.data?.data?.data) {
-                taskData = res.data.data.data;
-            } else if (res?.data?.data) {
-                taskData = res.data.data;
-            } else if (res?.data) {
-                taskData = res.data;
-            } else if (res?.success && res.data) {
-                taskData = res.data;
-            }
-
-            if (taskData) {
-                setTask(taskData);
-            } else {
-                setError('Task not found');
-            }
-        } catch (err) {
-            console.error('Error fetching task:', err);
-            setError(err?.message || 'Failed to load task details');
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    // Fetch employees
-    const fetchEmployees = async () => {
-        try {
-            const res = await EmployeesApi.getAllEmployees();
-            if (res.success) {
-                setEmployees(res.employees || []);
-            }
-        } catch (err) {
-            console.error("Failed to fetch employees:", err);
-        }
-    };
-
-    // Add comment
-    const handleAddComment = async () => {
-        if (!commentText.trim()) {
-            alert('Please enter a comment');
-            return;
-        }
-
-        setSubmitting(true);
-        try {
-            const res = await taskApi.addComment(id, commentText);
-
-            if (res.success) {
-                // Clear comment text
-                setCommentText('');
-
-                // Fetch updated task
-                await fetchTask();
-
-                // Show success message
-                alert('Comment added successfully');
-            } else {
-                throw new Error(res.message || 'Failed to add comment');
-            }
-        } catch (err) {
-            console.error('Error adding comment:', err);
-            alert(err.message || 'Failed to add comment');
-        } finally {
-            setSubmitting(false);
-        }
-    };
-
-    // Complete task
-    const handleCompleteTask = async () => {
-        if (!window.confirm('Mark this task as completed?')) return;
-
-        try {
-            const res = await taskApi.completeTask(id);
-            if (res.success) {
-                await fetchTask(); // Refresh task data
-                alert('Task marked as completed');
-            }
-        } catch (err) {
-            alert(err.message || 'Failed to complete task');
-        }
-    };
-
-    // Delete task
-    const handleDeleteTask = async () => {
-        if (!window.confirm('Are you sure you want to delete this task? This action cannot be undone.')) return;
-
-        try {
-            await taskApi.deleteTask(id);
-            alert('Task deleted successfully');
-            navigate('/admin/tasks'); // Redirect to task list
-        } catch (err) {
-            alert(err.message || 'Failed to delete task');
-        }
-    };
-
-    // Format date
-    const formatDate = (dateString) => {
-        if (!dateString) return '-';
-        return new Date(dateString).toLocaleDateString('en-US', {
-            year: 'numeric',
-            month: 'short',
-            day: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit'
-        });
-    };
-
-    // Format comment date
-    const formatCommentDate = (dateString) => {
-        if (!dateString) return '';
-        const date = new Date(dateString);
-        const now = new Date();
-        const diffMs = now - date;
-        const diffMins = Math.floor(diffMs / (1000 * 60));
-        const diffHours = Math.floor(diffMs / (1000 * 60 * 60));
-        const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-
-        if (diffMins < 1) return 'Just now';
-        if (diffMins < 60) return `${diffMins}m ago`;
-        if (diffHours < 24) return `${diffHours}h ago`;
-        if (diffDays < 7) return `${diffDays}d ago`;
-
-        return date.toLocaleDateString('en-US', {
-            month: 'short',
-            day: 'numeric',
-            ...(date.getFullYear() !== now.getFullYear() && { year: 'numeric' })
-        });
-    };
-
-    // Get status style
-    const getStatusStyle = (status) => {
-        if (!status) return {
-            backgroundColor: isDarkMode ? '#451a03' : '#fef3c7',
-            color: isDarkMode ? '#fed7aa' : '#92400e',
-        };
-        
-        const normalizedStatus = status.replace('-', '');
-        const statusStyles = {
-            open: {
-                backgroundColor: isDarkMode ? '#451a03' : '#fef3c7',
-                color: isDarkMode ? '#fed7aa' : '#92400e',
-            },
-            inprogress: {
-                backgroundColor: isDarkMode ? '#1e3a8a' : '#dbeafe',
-                color: isDarkMode ? '#93c5fd' : '#1e40af',
-            },
-            completed: {
-                backgroundColor: isDarkMode ? '#064e3b' : '#d1fae5',
-                color: isDarkMode ? '#a7f3d0' : '#065f46',
-            }
-        };
-        return statusStyles[normalizedStatus] || statusStyles.open;
-    };
-
-    // Get employee name
-    const getEmployeeName = (employeeId) => {
-        const emp = employees.find(e => e._id === employeeId);
-        return emp ? `${emp.firstName} ${emp.lastName}` : 'Unknown';
-    };
-
-    const handleMenuToggle = () => {
-        setSidebarCollapsed(prev => !prev);
-    };
-
-    useEffect(() => {
-        fetchTask();
-        fetchEmployees();
-    }, [id]);
-
-    // Loading state
-    if (adminLoading) {
-        return (
-            <div style={{
-                padding: '50px',
-                textAlign: 'center',
-                height: '100vh',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: themeColors.background,
-            }}>
-                <div style={{ fontSize: '18px', color: themeColors.textSecondary }}>
-                    Loading...
-                </div>
-            </div>
-        );
+      if (data) setTask(data);
+      else setError("Task not found");
+    } catch (err) {
+      console.error("Error fetching task:", err);
+      setError(err?.message || "Failed to load task details");
+    } finally {
+      setLoading(false);
     }
+  };
 
-    if (loading) {
-        return (
-            <div style={{
-                display: "flex",
-                height: "100vh",
-                backgroundColor: themeColors.background
-            }}>
-                <Sidebar
-                    isCollapsed={sidebarCollapsed}
-                    onToggle={handleMenuToggle}
-                    isDarkMode={isDarkMode}
-                />
-                <div style={{
-                    flex: 1,
-                    display: "flex",
-                    flexDirection: "column",
-                    marginLeft: sidebarWidth,
-                    backgroundColor: themeColors.background,
-                    transition: 'margin-left 0.3s ease'
-                }}>
-                    <Navbar
-                        onMenuClick={handleMenuToggle}
-                        isCollapsed={sidebarCollapsed}
-                        isDarkMode={isDarkMode}
-                        admin={admin}
-                    />
-                    <div style={{
-                        flex: 1,
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        paddingTop: '94px',
-                    }}>
-                        <div style={{
-                            display: 'flex',
-                            flexDirection: 'column',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            color: themeColors.textSecondary,
-                        }}>
-                            <div style={{
-                                width: '50px',
-                                height: '50px',
-                                border: `4px solid ${themeColors.border}`,
-                                borderTopColor: themeColors.accent,
-                                borderRadius: '50%',
-                                animation: 'spin 1s linear infinite',
-                                marginBottom: '20px',
-                            }}></div>
-                            <p>Loading task details...</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        );
-    }
+  const fetchEmployees = async () => {
+    try {
+      const res = await EmployeesApi.getAllEmployees();
+      if (res.success) setEmployees(res.employees || []);
+    } catch (err) { console.error(err); }
+  };
 
+  const handleAddComment = async () => {
+    if (!commentText.trim()) return;
+    setSubmitting(true);
+    try {
+      const res = await taskApi.addComment(id, commentText);
+      if (res.success) { setCommentText(""); await fetchTask(); }
+      else throw new Error(res.message || "Failed to add comment");
+    } catch (err) {
+      alert(err.message || "Failed to add comment");
+    } finally { setSubmitting(false); }
+  };
+
+  const handleCompleteTask = async () => {
+    if (!window.confirm("Mark this task as completed?")) return;
+    try {
+      const res = await taskApi.completeTask(id);
+      if (res.success) await fetchTask();
+    } catch (err) { alert(err.message || "Failed to complete task"); }
+  };
+
+  const handleDeleteTask = async () => {
+    if (!window.confirm("Delete this task? This cannot be undone.")) return;
+    try {
+      await taskApi.deleteTask(id);
+      navigate("/admin/tasks");
+    } catch (err) { alert(err.message || "Failed to delete task"); }
+  };
+
+  const getEmployeeName = (employeeId) => {
+    const emp = employees.find((e) => e._id === employeeId);
+    return emp ? `${emp.firstName} ${emp.lastName}` : "Unknown";
+  };
+
+  useEffect(() => { fetchTask(); fetchEmployees(); }, [id]);
+
+  // ── Derived ────────────────────────────────────────────────────────
+  const metrics = useMemo(() => {
+    if (!task) return [];
+    const s = getStatusMeta(task.status);
+    const overdue = task.dueDate && new Date(task.dueDate) < new Date() && task.status !== "completed";
+    return [
+      { label: "Status",   value: s.label,  icon: Icons.flag, tone: s.tone, sub: "Current state" },
+      { label: "Comments", value: task.comments?.length || 0, icon: Icons.message, tone: "blue", sub: "Discussion" },
+      { label: "Category", value: task.category || "General", icon: Icons.tag, tone: "purple", sub: "Task type" },
+      { label: "Due Date", value: task.dueDate ? formatDate(task.dueDate) : "—",
+        icon: Icons.calendar, tone: overdue ? "red" : "slate", sub: overdue ? "Overdue" : "Deadline" },
+    ];
+  }, [task]);
+
+  const sortedComments = useMemo(() => {
+    if (!task?.comments) return [];
+    return [...task.comments].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  }, [task]);
+
+  const statusMeta = getStatusMeta(task?.status);
+
+  // ── Loading state ──────────────────────────────────────────────────
+  if (loading) {
     return (
-        <div style={{
-            display: "flex",
-            height: "100vh",
-            backgroundColor: themeColors.background
-        }}>
-            <Sidebar
-                isCollapsed={sidebarCollapsed}
-                onToggle={handleMenuToggle}
-                isDarkMode={isDarkMode}
-            />
+      <div style={{ minHeight: "100vh", backgroundColor: t.pageBg }}>
+        <GlobalStyles />
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "center", minHeight: "100vh", flexDirection: "column", gap: 12, color: t.textSecondary, fontSize: 13 }}>
+          <Spinner size={28} />
+          Loading task details…
+        </div>
+      </div>
+    );
+  }
 
-            <div style={{
-                flex: 1,
-                display: "flex",
-                flexDirection: "column",
-                marginLeft: sidebarWidth,
-                backgroundColor: themeColors.background,
-                transition: 'margin-left 0.3s ease'
-            }}>
-                <Navbar
-                    onMenuClick={handleMenuToggle}
-                    isCollapsed={sidebarCollapsed}
-                    isDarkMode={isDarkMode}
-                    admin={admin}
-                />
+  // ── Render ─────────────────────────────────────────────────────────
+  return (
+    <div style={{ minHeight: "100vh", backgroundColor: t.pageBg }}>
+      <GlobalStyles />
 
-                {/* Main content */}
-                <main
-                    style={{
-                        flex: 1,
-                        overflow: 'auto',
-                        padding: '30px',
-                        paddingTop: '94px',
-                        transition: 'all 0.3s ease'
-                    }}
+      <main style={{
+        padding: "20px 12px 48px",
+        maxWidth: 1400, margin: "0 auto", width: "100%",
+        fontFamily: font, color: t.textPrimary,
+      }}>
+        {/* ── Sticky header ────────────────────────────── */}
+        <div style={{ position: "sticky", top: 0, zIndex: 10, background: t.pageBg, padding: "12px 0 0" }}>
+          <Card style={{
+            boxShadow: "0 1px 3px rgba(15,23,42,0.04), 0 8px 24px rgba(15,23,42,0.04)",
+            borderColor: t.borderLight,
+          }}>
+            <div style={{ padding: "12px 18px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 16, flexWrap: "wrap" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                <button
+                  onClick={() => navigate("/admin/tasks")}
+                  style={{ ...btnGhost, padding: "0 10px", height: 32,
+                    background: t.cardBg, borderColor: t.border, color: t.textPrimary }}
+                  title="Back"
                 >
-                    <div style={{
-                        maxWidth: '1200px',
-                        margin: '0 auto',
-                        width: '100%'
-                    }}>
-                        {/* Error state */}
-                        {error && (
-                            <div style={{
-                                background: isDarkMode ? '#7f1d1d' : '#fee2e2',
-                                border: `1px solid ${isDarkMode ? '#991b1b' : '#fecaca'}`,
-                                color: isDarkMode ? '#fecaca' : '#dc2626',
-                                padding: '24px',
-                                borderRadius: '12px',
-                                marginBottom: '24px',
-                                textAlign: 'center',
-                            }}>
-                                <div style={{ fontSize: '48px', marginBottom: '16px' }}>⚠️</div>
-                                <h3 style={{ color: isDarkMode ? '#fecaca' : '#dc2626', marginBottom: '8px' }}>Error Loading Task</h3>
-                                <p style={{ marginBottom: '24px' }}>{error}</p>
-                                <button
-                                    onClick={() => navigate('/admin/tasks')}
-                                    style={{
-                                        padding: '12px 24px',
-                                        backgroundColor: themeColors.accent,
-                                        color: 'white',
-                                        border: 'none',
-                                        borderRadius: '8px',
-                                        fontSize: '14px',
-                                        fontWeight: '600',
-                                        cursor: 'pointer',
-                                        transition: 'all 0.2s',
-                                    }}
-                                >
-                                    Back to Tasks
-                                </button>
-                            </div>
-                        )}
+                  <Icon d={Icons.arrowLeft} size={14} />
+                </button>
+                <IconChip tone="blue" size={28}>
+                  <Icon d={Icons.folder} size={14} color={t.colors.blue.text} />
+                </IconChip>
+                <div>
+                  <div style={{ fontSize: 15, fontWeight: 600, color: t.textPrimary }}>
+                    {task?.title || "Task Detail"}
+                  </div>
+                  <div style={{ fontSize: 12, color: t.textMuted, fontFamily: mono }}>
+                    ID: {task?._id?.substring(0, 8) || "—"}…
+                  </div>
+                </div>
+              </div>
 
-                        {/* Header */}
-                        <div style={{
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            marginBottom: '32px',
-                            flexWrap: 'wrap',
-                            gap: '16px',
-                        }}>
-                            <div style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '16px',
-                            }}>
-                                <button
-                                    onClick={() => navigate('/admin/tasks')}
-                                    style={{
-                                        padding: '8px 16px',
-                                        backgroundColor: 'transparent',
-                                        border: `1px solid ${themeColors.border}`,
-                                        borderRadius: '8px',
-                                        color: themeColors.textPrimary,
-                                        cursor: 'pointer',
-                                        fontSize: '14px',
-                                        fontWeight: '500',
-                                        transition: 'all 0.2s',
-                                    }}
-                                >
-                                    ← Back to Tasks
-                                </button>
-                                <h1 style={{
-                                    fontSize: '28px',
-                                    fontWeight: '700',
-                                    color: themeColors.textPrimary,
-                                    margin: 0,
-                                }}>
-                                    Task Details
-                                </h1>
-                            </div>
-                            <div style={{
-                                display: 'flex',
-                                gap: '12px',
-                                flexWrap: 'wrap',
-                            }}>
-                                <button
-                                    onClick={() => navigate(`/admin/tasks/edit/${id}`)}
-                                    style={{
-                                        padding: '10px 20px',
-                                        backgroundColor: isDarkMode ? '#374151' : '#f3f4f6',
-                                        color: themeColors.textPrimary,
-                                        border: `1px solid ${themeColors.border}`,
-                                        borderRadius: '8px',
-                                        fontSize: '14px',
-                                        fontWeight: '600',
-                                        cursor: 'pointer',
-                                        display: 'inline-flex',
-                                        alignItems: 'center',
-                                        gap: '8px',
-                                        transition: 'all 0.2s',
-                                    }}
-                                >
-                                    ✏️ Edit Task
-                                </button>
-                                {task?.status !== 'completed' && (
-                                    <button
-                                        onClick={handleCompleteTask}
-                                        style={{
-                                            padding: '10px 20px',
-                                            backgroundColor: themeColors.success,
-                                            color: 'white',
-                                            border: 'none',
-                                            borderRadius: '8px',
-                                            fontSize: '14px',
-                                            fontWeight: '600',
-                                            cursor: 'pointer',
-                                            display: 'inline-flex',
-                                            alignItems: 'center',
-                                            gap: '8px',
-                                            transition: 'all 0.2s',
-                                        }}
-                                    >
-                                        ✅ Complete Task
-                                    </button>
-                                )}
-                                <button
-                                    onClick={handleDeleteTask}
-                                    style={{
-                                        padding: '10px 20px',
-                                        backgroundColor: themeColors.danger,
-                                        color: 'white',
-                                        border: 'none',
-                                        borderRadius: '8px',
-                                        fontSize: '14px',
-                                        fontWeight: '600',
-                                        cursor: 'pointer',
-                                        display: 'inline-flex',
-                                        alignItems: 'center',
-                                        gap: '8px',
-                                        transition: 'all 0.2s',
-                                    }}
-                                >
-                                    🗑️ Delete
-                                </button>
-                            </div>
-                        </div>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                <Badge tone={statusMeta.tone} dot>{statusMeta.label}</Badge>
 
-                        {/* Main Content */}
-                        {task && (
-                            <div style={{
-                                display: 'flex',
-                                flexDirection: 'column',
-                                gap: '24px',
-                            }}>
-                                {/* Task Info Card */}
-                                <div style={{
-                                    background: themeColors.cardBg,
-                                    borderRadius: '12px',
-                                    padding: '32px',
-                                    border: `1px solid ${themeColors.border}`,
-                                    boxShadow: '0 1px 3px rgba(0,0,0,0.1)',
-                                }}>
-                                    <div style={{
-                                        display: 'flex',
-                                        justifyContent: 'space-between',
-                                        alignItems: 'flex-start',
-                                        marginBottom: '24px',
-                                        paddingBottom: '24px',
-                                        borderBottom: `1px solid ${themeColors.border}`,
-                                    }}>
-                                        <div>
-                                            <h2 style={{
-                                                fontSize: '24px',
-                                                fontWeight: '700',
-                                                color: themeColors.textPrimary,
-                                                margin: '0 0 8px 0',
-                                            }}>
-                                                {task.title}
-                                            </h2>
-                                            <div style={{
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                gap: '12px',
-                                            }}>
-                                                <span style={{
-                                                    fontSize: '14px',
-                                                    color: themeColors.textSecondary,
-                                                    backgroundColor: isDarkMode ? '#1e293b' : '#f3f4f6',
-                                                    padding: '4px 8px',
-                                                    borderRadius: '4px',
-                                                }}>
-                                                    ID: {task._id?.substring(0, 8)}...
-                                                </span>
-                                                <span style={{
-                                                    padding: '6px 12px',
-                                                    borderRadius: '20px',
-                                                    fontSize: '14px',
-                                                    fontWeight: '600',
-                                                    textTransform: 'capitalize',
-                                                    display: 'inline-block',
-                                                    ...getStatusStyle(task.status)
-                                                }}>
-                                                    {task.status || 'open'}
-                                                </span>
-                                            </div>
-                                        </div>
-                                    </div>
+                <button
+                  onClick={() => navigate(`/admin/tasks/edit/${id}`)}
+                  style={{ ...btnGhost, height: 32, padding: "0 12px", fontSize: 12,
+                    background: t.cardBg, borderColor: t.border, color: t.textPrimary }}
+                >
+                  <Icon d={Icons.edit} size={12} />
+                  Edit
+                </button>
 
-                                    <div style={{
-                                        display: 'flex',
-                                        flexDirection: 'column',
-                                        gap: '24px',
-                                    }}>
-                                        <div style={{
-                                            display: 'grid',
-                                            gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))',
-                                            gap: '24px',
-                                        }}>
-                                            <div style={{
-                                                display: 'flex',
-                                                flexDirection: 'column',
-                                                gap: '8px',
-                                            }}>
-                                                <label style={{
-                                                    fontSize: '14px',
-                                                    fontWeight: '600',
-                                                    color: themeColors.textPrimary,
-                                                }}>
-                                                    Assignee
-                                                </label>
-                                                <div style={{
-                                                    fontSize: '16px',
-                                                    color: themeColors.textSecondary,
-                                                }}>
-                                                    {task.assignee ? (
-                                                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                                                            <div style={{
-                                                                width: '40px',
-                                                                height: '40px',
-                                                                borderRadius: '50%',
-                                                                backgroundColor: themeColors.accent,
-                                                                color: 'white',
-                                                                display: 'flex',
-                                                                alignItems: 'center',
-                                                                justifyContent: 'center',
-                                                                fontWeight: '600',
-                                                                fontSize: '16px',
-                                                            }}>
-                                                                {task.assignee.firstName?.[0]}{task.assignee.lastName?.[0]}
-                                                            </div>
-                                                            <div>
-                                                                <div style={{ fontWeight: '600', color: themeColors.textPrimary }}>
-                                                                    {task.assignee.firstName} {task.assignee.lastName}
-                                                                </div>
-                                                                <div style={{ fontSize: '14px', color: themeColors.textSecondary }}>
-                                                                    {task.assignee.email}
-                                                                </div>
-                                                            </div>
-                                                        </div>
-                                                    ) : 'Unassigned'}
-                                                </div>
-                                            </div>
-                                            <div style={{
-                                                display: 'flex',
-                                                flexDirection: 'column',
-                                                gap: '8px',
-                                            }}>
-                                                <label style={{
-                                                    fontSize: '14px',
-                                                    fontWeight: '600',
-                                                    color: themeColors.textPrimary,
-                                                }}>
-                                                    Category
-                                                </label>
-                                                <div style={{
-                                                    fontSize: '16px',
-                                                    color: themeColors.textSecondary,
-                                                }}>
-                                                    <span style={{
-                                                        padding: '6px 12px',
-                                                        backgroundColor: isDarkMode ? '#1e3a8a' : '#f0f9ff',
-                                                        color: isDarkMode ? '#93c5fd' : '#0369a1',
-                                                        borderRadius: '20px',
-                                                        fontSize: '14px',
-                                                        fontWeight: '600',
-                                                        textTransform: 'capitalize',
-                                                        display: 'inline-block',
-                                                    }}>
-                                                        {task.category || 'general'}
-                                                    </span>
-                                                </div>
-                                            </div>
-                                            <div style={{
-                                                display: 'flex',
-                                                flexDirection: 'column',
-                                                gap: '8px',
-                                            }}>
-                                                <label style={{
-                                                    fontSize: '14px',
-                                                    fontWeight: '600',
-                                                    color: themeColors.textPrimary,
-                                                }}>
-                                                    Due Date
-                                                </label>
-                                                <div style={{
-                                                    fontSize: '16px',
-                                                    color: task.dueDate && new Date(task.dueDate) < new Date() ? 
-                                                        themeColors.danger : themeColors.textSecondary,
-                                                    fontWeight: task.dueDate && new Date(task.dueDate) < new Date() ? '600' : 'normal',
-                                                }}>
-                                                    {formatDate(task.dueDate)}
-                                                </div>
-                                            </div>
-                                            <div style={{
-                                                display: 'flex',
-                                                flexDirection: 'column',
-                                                gap: '8px',
-                                            }}>
-                                                <label style={{
-                                                    fontSize: '14px',
-                                                    fontWeight: '600',
-                                                    color: themeColors.textPrimary,
-                                                }}>
-                                                    Created By
-                                                </label>
-                                                <div style={{
-                                                    fontSize: '16px',
-                                                    color: themeColors.textSecondary,
-                                                }}>
-                                                    {task.assigner ? 
-                                                        `${task.assigner.firstName} ${task.assigner.lastName}` : 
-                                                        'Unknown'}
-                                                </div>
-                                            </div>
-                                        </div>
+                {task?.status !== "completed" && (
+                  <button
+                    onClick={handleCompleteTask}
+                    style={{ ...btnPrimary, height: 32, padding: "0 12px", fontSize: 12 }}
+                  >
+                    <Icon d={Icons.check} size={12} />
+                    Complete
+                  </button>
+                )}
 
-                                        <div style={{ marginTop: '16px' }}>
-                                            <h3 style={{
-                                                fontSize: '18px',
-                                                fontWeight: '600',
-                                                color: themeColors.textPrimary,
-                                                marginBottom: '16px',
-                                            }}>
-                                                Description
-                                            </h3>
-                                            <p style={{
-                                                color: themeColors.textSecondary,
-                                                lineHeight: '1.6',
-                                                whiteSpace: 'pre-wrap',
-                                                fontSize: '16px',
-                                            }}>
-                                                {task.description || 'No description provided'}
-                                            </p>
-                                        </div>
+                <button
+                  onClick={handleDeleteTask}
+                  style={{ ...btnGhost, height: 32, padding: "0 12px", fontSize: 12,
+                    color: t.colors.red.text, borderColor: t.colors.red.border, background: t.colors.red.bg }}
+                >
+                  <Icon d={Icons.trash} size={12} />
+                  Delete
+                </button>
+              </div>
+            </div>
+          </Card>
+        </div>
 
-                                        <div style={{
-                                            display: 'flex',
-                                            gap: '24px',
-                                            marginTop: '24px',
-                                            paddingTop: '24px',
-                                            borderTop: `1px solid ${themeColors.border}`,
-                                            fontSize: '14px',
-                                            color: themeColors.textSecondary,
-                                        }}>
-                                            <div style={{
-                                                display: 'flex',
-                                                flexDirection: 'column',
-                                                gap: '4px',
-                                            }}>
-                                                <span style={{
-                                                    fontWeight: '600',
-                                                    color: themeColors.textPrimary,
-                                                }}>
-                                                    Created:
-                                                </span>
-                                                <span>{formatDate(task.createdAt)}</span>
-                                            </div>
-                                            <div style={{
-                                                display: 'flex',
-                                                flexDirection: 'column',
-                                                gap: '4px',
-                                            }}>
-                                                <span style={{
-                                                    fontWeight: '600',
-                                                    color: themeColors.textPrimary,
-                                                }}>
-                                                    Last Updated:
-                                                </span>
-                                                <span>{formatDate(task.updatedAt)}</span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
+        {/* ── Error ─────────────────────────────────── */}
+        {error && (
+          <Card style={{
+            padding: 14, marginTop: 16, marginBottom: 20,
+            display: "flex", alignItems: "center", gap: 12,
+            borderColor: t.colors.red.border, background: t.colors.red.bg,
+          }}>
+            <Icon d={Icons.alert} size={16} color={t.colors.red.text} />
+            <span style={{ color: t.colors.red.text, fontSize: 12.5, flex: 1 }}>{error}</span>
+            <button onClick={() => setError("")} style={{ background: "none", border: "none", color: t.colors.red.text, cursor: "pointer", fontSize: 16 }}>×</button>
+          </Card>
+        )}
 
-                                {/* Comments Section */}
-                                <div style={{
-                                    background: themeColors.cardBg,
-                                    borderRadius: '12px',
-                                    padding: '32px',
-                                    border: `1px solid ${themeColors.border}`,
-                                    boxShadow: '0 1px 3px rgba(0,0,0,0.1)',
-                                }}>
-                                    <h3 style={{
-                                        fontSize: '18px',
-                                        fontWeight: '600',
-                                        color: themeColors.textPrimary,
-                                        marginBottom: '24px',
-                                    }}>
-                                        Comments ({task.comments?.length || 0})
-                                    </h3>
-
-                                    <div style={{
-                                        maxHeight: '400px',
-                                        overflowY: 'auto',
-                                        marginBottom: '24px',
-                                        paddingRight: '8px',
-                                    }}>
-                                        {task.comments && task.comments.length > 0 ? (
-                                            [...task.comments]
-                                                .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
-                                                .map((comment, index) => (
-                                                    <div key={comment._id || index} style={{
-                                                        padding: '20px',
-                                                        backgroundColor: isDarkMode ? '#1e293b' : '#f9fafb',
-                                                        borderRadius: '8px',
-                                                        marginBottom: '16px',
-                                                        borderLeft: `4px solid ${themeColors.accent}`,
-                                                    }}>
-                                                        <div style={{
-                                                            display: 'flex',
-                                                            justifyContent: 'space-between',
-                                                            alignItems: 'center',
-                                                            marginBottom: '12px',
-                                                        }}>
-                                                            <div style={{
-                                                                fontWeight: '600',
-                                                                color: themeColors.textPrimary,
-                                                                fontSize: '16px',
-                                                            }}>
-                                                                {comment.author ?
-                                                                    `${comment.author.firstName} ${comment.author.lastName}` :
-                                                                    getEmployeeName(comment.author)}
-                                                            </div>
-                                                            <div style={{
-                                                                fontSize: '14px',
-                                                                color: themeColors.textSecondary,
-                                                            }}>
-                                                                {formatCommentDate(comment.createdAt)}
-                                                            </div>
-                                                        </div>
-                                                        <p style={{
-                                                            color: themeColors.textSecondary,
-                                                            margin: 0,
-                                                            lineHeight: '1.6',
-                                                            fontSize: '15px',
-                                                        }}>
-                                                            {comment.text}
-                                                        </p>
-                                                    </div>
-                                                ))
-                                        ) : (
-                                            <div style={{
-                                                color: themeColors.textSecondary,
-                                                textAlign: 'center',
-                                                padding: '40px 20px',
-                                                fontStyle: 'italic',
-                                                fontSize: '16px',
-                                            }}>
-                                                No comments yet. Be the first to comment!
-                                            </div>
-                                        )}
-                                    </div>
-
-                                    <div style={{
-                                        marginTop: '24px',
-                                        paddingTop: '24px',
-                                        borderTop: `1px solid ${themeColors.border}`,
-                                    }}>
-                                        <textarea
-                                            placeholder="Add a comment..."
-                                            value={commentText}
-                                            onChange={(e) => setCommentText(e.target.value)}
-                                            style={{
-                                                padding: '16px',
-                                                borderRadius: '8px',
-                                                border: `1px solid ${themeColors.border}`,
-                                                fontSize: '16px',
-                                                width: '100%',
-                                                boxSizing: 'border-box',
-                                                fontFamily: 'inherit',
-                                                resize: 'vertical',
-                                                minHeight: '100px',
-                                                marginBottom: '16px',
-                                                backgroundColor: themeColors.cardBg,
-                                                color: themeColors.textPrimary,
-                                            }}
-                                            rows="4"
-                                            disabled={submitting}
-                                        />
-                                        <div style={{
-                                            display: 'flex',
-                                            justifyContent: 'flex-end',
-                                            gap: '12px',
-                                        }}>
-                                            <button
-                                                onClick={() => setCommentText('')}
-                                                style={{
-                                                    padding: '10px 20px',
-                                                    backgroundColor: isDarkMode ? '#374151' : '#f3f4f6',
-                                                    color: themeColors.textPrimary,
-                                                    border: `1px solid ${themeColors.border}`,
-                                                    borderRadius: '8px',
-                                                    fontSize: '14px',
-                                                    fontWeight: '600',
-                                                    cursor: 'pointer',
-                                                    transition: 'all 0.2s',
-                                                }}
-                                                disabled={submitting}
-                                            >
-                                                Clear
-                                            </button>
-                                            <button
-                                                onClick={handleAddComment}
-                                                style={{
-                                                    padding: '10px 20px',
-                                                    backgroundColor: !commentText.trim() || submitting ? 
-                                                        (isDarkMode ? '#374151' : '#e5e7eb') : themeColors.accent,
-                                                    color: !commentText.trim() || submitting ? 
-                                                        themeColors.textSecondary : 'white',
-                                                    border: 'none',
-                                                    borderRadius: '8px',
-                                                    fontSize: '14px',
-                                                    fontWeight: '600',
-                                                    cursor: !commentText.trim() || submitting ? 'not-allowed' : 'pointer',
-                                                    transition: 'all 0.2s',
-                                                }}
-                                                disabled={!commentText.trim() || submitting}
-                                            >
-                                                {submitting ? 'Posting...' : 'Post Comment'}
-                                            </button>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        )}
-                    </div>
-                </main>
+        {task && (
+          <>
+            {/* ── Stat cards ──────────────────────────── */}
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))", gap: 12, marginTop: 20, marginBottom: 20 }}>
+              {metrics.map((m, i) => <StatCard key={i} {...m} isDark={isDarkMode} />)}
             </div>
 
-            {/* Add CSS animation for spinner */}
-            <style>
-                {`
-                    @keyframes spin {
-                        0% { transform: rotate(0deg); }
-                        100% { transform: rotate(360deg); }
-                    }
-                    
-                    textarea:focus {
-                        outline: none;
-                        border-color: ${themeColors.accent};
-                        box-shadow: 0 0 0 3px ${isDarkMode ? 'rgba(59, 130, 246, 0.2)' : 'rgba(59, 130, 246, 0.1)'};
-                    }
-                    
-                    textarea:disabled {
-                        background-color: ${isDarkMode ? '#1e293b' : '#f3f4f6'};
-                        cursor: not-allowed;
-                    }
-                    
-                    button:hover:not(:disabled) {
-                        transform: translateY(-1px);
-                        box-shadow: 0 4px 12px rgba(0,0,0,0.1);
-                    }
-                `}
-            </style>
-        </div>
-    );
+            {/* ── Task info card ──────────────────────── */}
+            <Card style={{ marginBottom: 20, overflow: "hidden" }}>
+              <div style={{ padding: "16px 20px", borderBottom: `0.5px solid ${t.borderLight}`, display: "flex", alignItems: "center", gap: 10 }}>
+                <IconChip tone="purple" size={30}>
+                  <Icon d={Icons.folder} size={14} color={t.colors.purple.text} />
+                </IconChip>
+                <div>
+                  <div style={{ fontSize: 14, fontWeight: 600, color: t.textPrimary }}>Task details</div>
+                  <div style={{ fontSize: 11.5, color: t.textMuted, marginTop: 2 }}>Overview and assignment</div>
+                </div>
+              </div>
+
+              <div style={{ padding: 20 }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12, marginBottom: 20 }}>
+                  {/* Assignee */}
+                  <InfoTile label="Assignee" isDark={isDarkMode}>
+                    {task.assignee ? (
+                      <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                        <div style={{
+                          width: 34, height: 34, borderRadius: "50%",
+                          background: t.colors.blue.bg, color: t.colors.blue.text,
+                          display: "flex", alignItems: "center", justifyContent: "center",
+                          fontWeight: 700, fontSize: 12,
+                        }}>
+                          {task.assignee.firstName?.[0]}{task.assignee.lastName?.[0]}
+                        </div>
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontSize: 12.5, fontWeight: 600, color: t.textPrimary, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                            {task.assignee.firstName} {task.assignee.lastName}
+                          </div>
+                          <div style={{ fontSize: 11, color: t.textMuted, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                            {task.assignee.email}
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                      <span style={{ color: t.textMuted }}>Unassigned</span>
+                    )}
+                  </InfoTile>
+
+                  {/* Category */}
+                  <InfoTile label="Category" icon={Icons.tag} isDark={isDarkMode}>
+                    <Badge tone="purple">
+                      <span style={{ textTransform: "capitalize" }}>{task.category || "General"}</span>
+                    </Badge>
+                  </InfoTile>
+
+                  {/* Due date */}
+                  <InfoTile label="Due Date" icon={Icons.calendar} isDark={isDarkMode}>
+                    <span style={{
+                      color: task.dueDate && new Date(task.dueDate) < new Date() ? t.colors.red.text : t.textPrimary,
+                      fontWeight: task.dueDate && new Date(task.dueDate) < new Date() ? 600 : 500,
+                    }}>
+                      {formatDate(task.dueDate)}
+                    </span>
+                  </InfoTile>
+
+                  {/* Created by */}
+                  <InfoTile label="Created By" icon={Icons.user} isDark={isDarkMode}>
+                    {task.assigner ? `${task.assigner.firstName} ${task.assigner.lastName}` : "Unknown"}
+                  </InfoTile>
+                </div>
+
+                {/* Description */}
+                <div style={{ paddingTop: 16, borderTop: `0.5px solid ${t.borderLight}` }}>
+                  <div style={{ fontSize: 12, fontWeight: 600, color: t.textSecondary, marginBottom: 8 }}>
+                    Description
+                  </div>
+                  <p style={{ margin: 0, fontSize: 13.5, color: t.textSecondary, lineHeight: 1.65, whiteSpace: "pre-wrap" }}>
+                    {task.description || "No description provided"}
+                  </p>
+                </div>
+
+                {/* Timestamps */}
+                <div style={{
+                  display: "flex", gap: 24, marginTop: 16, paddingTop: 16,
+                  borderTop: `0.5px solid ${t.borderLight}`,
+                  fontSize: 11.5, color: t.textMuted, flexWrap: "wrap",
+                }}>
+                  <div><span style={{ fontWeight: 600, color: t.textSecondary }}>Created: </span>{formatDateTime(task.createdAt)}</div>
+                  <div><span style={{ fontWeight: 600, color: t.textSecondary }}>Last Updated: </span>{formatDateTime(task.updatedAt)}</div>
+                </div>
+              </div>
+            </Card>
+
+            {/* ── Comments card ───────────────────────── */}
+            <Card style={{ overflow: "hidden" }}>
+              <div style={{ padding: "16px 20px", borderBottom: `0.5px solid ${t.borderLight}`, display: "flex", alignItems: "center", gap: 10 }}>
+                <IconChip tone="blue" size={30}>
+                  <Icon d={Icons.message} size={14} color={t.colors.blue.text} />
+                </IconChip>
+                <div>
+                  <div style={{ fontSize: 14, fontWeight: 600, color: t.textPrimary }}>
+                    Comments ({task.comments?.length || 0})
+                  </div>
+                  <div style={{ fontSize: 11.5, color: t.textMuted, marginTop: 2 }}>Discussion thread</div>
+                </div>
+              </div>
+
+              <div style={{ padding: 20 }}>
+                <div style={{ maxHeight: 400, overflowY: "auto", marginBottom: 20, paddingRight: 4 }} className="ds-scroll">
+                  {sortedComments.length > 0 ? (
+                    sortedComments.map((comment, i) => {
+                      const author = comment.author;
+                      const initials = author
+                        ? `${author.firstName?.[0] || ""}${author.lastName?.[0] || ""}`.toUpperCase()
+                        : getEmployeeName(comment.author)?.slice(0, 2).toUpperCase() || "??";
+                      const name = author
+                        ? `${author.firstName} ${author.lastName}`
+                        : getEmployeeName(comment.author);
+
+                      return (
+                        <div key={comment._id || i} style={{
+                          padding: 14, background: t.inputBg, borderRadius: 10,
+                          marginBottom: 10, border: `0.5px solid ${t.borderLight}`,
+                          borderLeft: `3px solid ${PRIMARY}`,
+                        }}>
+                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8, gap: 8, flexWrap: "wrap" }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                              <div style={{
+                                width: 28, height: 28, borderRadius: "50%",
+                                background: t.colors.blue.bg, color: t.colors.blue.text,
+                                display: "flex", alignItems: "center", justifyContent: "center",
+                                fontSize: 11, fontWeight: 700,
+                              }}>
+                                {initials}
+                              </div>
+                              <div style={{ fontSize: 12.5, fontWeight: 600, color: t.textPrimary }}>{name}</div>
+                            </div>
+                            <div style={{ fontSize: 11, color: t.textMuted, fontFamily: mono }}>
+                              {formatCommentDate(comment.createdAt)}
+                            </div>
+                          </div>
+                          <p style={{ margin: 0, fontSize: 13, color: t.textSecondary, lineHeight: 1.6 }}>
+                            {comment.text}
+                          </p>
+                        </div>
+                      );
+                    })
+                  ) : (
+                    <div style={{ color: t.textMuted, textAlign: "center", padding: "40px 20px", fontStyle: "italic", fontSize: 13 }}>
+                      No comments yet. Be the first to comment!
+                    </div>
+                  )}
+                </div>
+
+                {/* Composer */}
+                <div style={{ paddingTop: 16, borderTop: `0.5px solid ${t.borderLight}` }}>
+                  <textarea
+                    placeholder="Add a comment…"
+                    value={commentText}
+                    onChange={(e) => setCommentText(e.target.value)}
+                    disabled={submitting}
+                    rows={3}
+                    style={{
+                      padding: 12, borderRadius: 8,
+                      border: `0.5px solid ${t.border}`,
+                      background: t.inputBg, color: t.textPrimary,
+                      fontSize: 13, width: "100%", boxSizing: "border-box",
+                      fontFamily: font, resize: "vertical", minHeight: 80, marginBottom: 12,
+                    }}
+                  />
+                  <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+                    <button
+                      onClick={() => setCommentText("")}
+                      disabled={submitting}
+                      style={{ ...btnGhost, height: 34,
+                        background: t.cardBg, borderColor: t.border, color: t.textPrimary }}
+                    >
+                      Clear
+                    </button>
+                    <button
+                      onClick={handleAddComment}
+                      disabled={!commentText.trim() || submitting}
+                      style={{
+                        ...btnPrimary, height: 34,
+                        opacity: !commentText.trim() || submitting ? 0.55 : 1,
+                      }}
+                    >
+                      {submitting ? <Spinner size={12} /> : <Icon d={Icons.send} size={12} color="#fff" />}
+                      {submitting ? "Posting…" : "Post Comment"}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </Card>
+          </>
+        )}
+      </main>
+    </div>
+  );
 };
 
 export default TaskDetail;

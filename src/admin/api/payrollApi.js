@@ -1,3 +1,4 @@
+// src/api/payrollApi.js (additions)
 import { BASE_URL } from "./config";
 import ApiBase from "./ApiBase";
 
@@ -21,16 +22,29 @@ class PayrollApi extends ApiBase {
 
   getMyPayroll(params = {}) {
     const query = new URLSearchParams(params).toString();
-    const url = query 
-      ? `${this.endpoint}/my-payroll?${query}` 
+    const url = query
+      ? `${this.endpoint}/my-payroll?${query}`
       : `${this.endpoint}/my-payroll`;
     return this.fetchWithErrorHandling(url, { method: "GET" });
+  }
+
+  getPayrollById(id) {
+    return this.fetchWithErrorHandling(`${this.endpoint}/${id}`, {
+      method: "GET",
+    });
   }
 
   updatePayroll(id, data) {
     return this.fetchWithErrorHandling(`${this.endpoint}/${id}`, {
       method: "PUT",
       body: JSON.stringify(data),
+    });
+  }
+
+  // ✅ NEW: needed because backend has PUT /:id/approve
+  approvePayroll(id) {
+    return this.fetchWithErrorHandling(`${this.endpoint}/${id}/approve`, {
+      method: "PUT",
     });
   }
 
@@ -47,32 +61,39 @@ class PayrollApi extends ApiBase {
     });
   }
 
-  getPayrollById(id) {
-    return this.fetchWithErrorHandling(`${this.endpoint}/${id}`, {
-      method: "GET",
+  returnPayrollToDraft(id, data = {}) {
+    return this.fetchWithErrorHandling(`${this.endpoint}/${id}/return-to-draft`, {
+      method: "PUT",
+      body: JSON.stringify(data),
     });
   }
 
-  // Additional method to get payroll statistics
+  getPayrollSummary(params = {}) {
+    const query = new URLSearchParams(params).toString();
+    const url = query ? `${this.endpoint}/summary?${query}` : `${this.endpoint}/summary`;
+    return this.fetchWithErrorHandling(url, { method: "GET" });
+  }
+
+  getPayrollReports(params = {}) {
+    const query = new URLSearchParams(params).toString();
+    const url = query ? `${this.endpoint}/reports?${query}` : `${this.endpoint}/reports`;
+    return this.fetchWithErrorHandling(url, { method: "GET" });
+  }
+
   async getPayrollStats() {
     const result = await this.getAllPayrolls();
-    if (result.success) {
-      const payrolls = result.data.payrolls || [];
-      const stats = payrolls.reduce((acc, payroll) => {
+    if (!result?.success) return result;
+    const payrolls = result.payrolls || [];
+    const stats = payrolls.reduce(
+      (acc, p) => {
         acc.total++;
-        acc[payroll.status] = (acc[payroll.status] || 0) + 1;
-        acc.totalAmount += payroll.netSalary || 0;
+        acc[p.status] = (acc[p.status] || 0) + 1;
+        acc.totalAmount += p.netSalary || 0;
         return acc;
-      }, {
-        total: 0,
-        draft: 0,
-        processed: 0,
-        paid: 0,
-        totalAmount: 0
-      });
-      return { success: true, data: stats };
-    }
-    return result;
+      },
+      { total: 0, draft: 0, approved: 0, processed: 0, paid: 0, totalAmount: 0 }
+    );
+    return { success: true, data: stats };
   }
 }
 
