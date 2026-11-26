@@ -41,7 +41,6 @@ import TokensDashboard from './screen/TokensDashboard';
 import GeoFenceScreen from './screen/GeoFenceScreen';
 import FaceEnrollmentScreen from './screen/FaceEnrollmentScreen';
 import AttendanceReport from './screen/AttendanceReport';
-import GithubPushDashboard from './screen/GithubPushDashboard';
 import ShiftDashboard from './screen/ShiftDashboard';
 import EmailScreen from './screen/EmailManagement';
 import Onboarding from './screen/OnboardingListPage';
@@ -52,11 +51,21 @@ import ChatListScreen from './screen/ChatListScreen';
 import SupportTicketsScreen from './screen/SupportTicketsScreen';
 import PolicyManagement from './screen/PolicyManagement';
 import ProjectManagement from './screen/ProjectManagement';
+import PlatformDashboard from './screen/PlatformDashboard';
+import PlatformTenants from './screen/PlatformTenants';
+import PlatformSubscriptions from './screen/PlatformSubscriptions';
+import PlatformPlans from './screen/PlatformPlans';
+import PlatformRevenue from './screen/PlatformRevenue';
+import PlatformEmployeeAnalytics from './screen/PlatformEmployeeAnalytics';
+import PlatformUsageAnalytics from './screen/PlatformUsageAnalytics';
+import PlatformSupportAudit from './screen/PlatformSupportAudit';
 
 // ────────────────────────────────────────────────────────────────
 // Role constants — mirror backend constants/roles.js exactly.
-// 'superadmin' | 'hr_admin' | 'finance' | 'manager' | 'team_lead' | 'employee'
+// 'platform_superadmin' | 'platform_admin' | 'superadmin' | 'hr_admin' | 'finance' | 'manager' | 'team_lead' | 'employee'
 // ────────────────────────────────────────────────────────────────
+const PLATFORM_SUPERADMIN = 'platform_superadmin';
+const PLATFORM_ADMIN = 'platform_admin';
 const SUPERADMIN = 'superadmin';
 const HR_ADMIN = 'hr_admin';
 const FINANCE = 'finance';
@@ -65,9 +74,10 @@ const TEAM_LEAD = 'team_lead';
 const EMPLOYEE = 'employee';
 
 // Common role sets used across routes.
-const ALL_ROLES = [SUPERADMIN, HR_ADMIN, FINANCE, MANAGER, TEAM_LEAD, EMPLOYEE];
-const ALL_ADMINS = [SUPERADMIN, HR_ADMIN];
-const SUPER_ONLY = [SUPERADMIN];
+const ALL_ROLES = [PLATFORM_SUPERADMIN, PLATFORM_ADMIN, SUPERADMIN, HR_ADMIN, FINANCE, MANAGER, TEAM_LEAD, EMPLOYEE];
+const ALL_ADMINS = [PLATFORM_SUPERADMIN, PLATFORM_ADMIN, SUPERADMIN, HR_ADMIN];
+const PLATFORM_ROLES = [PLATFORM_SUPERADMIN, PLATFORM_ADMIN];
+const SUPER_ONLY = [PLATFORM_SUPERADMIN, PLATFORM_ADMIN, SUPERADMIN];
 const FINANCE_ROLES = [SUPERADMIN, FINANCE];
 const FINANCE_AND_HR = [SUPERADMIN, HR_ADMIN, FINANCE];
 const WITH_MGR = [SUPERADMIN, HR_ADMIN, MANAGER, TEAM_LEAD];
@@ -126,6 +136,28 @@ const AdminRoutes = () => {
             <Route path="/reset-password/:token" element={<ResetPassword />} />
             <Route path="/reset-password" element={<ResetPassword />} />
 
+            {/* ── SaaS Platform Control Plane ───────────────── */}
+            <Route
+              path="/platform"
+              element={
+                <ProtectedRoute allowedRoles={PLATFORM_ROLES}>
+                  <AdminLayout />
+                </ProtectedRoute>
+              }
+            >
+              <Route index element={<Navigate to="overview" replace />} />
+              <Route path="overview" element={<PlatformDashboard />} />
+              <Route path="organizations" element={<PlatformTenants />} />
+              <Route path="subscriptions" element={<PlatformSubscriptions />} />
+              <Route path="plans" element={<PlatformPlans />} />
+              <Route path="revenue" element={<PlatformRevenue />} />
+              <Route path="employee-analytics" element={<PlatformEmployeeAnalytics />} />
+              <Route path="usage-analytics" element={<PlatformUsageAnalytics />} />
+              <Route path="support-audit" element={<PlatformSupportAudit />} />
+              {/* ── App Management ── */}
+              <Route path="apk-management" element={<ApkUploadPage />} />
+            </Route>
+
             {/* ── Admin (single auth gate, then per-route roles) ─ */}
             <Route
               path="/admin"
@@ -137,6 +169,20 @@ const AdminRoutes = () => {
             >
               {/* Default redirect /admin → /admin/dashboard */}
               <Route index element={<Navigate to="dashboard" replace />} />
+
+              {/* ── SaaS Platform Admin Redirects ─────────────── */}
+              <Route
+                path="platform-overview"
+                element={<Navigate to="/platform/overview" replace />}
+              />
+              <Route
+                path="platform-tenants"
+                element={<Navigate to="/platform/organizations" replace />}
+              />
+              <Route
+                path="platform-plans"
+                element={<Navigate to="/platform/plans" replace />}
+              />
 
               <Route
                 path="profile"
@@ -172,12 +218,6 @@ const AdminRoutes = () => {
                 path="department/:id"
                 element={guard(<DepartmentDetails />, ORG_VIEWERS)}
               />
-
-              <Route
-                path="github-push"
-                element={guard(<GithubPushDashboard />, SUPER_ONLY)}
-              />
-
               {/* ── User Management ──────────────────────────── */}
               <Route
                 path="create-hr"
@@ -251,13 +291,7 @@ const AdminRoutes = () => {
 
               {/* ── Resources ────────────────────────────────── */}
               <Route path="assets" element={guard(<HRAssetsDashboard />, FEEDBACK_ROLES)} />
-
-              {/* ── App Management ───────────────────────────── */}
-              <Route
-                path="apk-management"
-                element={guard(<ApkUploadPage />, ALL_ADMINS)}
-              />
-
+              
               {/* ── Help & FAQs (Unified Module) ─────────────── */}
               <Route path="tickets" element={guard(<SupportTicketsScreen />, ALL_ROLES)} />
               <Route path="help-faq" element={guard(<HelpFaqManagement />, ALL_ROLES)} />

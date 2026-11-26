@@ -362,6 +362,16 @@ export default function ProjectManagement() {
     }
   };
 
+  const handleDeleteTask = async (taskId) => {
+    if (!window.confirm('Are you sure you want to delete this task?')) return;
+    try {
+      await projectApi.deleteProjectTask(selectedProject._id, taskId);
+      setProjectTasks(prev => prev.filter(t => t._id !== taskId));
+    } catch (err) {
+      setError(err.message || 'Failed to delete task');
+    }
+  };
+
   const handleSendMessage = async (e) => {
     e.preventDefault();
     if (!messageText.trim() || !selectedProject?._id || sendingMessage) return;
@@ -903,9 +913,28 @@ export default function ProjectManagement() {
                               </div>
                             </div>
                           </div>
-                          <Badge tone={t.status === 'completed' ? 'green' : (PRIORITY_TONES[t.priority] || 'blue')}>
-                            {t.status === 'completed' ? 'Completed' : t.priority}
-                          </Badge>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <Badge tone={t.status === 'completed' ? 'green' : (PRIORITY_TONES[t.priority] || 'blue')}>
+                              {t.status === 'completed' ? 'Completed' : t.priority}
+                            </Badge>
+                            {canManageProjects && (
+                              <button
+                                onClick={() => handleDeleteTask(t._id)}
+                                style={{
+                                  background: 'none',
+                                  border: 'none',
+                                  cursor: 'pointer',
+                                  color: '#DC2626',
+                                  padding: '4px',
+                                  display: 'flex',
+                                  alignItems: 'center'
+                                }}
+                                title="Delete Task"
+                              >
+                                <Icon d={Icons.trash} size={15} />
+                              </button>
+                            )}
+                          </div>
                         </div>
                       ))}
                     </div>

@@ -7,6 +7,8 @@ import LoadingSpinner from "../component/LoadingSpinner";
 export const AdminContext = createContext();
 
 export const CANONICAL_ROLES = [
+  "platform_superadmin",
+  "platform_admin",
   "superadmin",
   "hr_admin",
   "finance",
@@ -16,6 +18,11 @@ export const CANONICAL_ROLES = [
 ];
 
 export const LEGACY_ROLE_MAP = {
+  platform_superadmin: "platform_superadmin",
+  platformsuperadmin: "platform_superadmin",
+  platform_admin: "platform_superadmin",
+  platformadmin: "platform_superadmin",
+  saas_admin: "platform_superadmin",
   admin: "superadmin",
   superadmin: "superadmin",
   super_admin: "superadmin",
@@ -41,7 +48,9 @@ export const normalizeRole = (role) => {
 };
 
 export const ROLE_LABELS = {
-  superadmin: "Super Admin",
+  platform_superadmin: "Platform Super Admin",
+  platform_admin: "Platform Super Admin",
+  superadmin: "Company Super Admin",
   hr_admin: "HR Admin",
   finance: "Finance Manager",
   manager: "Manager",
@@ -83,6 +92,14 @@ const getErrorMessage = (err, fallback = "Something went wrong") => {
 
 export const AdminProvider = ({ children }) => {
   const [admin, setAdmin] = useState(null);
+  const [organization, setOrganization] = useState(() => {
+    try {
+      const stored = localStorage.getItem("organization");
+      return stored ? JSON.parse(stored) : null;
+    } catch {
+      return null;
+    }
+  });
   const [error, setError] = useState("");
   // ✅ FIX 2: split "booting" (initial session restore) from "loading"
   //    (in-flight login). Only `booting` hides the app tree so the
@@ -104,17 +121,27 @@ export const AdminProvider = ({ children }) => {
         const normRole = normalizeRole(parsed.role);
         if (ADMIN_PANEL_ROLES.includes(normRole)) {
           setAdmin({ ...parsed, role: normRole });
+          try {
+            const orgData = JSON.parse(localStorage.getItem("organization") || "null");
+            setOrganization(orgData);
+          } catch { /* ignore */ }
         } else {
           localStorage.removeItem("user");
           localStorage.removeItem("token");
+          localStorage.removeItem("organization");
+          localStorage.removeItem("organizationCode");
         }
       } catch {
         localStorage.removeItem("user");
         localStorage.removeItem("token");
+        localStorage.removeItem("organization");
+        localStorage.removeItem("organizationCode");
       }
     } else if (storedUser || token) {
       localStorage.removeItem("user");
       localStorage.removeItem("token");
+      localStorage.removeItem("organization");
+      localStorage.removeItem("organizationCode");
     }
 
     setBooting(false);
@@ -122,12 +149,17 @@ export const AdminProvider = ({ children }) => {
 
   // ── Login ───────────────────────────────────────────────────
   const handleLogin = useCallback(
-    async (email, password) => {
+    async (email, password, organizationCode) => {
       setLoading(true);
       setError("");
 
       try {
-        const data = await AuthApi.login({ email, password });
+        const loginPayload = { email, password };
+        if (organizationCode && organizationCode.trim()) {
+          loginPayload.organizationCode = organizationCode.trim().toUpperCase();
+        }
+
+        const data = await AuthApi.login(loginPayload);
 
         // Debug: log exactly what the backend / wrapper gave us
         console.log("[LOGIN] response:", data);
@@ -151,7 +183,20 @@ export const AdminProvider = ({ children }) => {
         localStorage.setItem("user", JSON.stringify(normalizedUser));
         localStorage.setItem("token", data.token);
         setAdmin(normalizedUser);
-        navigate("/admin/dashboard", { replace: true });
+
+        if (data.organization) {
+          setOrganization(data.organization);
+          localStorage.setItem("organization", JSON.stringify(data.organization));
+          if (data.organization.companyCode) {
+            localStorage.setItem("organizationCode", data.organization.companyCode);
+          }
+        }
+
+        if (userRole === "platform_superadmin" || userRole === "platform_admin") {
+          navigate("/platform/overview", { replace: true });
+        } else {
+          navigate("/admin/dashboard", { replace: true });
+        }
         return true;
       } catch (err) {
         console.error("Login error:", err);
@@ -193,9 +238,12 @@ export const AdminProvider = ({ children }) => {
   // ── Logout ──────────────────────────────────────────────────
   const handleLogout = useCallback(() => {
     setAdmin(null);
+    setOrganization(null);
     setError("");
     localStorage.removeItem("user");
     localStorage.removeItem("token");
+    localStorage.removeItem("organization");
+    localStorage.removeItem("organizationCode");
     navigate("/", { replace: true });
   }, [navigate]);
 
@@ -204,6 +252,7 @@ export const AdminProvider = ({ children }) => {
       value={{
         admin,
         user: admin,
+        organization,
         error,
         loading,
         login: handleLogin,

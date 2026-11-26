@@ -18,6 +18,8 @@ class ApiBase {
   clearAuth() {
     localStorage.removeItem("token");
     localStorage.removeItem("user");
+    localStorage.removeItem("organizationCode");
+    localStorage.removeItem("organization");
   }
 
   async fetchWithErrorHandling(url, options = {}) {
@@ -43,9 +45,11 @@ class ApiBase {
       // 🔹 Handle FormData
       if (options.body instanceof FormData) headers = {};
 
+      const orgCode = localStorage.getItem("organizationCode");
       headers = {
         ...headers,
         ...(token && { Authorization: `Bearer ${token}` }),
+        ...(orgCode && { "x-organization-code": orgCode }),
         ...options.headers,
       };
 

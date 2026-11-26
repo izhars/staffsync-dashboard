@@ -18,7 +18,11 @@ const ProtectedRoute = ({ children, allowedRoles }) => {
   // If allowedRoles is specified, check if user has permission
   const userRole = normalizeRole(admin.role);
   if (allowedRoles && !allowedRoles.includes(userRole)) {
-    // Redirect to dashboard if user doesn't have permission
+    // If platform superadmin, send them to the SaaS Head control plane
+    if (userRole === 'platform_superadmin' || userRole === 'platform_admin') {
+      return <Navigate to="/platform/overview" replace />;
+    }
+    // Customer tenant users go to the company HRMS dashboard
     return <Navigate to="/admin/dashboard" replace />;
   }
 

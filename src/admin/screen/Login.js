@@ -91,10 +91,9 @@ const InputField = ({ label, type = "text", value, onChange, disabled, placehold
 };
 
 const Login = () => {
-  // ✅ FIX 1: Do not prefill a wrong password. Prefill only demo email
-  //    and leave password empty so user must type it.
-  const [email, setEmail] = useState("admin@staffsync.com");
+  const [email, setEmail] = useState(() => localStorage.getItem("lastLoginEmail") || "");
   const [password, setPassword] = useState("");
+  const [organizationCode, setOrganizationCode] = useState(() => localStorage.getItem("organizationCode") || "");
   const { login, error: contextError, loading } = useContext(AdminContext);
   const [localError, setLocalError] = useState("");
 
@@ -109,7 +108,10 @@ const Login = () => {
       return;
     }
 
-    const success = await login(email, password);
+    if (email) localStorage.setItem("lastLoginEmail", email);
+    if (organizationCode) localStorage.setItem("organizationCode", organizationCode.trim().toUpperCase());
+
+    const success = await login(email, password, organizationCode);
     if (!success) {
       // Prefer server message from context, fallback to generic
       setLocalError(contextError || "Invalid credentials or not an admin");
@@ -214,6 +216,15 @@ const Login = () => {
             )}
 
             <form onSubmit={handleSubmit}>
+              <InputField
+                label="Company Code (Optional for Platform Admins)"
+                type="text"
+                value={organizationCode}
+                onChange={(e) => setOrganizationCode(e.target.value.toUpperCase())}
+                disabled={loading}
+                placeholder="e.g. STAFFSYNC"
+              />
+
               <InputField
                 label="Email address"
                 type="email"

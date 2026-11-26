@@ -54,11 +54,6 @@ const ICONS = {
       <path d="M7 14l3-3 3 3 4-5" />
     </>
   ),
-  github: (
-    <>
-      <path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 6v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12 12 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21" />
-    </>
-  ),
   geo: (
     <>
       <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
@@ -316,15 +311,24 @@ const ICONS = {
   ),
 };
 
+const PLATFORM_MENU_ITEMS = [
+  { path: '/platform/overview', label: 'Platform Overview', icon: 'dashboard', description: 'Cross-tenant SaaS metrics, MRR, and renewal analytics', roles: ['platform_superadmin', 'platform_admin'], category: 'SaaS Control Plane' },
+  { path: '/platform/organizations', label: 'Organization Directory', icon: 'department', description: 'Manage customer organizations, licenses, and limits', roles: ['platform_superadmin', 'platform_admin'], category: 'SaaS Control Plane' },
+  { path: '/platform/subscriptions', label: 'Subscription Manager', icon: 'token', description: 'Track active, trialing, and expired company subscriptions', roles: ['platform_superadmin', 'platform_admin'], category: 'SaaS Control Plane' },
+  { path: '/platform/plans', label: 'Pricing & Feature Gates', icon: 'finance', description: 'Configure tiers, pricing, limits, and feature access flags', roles: ['platform_superadmin', 'platform_admin'], category: 'SaaS Control Plane' },
+  { path: '/platform/revenue', label: 'Revenue & Invoices', icon: 'reports', description: 'Track payments, invoice logs, and manual billing', roles: ['platform_superadmin', 'platform_admin'], category: 'SaaS Control Plane' },
+  { path: '/platform/employee-analytics', label: 'Employee Analytics', icon: 'team', description: 'Aggregated cross-tenant workforce metrics and utilization', roles: ['platform_superadmin', 'platform_admin'], category: 'SaaS Control Plane' },
+  { path: '/platform/usage-analytics', label: 'Usage Telemetry', icon: 'geo', description: 'Monitor active sessions, storage consumption, and feature adoption', roles: ['platform_superadmin', 'platform_admin'], category: 'SaaS Control Plane' },
+  { path: '/platform/support-audit', label: 'Support & Audit Logs', icon: 'policy', description: 'Customer support tickets and platform administrator audit trails', roles: ['platform_superadmin', 'platform_admin'], category: 'SaaS Control Plane' },
+  { path: '/platform/apk-management', label: 'APK Management', icon: 'apk', description: 'Upload and publish Android app updates', roles: ['platform_superadmin', 'platform_admin'], category: 'Developer Tools' },
+];
+
 const MENU_ITEMS = [
   // ── Overview ──
-  { path: '/admin/dashboard', label: 'Dashboard', icon: 'dashboard', description: 'Key metrics and performance overview', roles: ['superadmin', 'hr_admin', 'finance', 'manager', 'team_lead', 'employee'], category: 'Overview' },
+  { path: '/admin/dashboard', label: 'Dashboard', icon: 'dashboard', description: 'Key metrics and performance overview', roles: ['platform_admin', 'superadmin', 'hr_admin', 'finance', 'manager', 'team_lead', 'employee'], category: 'Overview' },
   { path: '/admin/token', label: 'Token Management', icon: 'token', description: 'Issue and revoke API tokens and access keys', roles: ['superadmin', 'hr_admin'], category: 'Overview' },
   { path: '/admin/attendance-report', label: 'Reports & Analytics', icon: 'reports', description: 'Attendance trends and analytical reports', roles: ['superadmin', 'hr_admin', 'finance', 'manager', 'team_lead'], category: 'Overview' },
   { path: '/admin/onboarding', label: 'Onboarding', icon: 'sparkles', description: 'Guided setup checklist for new team members', roles: ['superadmin', 'hr_admin'], category: 'Overview' },
-  // ── Developer Tools ──
-  { path: '/admin/github-push', label: 'GitHub Push', icon: 'github', description: 'Push project files directly to a GitHub repo', roles: ['superadmin'], category: 'Developer Tools' },
-  { path: '/admin/apk-management', label: 'APK Management', icon: 'apk', description: 'Upload and publish Android app updates', roles: ['superadmin', 'hr_admin'], category: 'Developer Tools' },
   // ── Organization ──
   { path: '/admin/policies', label: 'Company Policies', icon: 'policy', description: 'Company policies, guidelines, versioning, and compliance acknowledgements', roles: ['superadmin', 'hr_admin', 'finance', 'manager', 'team_lead', 'employee'], category: 'Organization' },
   { path: '/admin/geo-fence', label: 'Geo-Fence Locations', icon: 'geo', description: 'Define office/site boundaries for geo-fenced attendance', roles: ['superadmin', 'hr_admin'], category: 'Organization' },
@@ -374,7 +378,7 @@ const Sidebar = ({
   mobileOpen = false,
   onMobileClose = () => { },
 }) => {
-  const { admin, logout } = useContext(AdminContext);
+  const { admin, logout, organization } = useContext(AdminContext);
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -414,7 +418,9 @@ const Sidebar = ({
 
   const filteredMenuItems = useMemo(() => {
     if (!currentRole) return [];
-    let items = MENU_ITEMS.filter((item) => item.roles.includes(currentRole));
+    const isPlatform = currentRole === 'platform_superadmin' || currentRole === 'platform_admin';
+    const sourceList = isPlatform ? PLATFORM_MENU_ITEMS : MENU_ITEMS;
+    let items = sourceList.filter((item) => item.roles.includes(currentRole));
     if (searchTerm) {
       const q = searchTerm.toLowerCase();
       items = items.filter(
@@ -874,10 +880,24 @@ const Sidebar = ({
         <div style={styles.header}>
           <div style={styles.logoWrapper}>
             <h2 style={styles.logo}>
-              <span style={{ color: T.text }}>WorkSpace</span>
-              <span style={{ color: PRIMARY }}>Pro</span>
+              <span style={{ color: T.text }}>
+                {(currentRole === 'platform_superadmin' || currentRole === 'platform_admin')
+                  ? 'StaffSync'
+                  : organization?.name || 'StaffSync'}
+              </span>
+              {(currentRole === 'platform_superadmin' || currentRole === 'platform_admin') ? (
+                <span style={{ color: PRIMARY, marginLeft: 4 }}>SaaS</span>
+              ) : (
+                !organization?.name && <span style={{ color: PRIMARY }}>Cloud</span>
+              )}
             </h2>
-            <div style={styles.subtitle}>{(ROLE_LABELS[currentRole] || currentRole || 'Admin').toUpperCase()} portal</div>
+            <div style={styles.subtitle}>
+              {(currentRole === 'platform_superadmin' || currentRole === 'platform_admin')
+                ? 'SaaS Head Control Plane'
+                : organization?.companyCode
+                  ? `[${organization.companyCode}] ${(ROLE_LABELS[currentRole] || currentRole || 'Admin').toUpperCase()}`
+                  : `${(ROLE_LABELS[currentRole] || currentRole || 'Admin').toUpperCase()} portal`}
+            </div>
           </div>
           <button
             className="collapse-button"
