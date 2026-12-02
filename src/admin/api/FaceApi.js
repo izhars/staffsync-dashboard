@@ -161,6 +161,16 @@ class FaceApi extends ApiBase {
     window.URL.revokeObjectURL(downloadUrl);
     return { success: true };
   }
+
+  /** PATCH /face/admin/bypass/:employeeId */
+  async setFaceBypass(employeeId, { enabled = true, durationHours = 24, reason = "" } = {}) {
+    const url = `${this.endpoint}/admin/bypass/${employeeId}`;
+    const res = await this.fetchWithErrorHandling(url, {
+      method: "PATCH",
+      body: JSON.stringify({ enabled, durationHours, reason }),
+    });
+    return this._unwrap(res, enabled ? "Failed to enable face bypass" : "Failed to revoke face bypass");
+  }
 }
 
 export default new FaceApi();

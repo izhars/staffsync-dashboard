@@ -94,6 +94,9 @@ const verificationLabel = (v) => ({
   GPS: "GPS",
   OFFICE_NETWORK: "Office Network",
   BIOMETRIC: "Biometric",
+  FACE_GPS: "Face + GPS",
+  FACE_ONLY: "Face",
+  REGULARIZED: "Regularized",
   MANUAL: "Manual",
 }[v] || v || "—");
 
@@ -611,6 +614,12 @@ const AttendancePage = () => {
                               <Badge tone="blue">
                                 <Icon d={Icons.shield} size={10} color={COLORS.blue.text} />
                                 Out: {verificationLabel(a.checkOut.verificationMethod)}
+                              </Badge>
+                            )}
+                            {a.regularization?.isRegularized && (
+                              <Badge tone="teal" title={a.regularization.reason || "Attendance regularized"}>
+                                <Icon d={Icons.check} size={10} color={COLORS.teal?.text || COLORS.green.text} />
+                                Regularized
                               </Badge>
                             )}
                           </div>

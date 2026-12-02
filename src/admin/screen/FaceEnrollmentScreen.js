@@ -4,7 +4,7 @@ import { useTheme } from "../context/ThemeContext";
 import {
     UserCheck, RefreshCw, Search, X, CheckCircle2, XCircle, AlertCircle,
     Fingerprint, Shield, ShieldOff, Smartphone, Loader2, Users, Activity,
-    RotateCcw, Trash2, Bell, Download, Info, Eye, Check, Calendar, ArrowRight,
+    RotateCcw, Trash2, Bell, Download, Info, Eye, Check, Calendar, ArrowRight, MapPin,
 } from "lucide-react";
 import {
     GlobalStyles, Card, Badge, IconChip, Spinner,
@@ -65,6 +65,10 @@ const FaceEnrollmentScreen = () => {
     const [confirmResetTarget, setConfirmResetTarget] = useState(null); // { employeeId, name }
     const [confirmPurgeTarget, setConfirmPurgeTarget] = useState(null); // { employeeId, name }
     const [detailModalTarget, setDetailModalTarget] = useState(null); // enrollment object
+    const [bypassTarget, setBypassTarget] = useState(null); // { employeeId, name, active, until, reason }
+    const [bypassDurationHours, setBypassDurationHours] = useState(24);
+    const [bypassReason, setBypassReason] = useState("");
+    const [bypassingId, setBypassingId] = useState(null);
 
     // ---------- Fetch Data ----------
     const loadData = useCallback(async () => {
@@ -234,6 +238,36 @@ const FaceEnrollmentScreen = () => {
             setError(err.message || "Export failed");
         } finally {
             setExporting(false);
+        }
+    };
+
+    const handleSaveBypass = async (enableBypass) => {
+        if (!bypassTarget) return;
+        const { employeeId, name } = bypassTarget;
+        setBypassingId(employeeId);
+        setError("");
+        try {
+            const res = await FaceApi.setFaceBypass(employeeId, {
+                enabled: enableBypass,
+                durationHours: Number(bypassDurationHours) || 24,
+                reason: bypassReason.trim(),
+            });
+            if (!res?.success) {
+                setError(res?.message || "Failed to update face bypass");
+                return;
+            }
+            setSuccessMsg(
+                enableBypass
+                    ? `Location-only punch allowed for ${name} (${bypassDurationHours}h).`
+                    : `Face verification restored for ${name}.`
+            );
+            setBypassTarget(null);
+            setBypassReason("");
+            await loadData();
+        } catch (err) {
+            setError(err.message || "Failed to update face bypass");
+        } finally {
+            setBypassingId(null);
         }
     };
 
@@ -652,6 +686,7 @@ const FaceEnrollmentScreen = () => {
 
                                         const departmentName = emp.department?.name || emp.department || "General";
                                         const profilePic = emp.profilePicture;
+                                        const bypassActive = Boolean(emp.faceBypassUntil && new Date(emp.faceBypassUntil) > new Date());
 
                                         return (
                                             <div
@@ -810,6 +845,34 @@ const FaceEnrollmentScreen = () => {
                                                     </button>
 
                                                     <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                                                        <button
+                                                            className="ds-btn-ghost"
+                                                            style={{
+                                                                ...btnGhost,
+                                                                padding: "4px 8px",
+                                                                fontSize: 11.5,
+                                                                color: bypassActive ? COLORS.green.text : COLORS.blue.text,
+                                                                display: "flex",
+                                                                alignItems: "center",
+                                                                gap: 4,
+                                                            }}
+                                                            disabled={anyBusy}
+                                                            onClick={() => {
+                                                                setBypassDurationHours(24);
+                                                                setBypassReason(emp.faceBypassReason || "");
+                                                                setBypassTarget({
+                                                                    employeeId,
+                                                                    name: displayName,
+                                                                    active: bypassActive,
+                                                                    until: emp.faceBypassUntil,
+                                                                });
+                                                            }}
+                                                            title={bypassActive ? `GPS-only bypass active until ${formatDate(emp.faceBypassUntil)}` : "Allow temporary GPS-only punch without face"}
+                                                        >
+                                                            <MapPin size={12} />
+                                                            <span>{bypassActive ? "Bypass On" : "Bypass"}</span>
+                                                        </button>
+
                                                         {/* Allow Re-enrollment (Reset) */}
                                                         <button
                                                             className="ds-btn-ghost"
@@ -988,23 +1051,53 @@ const FaceEnrollmentScreen = () => {
                                                         Role: <strong style={{ textTransform: "capitalize", color: "#4b5563" }}>{u.role?.replace("_", " ") || "employee"}</strong>
                                                     </span>
 
-                                                    <button
-                                                        className="ds-btn-primary"
-                                                        style={{
-                                                            ...btnPrimary,
-                                                            padding: "5px 10px",
-                                                            fontSize: 11.5,
-                                                            display: "flex",
-                                                            alignItems: "center",
-                                                            gap: 5,
-                                                            background: COLORS.blue.text,
-                                                        }}
-                                                        disabled={isReminding}
-                                                        onClick={() => handleSendReminder(u._id, fullName)}
-                                                    >
-                                                        {isReminding ? <Spinner size={11} /> : <Bell size={12} />}
-                                                        <span>Send Reminder</span>
-                                                    </button>
+                                                    <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                                                        <button
+                                                            className="ds-btn-ghost"
+                                                            style={{
+                                                                ...btnGhost,
+                                                                padding: "5px 8px",
+                                                                fontSize: 11.5,
+                                                                color: (u.faceBypassUntil && new Date(u.faceBypassUntil) > new Date()) ? COLORS.green.text : COLORS.blue.text,
+                                                                display: "flex",
+                                                                alignItems: "center",
+                                                                gap: 4,
+                                                            }}
+                                                            onClick={() => {
+                                                                const active = Boolean(u.faceBypassUntil && new Date(u.faceBypassUntil) > new Date());
+                                                                setBypassDurationHours(24);
+                                                                setBypassReason(u.faceBypassReason || "");
+                                                                setBypassTarget({
+                                                                    employeeId: u._id,
+                                                                    name: fullName,
+                                                                    active,
+                                                                    until: u.faceBypassUntil,
+                                                                });
+                                                            }}
+                                                            title="Allow temporary GPS-only punch without face"
+                                                        >
+                                                            <MapPin size={12} />
+                                                            <span>{(u.faceBypassUntil && new Date(u.faceBypassUntil) > new Date()) ? "Bypass On" : "Bypass"}</span>
+                                                        </button>
+
+                                                        <button
+                                                            className="ds-btn-primary"
+                                                            style={{
+                                                                ...btnPrimary,
+                                                                padding: "5px 10px",
+                                                                fontSize: 11.5,
+                                                                display: "flex",
+                                                                alignItems: "center",
+                                                                gap: 5,
+                                                                background: COLORS.blue.text,
+                                                            }}
+                                                            disabled={isReminding}
+                                                            onClick={() => handleSendReminder(u._id, fullName)}
+                                                        >
+                                                            {isReminding ? <Spinner size={11} /> : <Bell size={12} />}
+                                                            <span>Send Reminder</span>
+                                                        </button>
+                                                    </div>
                                                 </div>
                                             </div>
                                         );
@@ -1015,6 +1108,116 @@ const FaceEnrollmentScreen = () => {
                     )}
                 </Card>
             </div>
+
+            {/* ---------- Modal 0: Temporary GPS-Only Face Bypass ---------- */}
+            {bypassTarget && (
+                <div
+                    style={{
+                        position: "fixed", inset: 0, zIndex: 1000,
+                        background: "rgba(15,23,42,0.45)",
+                        display: "flex", alignItems: "center", justifyContent: "center",
+                        padding: 16,
+                    }}
+                >
+                    <div
+                        style={{
+                            background: CARD_BG,
+                            borderRadius: 14,
+                            maxWidth: 440,
+                            width: "100%",
+                            padding: 24,
+                            boxShadow: "0 20px 50px rgba(0,0,0,0.18)",
+                        }}
+                    >
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                                <IconChip tone="blue" size={36}><MapPin size={18} color={COLORS.blue.text} /></IconChip>
+                                <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: "#111827" }}>
+                                    Location-Only Face Bypass
+                                </h3>
+                            </div>
+                            <button
+                                type="button"
+                                style={{ background: "none", border: "none", cursor: "pointer", color: "#9ca3af" }}
+                                onClick={() => !bypassingId && setBypassTarget(null)}
+                            >
+                                <X size={18} />
+                            </button>
+                        </div>
+
+                        <p style={{ fontSize: 13, color: "#374151", lineHeight: 1.5, marginBottom: 14 }}>
+                            Allow <strong>{bypassTarget.name}</strong> to punch in/out using <strong>GPS Geo-Fence only</strong> without face verification.
+                            {bypassTarget.active && (
+                                <span style={{ display: "block", marginTop: 6, color: COLORS.green.text, fontWeight: 600 }}>
+                                    Currently active until {formatDate(bypassTarget.until)}
+                                </span>
+                            )}
+                        </p>
+
+                        <div style={{ marginBottom: 12 }}>
+                            <label style={{ display: "block", fontSize: 11.5, fontWeight: 600, color: "#4b5563", marginBottom: 4 }}>
+                                Bypass Duration
+                            </label>
+                            <select
+                                value={bypassDurationHours}
+                                onChange={(e) => setBypassDurationHours(Number(e.target.value))}
+                                style={{ ...selectStyle, width: "100%" }}
+                            >
+                                <option value={12}>12 Hours (Today&apos;s shift)</option>
+                                <option value={24}>24 Hours (1 Day)</option>
+                                <option value={72}>3 Days</option>
+                                <option value={168}>7 Days</option>
+                            </select>
+                        </div>
+
+                        <div style={{ marginBottom: 18 }}>
+                            <label style={{ display: "block", fontSize: 11.5, fontWeight: 600, color: "#4b5563", marginBottom: 4 }}>
+                                Reason
+                            </label>
+                            <input
+                                type="text"
+                                value={bypassReason}
+                                onChange={(e) => setBypassReason(e.target.value)}
+                                placeholder="e.g. Front camera issue / lighting exception"
+                                style={{ ...inputStyle, width: "100%" }}
+                            />
+                        </div>
+
+                        <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, flexWrap: "wrap" }}>
+                            {bypassTarget.active && (
+                                <button
+                                    type="button"
+                                    className="ds-btn-ghost"
+                                    style={{ ...btnGhost, color: COLORS.red.text, marginRight: "auto" }}
+                                    onClick={() => handleSaveBypass(false)}
+                                    disabled={Boolean(bypassingId)}
+                                >
+                                    Revoke Bypass
+                                </button>
+                            )}
+                            <button
+                                type="button"
+                                className="ds-btn-ghost"
+                                style={btnGhost}
+                                onClick={() => setBypassTarget(null)}
+                                disabled={Boolean(bypassingId)}
+                            >
+                                Cancel
+                            </button>
+                            <button
+                                type="button"
+                                className="ds-btn-primary"
+                                style={{ ...btnPrimary, display: "flex", alignItems: "center", gap: 6 }}
+                                onClick={() => handleSaveBypass(true)}
+                                disabled={Boolean(bypassingId)}
+                            >
+                                {bypassingId ? <Spinner size={13} /> : <MapPin size={13} />}
+                                <span>{bypassingId ? "Saving..." : bypassTarget.active ? "Extend Bypass" : "Enable Bypass"}</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {/* ---------- Modal 1: Reset & Permit Re-enrollment ---------- */}
             {confirmResetTarget && (

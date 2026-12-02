@@ -776,7 +776,9 @@ const AllDayAttendance = () => {
                                 size={10}
                                 color="#9ca3af"
                               />
-                              {record.checkIn?.verificationMethod || "—"}
+                              {record.checkIn?.verificationMethod === "REGULARIZED"
+                                ? "Regularized"
+                                : record.checkIn?.verificationMethod || "—"}
                             </span>
                           </td>
 
@@ -823,7 +825,25 @@ const AllDayAttendance = () => {
                                   GPS Bypassed
                                 </Badge>
                               )}
-                              {!record.missedCheckout && !record.checkIn?.isGpsBypassed && (
+                              {(record.checkIn?.isFallbackPunch || record.checkOut?.isFallbackPunch) && (
+                                <Badge
+                                  tone="amber"
+                                  title={record.checkIn?.fallbackReason || record.checkOut?.fallbackReason || "Location-only face fallback"}
+                                >
+                                  <Icon d={Icons.location} size={10} color={COLORS.amber.text} />
+                                  Face Fallback
+                                </Badge>
+                              )}
+                              {record.regularization?.isRegularized && (
+                                <Badge
+                                  tone="blue"
+                                  title={record.regularization.reason || "HR-approved regularization"}
+                                >
+                                  <Icon d={Icons.check} size={10} color={COLORS.blue.text} />
+                                  Regularized
+                                </Badge>
+                              )}
+                              {!record.missedCheckout && !record.checkIn?.isGpsBypassed && !record.checkIn?.isFallbackPunch && !record.checkOut?.isFallbackPunch && !record.regularization?.isRegularized && (
                                 <span style={{ fontSize: 11.5, color: "#9ca3af" }}>—</span>
                               )}
                             </div>
