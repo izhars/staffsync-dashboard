@@ -309,6 +309,25 @@ const ICONS = {
       <path d="M13 5v2M13 11v2M13 17v2" />
     </>
   ),
+  recruitment: (
+    <>
+      <rect x="2" y="7" width="20" height="14" rx="2" />
+      <path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2" />
+      <path d="M12 12v4M10 14h4" />
+    </>
+  ),
+  diagnostics: (
+    <>
+      <path d="M3 12h4l3-7 4 14 3-7h4" />
+      <circle cx="12" cy="12" r="9" opacity="0.25" />
+    </>
+  ),
+  regularization: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <polyline points="12 7 12 12 15 14" />
+    </>
+  ),
 };
 
 const PLATFORM_MENU_ITEMS = [
@@ -321,13 +340,16 @@ const PLATFORM_MENU_ITEMS = [
   { path: '/platform/usage-analytics', label: 'Usage Telemetry', icon: 'geo', description: 'Monitor active sessions, storage consumption, and feature adoption', roles: ['platform_superadmin', 'platform_admin'], category: 'SaaS Control Plane' },
   { path: '/platform/support-audit', label: 'Support & Audit Logs', icon: 'policy', description: 'Customer support tickets and platform administrator audit trails', roles: ['platform_superadmin', 'platform_admin'], category: 'SaaS Control Plane' },
   { path: '/platform/apk-management', label: 'APK Management', icon: 'apk', description: 'Upload and publish Android app updates', roles: ['platform_superadmin', 'platform_admin'], category: 'Developer Tools' },
+  { path: '/platform/diagnostics', label: 'Developer Diagnostics', icon: 'diagnostics', description: 'API health, database telemetry, and request tester', roles: ['platform_superadmin', 'platform_admin'], category: 'Developer Tools' },
 ];
 
 const MENU_ITEMS = [
   // ── Overview ──
   { path: '/admin/dashboard', label: 'Dashboard', icon: 'dashboard', description: 'Key metrics and performance overview', roles: ['platform_admin', 'superadmin', 'hr_admin', 'finance', 'manager', 'team_lead', 'employee'], category: 'Overview' },
   { path: '/admin/token', label: 'Token Management', icon: 'token', description: 'Issue and revoke API tokens and access keys', roles: ['superadmin', 'hr_admin'], category: 'Overview' },
+  { path: '/admin/diagnostics', label: 'Developer Diagnostics', icon: 'diagnostics', description: 'API health, database telemetry, and request tester', roles: ['superadmin'], category: 'Developer Tools' },
   { path: '/admin/attendance-report', label: 'Reports & Analytics', icon: 'reports', description: 'Attendance trends and analytical reports', roles: ['superadmin', 'hr_admin', 'finance', 'manager', 'team_lead'], category: 'Overview' },
+  { path: '/admin/recruitment', label: 'Recruitment & ATS', icon: 'recruitment', description: 'Job openings, candidate pipeline, interviews, and hiring', roles: ['superadmin', 'hr_admin', 'manager', 'team_lead', 'employee'], category: 'Overview' },
   { path: '/admin/onboarding', label: 'Onboarding', icon: 'sparkles', description: 'Guided setup checklist for new team members', roles: ['superadmin', 'hr_admin'], category: 'Overview' },
   // ── Organization ──
   { path: '/admin/policies', label: 'Company Policies', icon: 'policy', description: 'Company policies, guidelines, versioning, and compliance acknowledgements', roles: ['superadmin', 'hr_admin', 'finance', 'manager', 'team_lead', 'employee'], category: 'Organization' },
@@ -344,6 +366,7 @@ const MENU_ITEMS = [
   { path: '/admin/attendence-today', label: "Today's Attendance", icon: 'today', description: "View today's live attendance status", roles: ['superadmin', 'hr_admin', 'manager', 'team_lead', 'employee'], category: 'Attendance' },
   { path: '/admin/attendence-all', label: 'All Attendance', icon: 'allAtt', description: 'Browse historical attendance records', roles: ['superadmin', 'hr_admin', 'manager', 'team_lead'], category: 'Attendance' },
   { path: '/admin/leaves', label: 'Leave Management', icon: 'leave', description: 'Review and approve leave requests', roles: ['superadmin', 'hr_admin', 'manager', 'team_lead', 'employee'], category: 'Attendance' },
+  { path: '/admin/regularization', label: 'Regularization', icon: 'regularization', description: 'Missed punch-out & attendance correction requests', roles: ['superadmin', 'hr_admin', 'manager', 'team_lead', 'employee'], category: 'Attendance' },
   { path: '/admin/combooff', label: 'Combo Review', icon: 'combo', description: 'Review and approve combo-off requests', roles: ['superadmin', 'hr_admin', 'manager', 'team_lead'], category: 'Attendance' },
   { path: '/admin/shifts', label: 'Shift Management', icon: 'shift', description: 'Create, manage, and assign employee shifts', roles: ['superadmin', 'hr_admin', 'manager'], category: 'Attendance' },
   // ── Calendar ──

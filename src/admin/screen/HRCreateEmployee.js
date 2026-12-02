@@ -59,7 +59,8 @@ const SECTIONS = [
   "Address",
   "Emergency contact",
   "Bank details",
-  "Government IDs",
+  "Government & Statutory IDs",
+  "Education & Experience",
 ];
 
 // ── Statutory salary constants (India) ──────────────────────────────────────
@@ -91,6 +92,10 @@ const HRCreateEmployee = () => {
     employmentType: "full-time",
     reportingManager: "NA",
     weekendType: "sunday",
+    workMode: "on-site",
+    workLocation: "",
+    probationPeriodMonths: 6,
+    noticePeriodDays: 30,
 
     // ── Salary (matches backend User.salary subdoc) ──
     salary: {
@@ -109,10 +114,14 @@ const HRCreateEmployee = () => {
     spouseDetails: { name: "", email: "", phone: "" },
     address: { street: "", city: "", state: "", country: "India", postalCode: "" },
     emergencyContact: { name: "", relation: "", phone: "" },
-    bankDetails: { bankName: "", accountNumber: "", ifscCode: "" },
+    bankDetails: { bankName: "", accountNumber: "", ifscCode: "", accountHolderName: "", branchName: "" },
     panNumber: "",
+    aadhaarNumber: "",
     pfNumber: "",
     uanNumber: "",
+    esicNumber: "",
+    highestQualification: "",
+    totalExperienceYears: "",
     bloodGroup: "",
   });
 
@@ -321,6 +330,10 @@ const HRCreateEmployee = () => {
       return "Employee ID must be alphanumeric e.g., SCAIPLE001";
     }
 
+    if (form.aadhaarNumber && !/^\d{12}$/.test(form.aadhaarNumber.trim())) {
+      return "Aadhaar number must be exactly 12 digits";
+    }
+
     // Salary sanity — basic required for non-admin roles
     if (roleCarriesEmployeeData) {
       const basic = parseFloat(form.salary.basic);
@@ -364,6 +377,14 @@ const HRCreateEmployee = () => {
         reportingManager: form.reportingManager || "NA",
         shift: form.shift || null,
         salary: salaryPayload,
+        probationPeriodMonths: Number(form.probationPeriodMonths) >= 0 ? Number(form.probationPeriodMonths) : 6,
+        noticePeriodDays: Number(form.noticePeriodDays) || 30,
+        totalExperienceYears: form.totalExperienceYears !== "" ? Number(form.totalExperienceYears) : 0,
+        aadhaarNumber: form.aadhaarNumber ? form.aadhaarNumber.trim() : undefined,
+        esicNumber: form.esicNumber ? form.esicNumber.trim() : undefined,
+        workMode: form.workMode || "on-site",
+        workLocation: form.workLocation ? form.workLocation.trim() : undefined,
+        highestQualification: form.highestQualification ? form.highestQualification.trim() : undefined,
       };
 
       const response = await AuthApi.registerEmployee(payload);
@@ -388,6 +409,8 @@ const HRCreateEmployee = () => {
       shift: "",
       dateOfJoining: "", employmentType: "full-time",
       reportingManager: "NA", weekendType: "sunday",
+      workMode: "on-site", workLocation: "",
+      probationPeriodMonths: 6, noticePeriodDays: 30,
       salary: {
         basic: "",
         hra: "",
@@ -399,8 +422,10 @@ const HRCreateEmployee = () => {
       marriageAnniversary: "", spouseDetails: { name: "", email: "", phone: "" },
       address: { street: "", city: "", state: "", country: "India", postalCode: "" },
       emergencyContact: { name: "", relation: "", phone: "" },
-      bankDetails: { bankName: "", accountNumber: "", ifscCode: "" },
-      panNumber: "", pfNumber: "", uanNumber: "", bloodGroup: "",
+      bankDetails: { bankName: "", accountNumber: "", ifscCode: "", accountHolderName: "", branchName: "" },
+      panNumber: "", aadhaarNumber: "", pfNumber: "", uanNumber: "", esicNumber: "",
+      highestQualification: "", totalExperienceYears: "",
+      bloodGroup: "",
     });
     setError(null);
     setSuccess(null);
@@ -836,6 +861,63 @@ const HRCreateEmployee = () => {
                 </div>
               </div>
 
+              <div style={grid(2)}>
+                <div style={field}>
+                  <label style={label}>Work Mode</label>
+                  <select
+                    style={inputStyle} name="workMode"
+                    value={form.workMode} onChange={handleChange}
+                    disabled={formSubmitting}
+                  >
+                    <option value="on-site">On-site</option>
+                    <option value="remote">Remote</option>
+                    <option value="hybrid">Hybrid</option>
+                  </select>
+                  <small style={help}>Primary work arrangement</small>
+                </div>
+                <div style={field}>
+                  <label style={label}>Work Location</label>
+                  <input
+                    style={inputStyle} type="text" name="workLocation"
+                    value={form.workLocation} onChange={handleChange}
+                    placeholder="E.g. Pune HQ / Desk 4B" disabled={formSubmitting}
+                  />
+                  <small style={help}>Office branch or physical location</small>
+                </div>
+              </div>
+
+              <div style={grid(2)}>
+                <div style={field}>
+                  <label style={label}>Probation Period</label>
+                  <select
+                    style={inputStyle} name="probationPeriodMonths"
+                    value={form.probationPeriodMonths} onChange={handleChange}
+                    disabled={formSubmitting}
+                  >
+                    <option value={0}>No Probation (Confirmed)</option>
+                    <option value={1}>1 Month</option>
+                    <option value={3}>3 Months</option>
+                    <option value={6}>6 Months (Standard)</option>
+                    <option value={12}>12 Months</option>
+                  </select>
+                  <small style={help}>Duration before confirmation</small>
+                </div>
+                <div style={field}>
+                  <label style={label}>Notice Period</label>
+                  <select
+                    style={inputStyle} name="noticePeriodDays"
+                    value={form.noticePeriodDays} onChange={handleChange}
+                    disabled={formSubmitting}
+                  >
+                    <option value={15}>15 Days</option>
+                    <option value={30}>30 Days (Standard)</option>
+                    <option value={60}>60 Days</option>
+                    <option value={90}>90 Days</option>
+                  </select>
+                  <small style={help}>Contractual notice period</small>
+                </div>
+              </div>
+
               {roleCarriesEmployeeData && (
                 <div style={grid(1)}>
                   <div style={field}>
@@ -1083,23 +1165,81 @@ const HRCreateEmployee = () => {
                   <input style={inputStyle} type="text" name="bankDetails.ifscCode" value={form.bankDetails.ifscCode} onChange={handleChange} placeholder="IFSC code" disabled={formSubmitting} />
                 </div>
               </div>
+              <div style={{ ...grid(2), marginTop: 12 }}>
+                <div style={field}>
+                  <label style={label}>Account Holder Name</label>
+                  <input style={inputStyle} type="text" name="bankDetails.accountHolderName" value={form.bankDetails.accountHolderName} onChange={handleChange} placeholder="Name as per bank records" disabled={formSubmitting} />
+                </div>
+                <div style={field}>
+                  <label style={label}>Branch Name</label>
+                  <input style={inputStyle} type="text" name="bankDetails.branchName" value={form.bankDetails.branchName} onChange={handleChange} placeholder="Branch name / City" disabled={formSubmitting} />
+                </div>
+              </div>
             </div>
 
-            {/* ── 08 · Government IDs ── */}
+            {/* ── 08 · Government & Statutory IDs ── */}
             <div style={sectionWrap()}>
               <SectionHead index={7} title={SECTIONS[7]} />
               <div style={grid(3)}>
                 <div style={field}>
-                  <label style={label}>PAN Number</label>
-                  <input style={inputStyle} type="text" name="panNumber" value={form.panNumber} onChange={handleChange} placeholder="ABCDE1234F" maxLength="10" disabled={formSubmitting} />
+                  <label style={label}>Aadhaar Number</label>
+                  <input style={inputStyle} type="text" name="aadhaarNumber" value={form.aadhaarNumber} onChange={handleChange} placeholder="12-digit Aadhaar" maxLength="12" disabled={formSubmitting} />
+                  <small style={help}>12-digit UIDAI number</small>
                 </div>
                 <div style={field}>
-                  <label style={label}>PF Number</label>
-                  <input style={inputStyle} type="text" name="pfNumber" value={form.pfNumber} onChange={handleChange} placeholder="PF number" disabled={formSubmitting} />
+                  <label style={label}>PAN Number</label>
+                  <input style={inputStyle} type="text" name="panNumber" value={form.panNumber} onChange={handleChange} placeholder="ABCDE1234F" maxLength="10" disabled={formSubmitting} />
+                  <small style={help}>10-digit PAN</small>
                 </div>
                 <div style={field}>
                   <label style={label}>UAN Number</label>
                   <input style={inputStyle} type="text" name="uanNumber" value={form.uanNumber} onChange={handleChange} placeholder="UAN number" disabled={formSubmitting} />
+                  <small style={help}>Universal Account Number</small>
+                </div>
+              </div>
+              <div style={{ ...grid(2), marginTop: 12 }}>
+                <div style={field}>
+                  <label style={label}>PF Number</label>
+                  <input style={inputStyle} type="text" name="pfNumber" value={form.pfNumber} onChange={handleChange} placeholder="PF Member ID" disabled={formSubmitting} />
+                </div>
+                <div style={field}>
+                  <label style={label}>ESIC Number</label>
+                  <input style={inputStyle} type="text" name="esicNumber" value={form.esicNumber} onChange={handleChange} placeholder="17-digit ESIC / IP number" disabled={formSubmitting} />
+                </div>
+              </div>
+            </div>
+
+            {/* ── 09 · Education & Experience ── */}
+            <div style={sectionWrap()}>
+              <SectionHead index={8} title={SECTIONS[8]} />
+              <div style={grid(2)}>
+                <div style={field}>
+                  <label style={label}>Highest Qualification</label>
+                  <input
+                    style={inputStyle}
+                    type="text"
+                    name="highestQualification"
+                    value={form.highestQualification}
+                    onChange={handleChange}
+                    placeholder="E.g. B.Tech / B.E, MCA, MBA"
+                    disabled={formSubmitting}
+                  />
+                  <small style={help}>Highest completed degree or qualification</small>
+                </div>
+                <div style={field}>
+                  <label style={label}>Total Experience (Years)</label>
+                  <input
+                    style={inputStyle}
+                    type="number"
+                    name="totalExperienceYears"
+                    value={form.totalExperienceYears}
+                    onChange={handleChange}
+                    placeholder="E.g. 2.5"
+                    step="0.5"
+                    min="0"
+                    disabled={formSubmitting}
+                  />
+                  <small style={help}>Relevant previous experience in years</small>
                 </div>
               </div>
             </div>

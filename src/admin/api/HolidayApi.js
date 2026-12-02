@@ -279,11 +279,15 @@ class HolidayApi extends ApiBase {
         ? `${this.endpoint}/export?${queryParams.toString()}`
         : `${this.endpoint}/export`;
 
+      const orgCode = localStorage.getItem("organizationCode");
+      const headers = {
+        'Authorization': `Bearer ${this.getAuthToken()}`,
+        ...(orgCode && { 'x-organization-code': orgCode }),
+      };
+
       const response = await fetch(url, {
         method: 'GET',
-        headers: {
-          'Authorization': `Bearer ${this.getAuthToken()}`,
-        }
+        headers
       });
 
       if (!response.ok) {

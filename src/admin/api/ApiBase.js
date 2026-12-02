@@ -24,12 +24,13 @@ class ApiBase {
 
   async fetchWithErrorHandling(url, options = {}) {
     try {
-      // 🔹 Skip token for login, register, forgot-password, reset-password
+      // 🔹 Skip token for login, register, forgot-password, reset-password, dev unlock
       const isAuthFreeRoute =
         url.includes("/login") ||
         url.includes("/register") ||
         url.includes("/forgot-password") ||
-        url.includes("/reset-password");
+        url.includes("/reset-password") ||
+        url.includes("/dev/unlock");
 
       let headers = { ...this.defaultHeaders };
       let token = null;
@@ -64,6 +65,9 @@ class ApiBase {
         }
 
         if (response.status === 401) {
+          if (isAuthFreeRoute) {
+            throw new Error(errorData.message || "Authentication failed.");
+          }
           this.clearAuth();
           throw new Error("Session expired. Please log in again.");
         }

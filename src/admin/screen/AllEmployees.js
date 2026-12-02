@@ -573,10 +573,42 @@ const EmployeeModal = ({
               <InfoItem label="Designation" value={employee.designation} />
               <InfoItem label="Role" value={employee.role} />
               <InfoItem label="Employment type" value={employee.employmentType} />
+              <InfoItem label="Work mode" value={employee.workMode ? employee.workMode.toUpperCase() : 'On-site'} />
+              {employee.workLocation && <InfoItem label="Work location" value={employee.workLocation} />}
               <InfoItem label="Date of joining" value={formatDate(employee.dateOfJoining)} />
+              <InfoItem label="Probation" value={employee.probationPeriodMonths ? `${employee.probationPeriodMonths} months` : 'Completed / None'} />
+              <InfoItem label="Notice period" value={employee.noticePeriodDays ? `${employee.noticePeriodDays} days` : '30 days'} />
+              {employee.highestQualification && <InfoItem label="Qualification" value={employee.highestQualification} />}
+              {employee.totalExperienceYears !== undefined && employee.totalExperienceYears !== null && (
+                <InfoItem label="Experience" value={`${employee.totalExperienceYears} years`} />
+              )}
               <InfoItem label="Status" value={getStatusText(employee.status)} />
             </InfoGrid>
           </InfoSection>
+
+          {(employee.panNumber || employee.aadhaarNumber || employee.uanNumber || employee.esicNumber || employee.pfNumber) && (
+            <InfoSection title="Statutory & Government IDs">
+              <InfoGrid>
+                {employee.aadhaarNumber && <InfoItem label="Aadhaar Number" value={employee.aadhaarNumber} />}
+                {employee.panNumber && <InfoItem label="PAN Number" value={employee.panNumber} />}
+                {employee.uanNumber && <InfoItem label="UAN Number" value={employee.uanNumber} />}
+                {employee.pfNumber && <InfoItem label="PF Number" value={employee.pfNumber} />}
+                {employee.esicNumber && <InfoItem label="ESIC Number" value={employee.esicNumber} />}
+              </InfoGrid>
+            </InfoSection>
+          )}
+
+          {employee.bankDetails && (employee.bankDetails.bankName || employee.bankDetails.accountNumber) && (
+            <InfoSection title="Bank details">
+              <InfoGrid>
+                {employee.bankDetails.bankName && <InfoItem label="Bank Name" value={employee.bankDetails.bankName} />}
+                {employee.bankDetails.accountNumber && <InfoItem label="Account Number" value={employee.bankDetails.accountNumber} />}
+                {employee.bankDetails.ifscCode && <InfoItem label="IFSC Code" value={employee.bankDetails.ifscCode} />}
+                {employee.bankDetails.accountHolderName && <InfoItem label="Account Holder" value={employee.bankDetails.accountHolderName} />}
+                {employee.bankDetails.branchName && <InfoItem label="Branch" value={employee.bankDetails.branchName} />}
+              </InfoGrid>
+            </InfoSection>
+          )}
 
           {/* ─── NEW: Reporting manager section ─── */}
           <InfoSection title="Reporting manager">

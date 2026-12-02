@@ -2,6 +2,7 @@
 import React, { createContext, useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { AuthApi } from "../api";
+import DevDiagnosticsApi from "../api/DevDiagnosticsApi";
 import LoadingSpinner from "../component/LoadingSpinner";
 
 export const AdminContext = createContext();
@@ -149,12 +150,12 @@ export const AdminProvider = ({ children }) => {
 
   // ── Login ───────────────────────────────────────────────────
   const handleLogin = useCallback(
-    async (email, password, organizationCode) => {
+    async (identifier, password, organizationCode) => {
       setLoading(true);
       setError("");
 
       try {
-        const loginPayload = { email, password };
+        const loginPayload = { identifier: String(identifier || "").trim(), password };
         if (organizationCode && organizationCode.trim()) {
           loginPayload.organizationCode = organizationCode.trim().toUpperCase();
         }
@@ -235,6 +236,39 @@ export const AdminProvider = ({ children }) => {
     }
   }, []);
 
+  // ── Developer Diagnostics Single-Password Unlock ────────────
+  const handleUnlockDiagnostics = useCallback(
+    async (password) => {
+      try {
+        const res = await DevDiagnosticsApi.unlockWithPassword(password);
+        const data = res?.data?.token ? res.data : res;
+        if (!data?.token || !data?.user) {
+          return { success: false, message: "Invalid diagnostics unlock response" };
+        }
+        const userRole = normalizeRole(data.user.role);
+        const normalizedUser = { ...data.user, role: userRole };
+
+        localStorage.removeItem("organization");
+        localStorage.removeItem("organizationCode");
+        localStorage.setItem("user", JSON.stringify(normalizedUser));
+        localStorage.setItem("token", data.token);
+
+        setOrganization(null);
+        setAdmin(normalizedUser);
+        setError("");
+
+        navigate(data.redirectPath || "/platform/diagnostics", { replace: true });
+        return { success: true };
+      } catch (err) {
+        return {
+          success: false,
+          message: getErrorMessage(err, "Invalid developer password"),
+        };
+      }
+    },
+    [navigate]
+  );
+
   // ── Logout ──────────────────────────────────────────────────
   const handleLogout = useCallback(() => {
     setAdmin(null);
@@ -259,6 +293,7 @@ export const AdminProvider = ({ children }) => {
         logout: handleLogout,
         forgotPassword: handleForgotPassword,
         resetPassword: handleResetPassword,
+        unlockDiagnostics: handleUnlockDiagnostics,
       }}
     >
       {booting ? <LoadingSpinner /> : children}

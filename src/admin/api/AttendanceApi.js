@@ -36,6 +36,22 @@ class AttendanceApi extends ApiBase {
     });
   }
 
+  async getMyAttendance(params = {}) {
+    try {
+      const cleanParams = Object.fromEntries(
+        Object.entries(params).filter(
+          ([, value]) => value !== undefined && value !== null && value !== ""
+        )
+      );
+      const qs = new URLSearchParams(cleanParams).toString();
+      const url = `${this.endpoint}/my-attendance${qs ? `?${qs}` : ""}`;
+      return await this.fetchWithErrorHandling(url, { method: "GET" });
+    } catch (error) {
+      console.error("❌ [getMyAttendance] Error:", error);
+      return { success: false, message: error.message, attendance: [] };
+    }
+  }
+
   async getAttendanceRecords(employeeId, params = {}) {
     try {
       const queryParams = new URLSearchParams();

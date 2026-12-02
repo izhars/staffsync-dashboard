@@ -114,6 +114,7 @@ const HolidayScreen = () => {
   const [openImportModal, setOpenImportModal] = useState(false);
   const [importFile, setImportFile] = useState(null);
   const [importLoading, setImportLoading] = useState(false);
+  const [exportLoading, setExportLoading] = useState(false);
 
   // Image state
   const [imageFile, setImageFile] = useState(null);
@@ -404,23 +405,75 @@ const HolidayScreen = () => {
     setFilters(prev => ({ ...prev, page: newPage }));
   };
 
+  const handleDownloadTemplate = () => {
+    const csvContent =
+      'name,date,type,category,maxAllowed,description,applicableTo,imageUrl\r\n' +
+      '"New Year\'s Day","2026-01-01","National","Mandatory",,"New Year Celebration","all",""\r\n' +
+      '"Republic Day","2026-01-26","National","Mandatory",,"National holiday","all",""\r\n' +
+      '"Holi","2026-03-04","Festival","Mandatory",,"Festival of Colors","all",""\r\n' +
+      '"Independence Day","2026-08-15","National","Mandatory",,"National Holiday","all",""\r\n' +
+      '"Onam","2026-08-26","Regional","Restricted",2,"Optional regional festival","all",""\r\n' +
+      '"Diwali","2026-11-08","Festival","Mandatory",,"Festival of Lights","all",""\r\n' +
+      '"Christmas","2026-12-25","Religious","Mandatory",,"Christmas Celebration","all",""\r\n';
+
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', 'holidays_template.csv');
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleExport = async () => {
+    setExportLoading(true);
+    try {
+      const res = await holidayApi.exportHolidays({ year: filters.year || new Date().getFullYear(), format: 'csv' });
+      if (res && res.success !== false) {
+        enqueueSnackbar('Holidays exported successfully', { variant: 'success' });
+      } else {
+        enqueueSnackbar(res?.message || 'Export failed', { variant: 'error' });
+      }
+    } catch (err) {
+      enqueueSnackbar(err.message || 'Export failed', { variant: 'error' });
+    } finally {
+      setExportLoading(false);
+    }
+  };
+
   const handleImport = async () => {
+    if (!importFile) {
+      enqueueSnackbar('Please select a CSV, Excel, or JSON file to import', { variant: 'warning' });
+      return;
+    }
+
     setImportLoading(true);
     try {
       const response = await holidayApi.bulkImportHolidays(importFile);
-      if (response.success) {
+      const resData = response?.data || response;
+      const importedCount = resData?.imported ?? 0;
+      const errorCount = resData?.errors ?? (resData?.failed?.length ?? 0);
+      const failedList = resData?.failed || [];
+
+      if (importedCount > 0) {
         enqueueSnackbar(
-          `Successfully imported ${response.imported} holidays${response.errors > 0 ? ` with ${response.errors} errors` : ''}`,
-          { variant: 'success' }
+          `Successfully imported ${importedCount} holiday${importedCount === 1 ? '' : 's'}${errorCount > 0 ? ` (${errorCount} skipped/failed)` : ''}`,
+          { variant: errorCount > 0 ? 'warning' : 'success' }
         );
         fetchHolidays();
         setOpenImportModal(false);
         setImportFile(null);
       } else {
-        enqueueSnackbar(response.message || 'Import failed', { variant: 'error' });
+        const errorMsg = failedList.length > 0
+          ? failedList.slice(0, 3).join('; ')
+          : (resData?.message || response?.message || 'Import failed. No holidays were imported.');
+        enqueueSnackbar(errorMsg, { variant: 'error' });
       }
     } catch (error) {
-      enqueueSnackbar(error.message, { variant: 'error' });
+      console.error('Import error:', error);
+      enqueueSnackbar(error.message || 'Failed to import holidays', { variant: 'error' });
     } finally {
       setImportLoading(false);
     }
@@ -551,6 +604,9 @@ const HolidayScreen = () => {
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button className="ds-btn-ghost" style={btnGhost} onClick={() => setOpenImportModal(true)}>
                 <Icon d={Icons.upload} size={12} /> Import holidays
+              </button>
+              <button className="ds-btn-ghost" style={btnGhost} onClick={handleExport} disabled={exportLoading}>
+                {exportLoading ? <Spinner size={12} /> : <Icon d={Icons.download} size={12} />} Export holidays
               </button>
               <button className="ds-btn-ghost" style={btnGhost} onClick={resetFilters}>
                 <Icon d={Icons.refresh} size={12} /> Reset filters
@@ -764,9 +820,12 @@ const HolidayScreen = () => {
                             />
                             {holiday.category || 'Mandatory'}
                           </Badge>
-                          {holiday.category === 'Restricted' && holiday.maxAllowed && (
-                            <div style={{ fontSize: 10.5, color: '#9ca3af', marginTop: 4 }}>
-                              Max {holiday.maxAllowed}
+                          {holiday.category === 'Restricted' && (
+                            <div
+                              title="Annual quota: Each employee can pick at most 2 restricted holidays per calendar year (no carry forward)"
+                              style={{ fontSize: 10.5, color: '#64748b', marginTop: 3, fontWeight: 500 }}
+                            >
+                              Quota: {holiday.maxAllowed || 2}/yr
                             </div>
                           )}
                         </td>
@@ -1057,7 +1116,7 @@ const HolidayScreen = () => {
                         setFormData((prev) => ({
                           ...prev,
                           category: cat,
-                          maxAllowed: cat === 'Mandatory' ? null : prev.maxAllowed,
+                          maxAllowed: cat === 'Mandatory' ? null : (prev.maxAllowed || 2),
                         }))
                       }
                       style={{
@@ -1096,26 +1155,27 @@ const HolidayScreen = () => {
 
             {formData.category === 'Restricted' && (
               <div style={{ marginBottom: 16 }}>
-                <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#9ca3af', marginBottom: 6 }}>
-                  Max allowed per employee
+                <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#4b5563', marginBottom: 6 }}>
+                  Restricted holiday annual quota (max allowed)
                 </label>
                 <input
                   type="number"
                   min={1}
+                  max={10}
                   style={inputStyle}
-                  value={formData.maxAllowed ?? ''}
+                  value={formData.maxAllowed ?? 2}
                   onChange={(e) => {
                     const raw = e.target.value;
                     const v = raw === '' ? null : parseInt(raw, 10);
                     setFormData((prev) => ({
                       ...prev,
-                      maxAllowed: Number.isNaN(v) ? null : v,
+                      maxAllowed: Number.isNaN(v) ? 2 : v,
                     }));
                   }}
-                  placeholder="e.g., 2 (leave empty for unlimited)"
+                  placeholder="2"
                 />
-                <div style={{ fontSize: 11, color: '#9ca3af', marginTop: 6 }}>
-                  How many restricted holidays an employee may take from the full list.
+                <div style={{ fontSize: 11, color: '#6b7280', marginTop: 6, lineHeight: 1.5 }}>
+                  ℹ️ Policy: An employee can take only <strong>two restricted holidays</strong> per calendar year. Unused quota does not carry forward to the next year.
                 </div>
               </div>
             )}
@@ -1243,20 +1303,78 @@ const HolidayScreen = () => {
                   <Icon d={Icons.upload} size={22} color={COLORS.blue.text} />
                 </IconChip>
               </div>
-              <div style={{ fontSize: 14, fontWeight: 600, color: '#1a1d29' }}>Upload holiday CSV file</div>
+              <div style={{ fontSize: 14, fontWeight: 600, color: '#1a1d29' }}>Upload holiday file (CSV, Excel, JSON)</div>
+              <div style={{ fontSize: 12, color: '#6b7280', marginTop: 4 }}>
+                Quickly import multiple holidays in bulk for your organization
+              </div>
             </div>
 
-            <input
-              type="file"
-              accept=".csv,.json"
-              onChange={(e) => setImportFile(e.target.files[0])}
-              style={{
-                width: '100%', padding: 12,
-                border: `1px dashed ${COLORS.blue.border}`,
-                borderRadius: 8, marginBottom: 16,
-                fontFamily: font, fontSize: 13, background: COLORS.blue.bg,
-              }}
-            />
+            <div style={{
+              display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+              padding: '10px 14px', background: '#f8fafc',
+              border: '1px solid #e2e8f0', borderRadius: 8, marginBottom: 14,
+            }}>
+              <div style={{ fontSize: 12, color: '#475569' }}>
+                Need the correct format? <strong>Download the starter template</strong>
+              </div>
+              <button
+                type="button"
+                className="ds-btn-ghost"
+                style={{ ...btnGhost, fontSize: 11.5, padding: '4px 10px', background: '#fff', border: '1px solid #cbd5e1' }}
+                onClick={handleDownloadTemplate}
+              >
+                <Icon d={Icons.download} size={12} color={PRIMARY} /> Download CSV Template
+              </button>
+            </div>
+
+            <div style={{
+              border: `1.5px dashed ${importFile ? (COLORS.green?.border || '#A8E3D0') : COLORS.blue.border}`,
+              background: importFile ? (COLORS.green?.bg || '#E1F5EE') : COLORS.blue.bg,
+              borderRadius: 8, padding: 16, textAlign: 'center', marginBottom: 16,
+              transition: 'all 0.2s ease',
+            }}>
+              <input
+                type="file"
+                id="bulk-holiday-file-input"
+                accept=".csv,.json,.xlsx,.xls,text/csv,application/json,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel"
+                onChange={(e) => setImportFile(e.target.files[0] || null)}
+                style={{ display: 'none' }}
+              />
+              {importFile ? (
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <div style={{ textAlign: 'left' }}>
+                    <div style={{ fontSize: 13, fontWeight: 600, color: COLORS.green?.text || '#0F6E56' }}>
+                      ✓ {importFile.name}
+                    </div>
+                    <div style={{ fontSize: 11, color: '#64748b' }}>
+                      {(importFile.size / 1024).toFixed(1)} KB · Ready to import
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setImportFile(null)}
+                    style={{
+                      background: 'transparent', border: 'none', color: '#ef4444',
+                      cursor: 'pointer', fontSize: 12, fontWeight: 600, padding: '4px 8px'
+                    }}
+                  >
+                    Change
+                  </button>
+                </div>
+              ) : (
+                <label
+                  htmlFor="bulk-holiday-file-input"
+                  style={{ cursor: 'pointer', display: 'block', width: '100%' }}
+                >
+                  <div style={{ fontSize: 13, fontWeight: 600, color: COLORS.blue.text, marginBottom: 4 }}>
+                    Choose CSV, Excel (.xlsx/.xls) or JSON file
+                  </div>
+                  <div style={{ fontSize: 11.5, color: '#64748b' }}>
+                    Click here to browse files from your computer
+                  </div>
+                </label>
+              )}
+            </div>
 
             <div style={{
               padding: 14, background: COLORS.blue.bg,
@@ -1264,13 +1382,15 @@ const HolidayScreen = () => {
               borderRadius: 8, marginBottom: 14,
             }}>
               <div style={{ fontSize: 12, fontWeight: 600, color: COLORS.blue.text, marginBottom: 6 }}>
-                CSV format requirements:
+                Format requirements & guidelines:
               </div>
               <div style={{ fontSize: 11.5, color: COLORS.blue.text, lineHeight: 1.7 }}>
-                Required: <strong>name, date (YYYY-MM-DD), type</strong><br />
-                Optional: <strong>category, maxAllowed, description, imageUrl</strong><br />
-                Types: {HOLIDAY_TYPES.join(', ')}<br />
-                Categories: {HOLIDAY_CATEGORIES.join(', ')}
+                Required columns: <strong>name, date</strong><br />
+                Supported dates: <strong>YYYY-MM-DD</strong> or <strong>DD-MM-YYYY</strong> (e.g. 2026-08-15 or 15-08-2026)<br />
+                Optional columns: <strong>type, category, maxAllowed, description, applicableTo, imageUrl</strong><br />
+                Allowed Types: {HOLIDAY_TYPES.join(', ')}<br />
+                Allowed Categories: {HOLIDAY_CATEGORIES.join(', ')}<br />
+                Restricted Policy: <strong>Max 2 per employee / year</strong> (no carry-forward)
               </div>
             </div>
 
@@ -1279,12 +1399,12 @@ const HolidayScreen = () => {
               border: '0.5px solid #f3f4f6', borderRadius: 8,
             }}>
               <div style={{ fontSize: 10.5, fontWeight: 600, color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 6 }}>
-                Example
+                Sample CSV Content
               </div>
               <pre style={{ margin: 0, fontSize: 11, fontFamily: mono, color: '#374151', lineHeight: 1.6, overflowX: 'auto' }}>
-                {`name,date,type,category,maxAllowed,description,imageUrl
-"Republic Day","2026-01-26","National","Mandatory",,"National holiday","https://example.com/republic.jpg"
-"Onam","2026-08-26","Regional","Restricted",2,"Optional regional festival","https://example.com/onam.jpg"`}
+                {`name,date,type,category,maxAllowed,description,applicableTo,imageUrl
+"Republic Day","2026-01-26","National","Mandatory",,"National holiday","all",""
+"Onam","2026-08-26","Regional","Restricted",2,"Optional regional festival","all",""`}
               </pre>
             </div>
           </div>

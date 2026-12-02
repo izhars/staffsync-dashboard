@@ -48,6 +48,13 @@ const AlertIcon = ({ size = 16, color = COLORS.red.text }) => (
   </svg>
 );
 
+const DevTerminalIcon = ({ size = 15, color = PRIMARY }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+    <polyline points="4 17 10 11 4 5" />
+    <line x1="12" y1="19" x2="20" y2="19" />
+  </svg>
+);
+
 const InputField = ({ label, type = "text", value, onChange, disabled, placeholder }) => {
   const [focused, setFocused] = useState(false);
 
@@ -91,31 +98,64 @@ const InputField = ({ label, type = "text", value, onChange, disabled, placehold
 };
 
 const Login = () => {
-  const [email, setEmail] = useState(() => localStorage.getItem("lastLoginEmail") || "");
+  const [identifier, setIdentifier] = useState(
+    () => localStorage.getItem("lastLoginIdentifier") || localStorage.getItem("lastLoginEmail") || ""
+  );
   const [password, setPassword] = useState("");
   const [organizationCode, setOrganizationCode] = useState(() => localStorage.getItem("organizationCode") || "");
-  const { login, error: contextError, loading } = useContext(AdminContext);
+  const { login, unlockDiagnostics, error: contextError, loading } = useContext(AdminContext);
   const [localError, setLocalError] = useState("");
+  const [showDevModal, setShowDevModal] = useState(false);
+  const [devPassword, setDevPassword] = useState("");
+  const [devError, setDevError] = useState("");
+  const [devLoading, setDevLoading] = useState(false);
 
   const navigate = useNavigate();
+
+  const openDevModal = () => {
+    setDevPassword("");
+    setDevError("");
+    setShowDevModal(true);
+  };
+
+  const closeDevModal = () => {
+    if (devLoading) return;
+    setShowDevModal(false);
+    setDevPassword("");
+    setDevError("");
+  };
+
+  const handleDevUnlock = async (e) => {
+    e.preventDefault();
+    setDevError("");
+    if (!devPassword.trim()) {
+      setDevError("Please enter the developer diagnostics password.");
+      return;
+    }
+    setDevLoading(true);
+    const res = await unlockDiagnostics(devPassword);
+    setDevLoading(false);
+    if (!res?.success) {
+      setDevError(res?.message || "Invalid developer password");
+    } else {
+      setShowDevModal(false);
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLocalError("");
 
-    if (!email || !password) {
-      setLocalError("Please enter both email and password.");
+    const trimmedId = identifier.trim();
+    if (!trimmedId || !password) {
+      setLocalError("Please enter your Email / Employee ID and password.");
       return;
     }
 
-    if (email) localStorage.setItem("lastLoginEmail", email);
+    localStorage.setItem("lastLoginIdentifier", trimmedId);
     if (organizationCode) localStorage.setItem("organizationCode", organizationCode.trim().toUpperCase());
 
-    const success = await login(email, password, organizationCode);
-    if (!success) {
-      // Prefer server message from context, fallback to generic
-      setLocalError(contextError || "Invalid credentials or not an admin");
-    }
+    await login(trimmedId, password, organizationCode);
   };
 
   const error = localError || contextError;
@@ -169,7 +209,7 @@ const Login = () => {
                   marginBottom: 6,
                 }}
               >
-                Admin Login
+                StaffSync Login
               </h1>
 
               <p
@@ -178,10 +218,10 @@ const Login = () => {
                   color: "#6b7280",
                   fontWeight: 400,
                   lineHeight: 1.55,
-                  maxWidth: 260,
+                  maxWidth: 280,
                 }}
               >
-                Enter your credentials to access the StaffSync dashboard
+                Admins &amp; HR use Email · Employees use Employee ID
               </p>
 
               <div style={{ marginTop: 14 }}>
@@ -226,12 +266,12 @@ const Login = () => {
               />
 
               <InputField
-                label="Email address"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                label="Email (Admins / HR) or Employee ID (Employees)"
+                type="text"
+                value={identifier}
+                onChange={(e) => setIdentifier(e.target.value)}
                 disabled={loading}
-                placeholder="admin@staffsync.com"
+                placeholder="admin@staffsync.com or EMP001"
               />
 
               <InputField
@@ -314,8 +354,182 @@ const Login = () => {
                 <ResetIcon size={15} color={PRIMARY} />
                 Forgot password?
               </button>
+
+              <button
+                type="button"
+                onClick={openDevModal}
+                disabled={loading}
+                className="ds-btn-ghost"
+                style={{
+                  ...btnGhost,
+                  width: "100%",
+                  height: 38,
+                  fontSize: 12.5,
+                  marginTop: 6,
+                  borderRadius: 10,
+                  gap: 7,
+                  color: "#4b5563",
+                  border: "0.5px solid #e5e7eb",
+                  background: "#f9fafb",
+                }}
+              >
+                <DevTerminalIcon size={14} color="#4b5563" />
+                Developer Diagnostics
+                <span
+                  style={{
+                    fontSize: 10,
+                    fontWeight: 700,
+                    padding: "1px 6px",
+                    borderRadius: 999,
+                    background: COLORS.blue.bg,
+                    color: COLORS.blue.text,
+                    letterSpacing: "0.04em",
+                  }}
+                >
+                  DEV
+                </span>
+              </button>
             </form>
           </CardV2>
+
+          {showDevModal && (
+            <div
+              onClick={closeDevModal}
+              style={{
+                position: "fixed",
+                inset: 0,
+                background: "rgba(15, 23, 42, 0.55)",
+                backdropFilter: "blur(3px)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                padding: 16,
+                zIndex: 1000,
+              }}
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                style={{
+                  width: "100%",
+                  maxWidth: 380,
+                  background: "#fff",
+                  borderRadius: 16,
+                  padding: "24px 24px 20px",
+                  boxShadow: "0 20px 45px -12px rgba(0, 0, 0, 0.25)",
+                  border: "0.5px solid #e5e7eb",
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
+                  <IconChip tone="blue" size={38}>
+                    <DevTerminalIcon size={18} color={COLORS.blue.text} />
+                  </IconChip>
+                  <div>
+                    <h2 style={{ fontSize: 16, fontWeight: 600, color: "#111827", margin: 0 }}>
+                      Developer Diagnostics
+                    </h2>
+                    <p style={{ fontSize: 12, color: "#6b7280", margin: "2px 0 0" }}>
+                      Enter the backend developer password (dev mode only)
+                    </p>
+                  </div>
+                </div>
+
+                {devError && (
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "flex-start",
+                      gap: 8,
+                      padding: "10px 12px",
+                      borderRadius: 8,
+                      background: COLORS.red.bg,
+                      border: `0.5px solid ${COLORS.red.border}`,
+                      color: COLORS.red.text,
+                      fontSize: 12,
+                      fontWeight: 500,
+                      marginBottom: 14,
+                    }}
+                  >
+                    <AlertIcon size={14} color={COLORS.red.text} />
+                    <span>{devError}</span>
+                  </div>
+                )}
+
+                <form onSubmit={handleDevUnlock}>
+                  <div style={{ marginBottom: 16 }}>
+                    <label
+                      style={{
+                        display: "block",
+                        fontSize: 11,
+                        fontWeight: 600,
+                        textTransform: "uppercase",
+                        letterSpacing: "0.06em",
+                        color: "#6b7280",
+                        marginBottom: 6,
+                      }}
+                    >
+                      Developer Password
+                    </label>
+                    <input
+                      type="password"
+                      autoFocus
+                      value={devPassword}
+                      onChange={(e) => setDevPassword(e.target.value)}
+                      disabled={devLoading}
+                      placeholder="Enter DEV_DIAGNOSTICS_PASSWORD"
+                      className="ds-input"
+                      style={{
+                        ...inputStyle,
+                        height: 40,
+                        fontSize: 13.5,
+                        background: "#fff",
+                        borderColor: "#d1d5db",
+                      }}
+                    />
+                  </div>
+
+                  <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
+                    <button
+                      type="button"
+                      onClick={closeDevModal}
+                      disabled={devLoading}
+                      className="ds-btn-ghost"
+                      style={{
+                        ...btnGhost,
+                        height: 38,
+                        padding: "0 14px",
+                        borderRadius: 9,
+                        fontSize: 13,
+                      }}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={devLoading}
+                      className="ds-btn-primary"
+                      style={{
+                        ...btnPrimary,
+                        height: 38,
+                        padding: "0 16px",
+                        borderRadius: 9,
+                        fontSize: 13,
+                        gap: 6,
+                      }}
+                    >
+                      {devLoading ? (
+                        <>
+                          <Spinner size={14} color="rgba(255,255,255,0.35)" accent="#fff" />
+                          Unlocking…
+                        </>
+                      ) : (
+                        "Unlock Diagnostics"
+                      )}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          )}
 
           <p
             style={{
