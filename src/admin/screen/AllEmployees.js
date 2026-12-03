@@ -2,7 +2,6 @@
 import React, { useEffect, useState, useContext, useMemo } from 'react';
 import { AdminContext } from '../context/AdminContext';
 import { EmployeesApi, AuthApi } from '../api';
-import { useNavigate } from 'react-router-dom';
 import {
   GlobalStyles, Card, Badge, IconChip, Spinner, Skeleton,
   PAGE_BG, CARD_BG, PRIMARY, COLORS, font, mono, btnGhost, btnPrimary, inputStyle, selectStyle,
@@ -25,7 +24,6 @@ const AllEmployees = () => {
   const [actionLoading, setActionLoading] = useState(null);
   const [managers, setManagers] = useState([]);
   const [managersLoading, setManagersLoading] = useState(false);
-  const navigate = useNavigate();
 
   const fetchEmployees = async () => {
     setLoading(true);
@@ -66,10 +64,6 @@ const AllEmployees = () => {
     }
   };
 
-  const handleChatClick = (id, fullName, lastSeen) => {
-    navigate(`/admin/chat/${id}`, { state: { fullName, lastSeen } });
-  };
-
   const getEmployeeName = (employee) => {
     if (!employee) return 'N/A';
 
@@ -101,8 +95,33 @@ const AllEmployees = () => {
     try {
       const res = await AuthApi.resetDevice(employeeId);
       if (res.success) {
+        // Build the patch from what the SERVER says changed.
+        // If the API returns the updated employee, prefer that.
+        const serverEmployee = res.employee || res.data || null;
+
+        setEmployees((prev) =>
+          prev.map((emp) => {
+            if (emp._id !== employeeId) return emp;
+
+            if (serverEmployee) {
+              // Merge only the fields the server actually returned
+              return { ...emp, ...serverEmployee };
+            }
+
+            // Fallback: only clear device fields — DO NOT touch isVerified
+            // unless you know the backend clears it.
+            return { ...emp, deviceId: null, lastLoginDevice: null };
+          })
+        );
+
+        // Keep modal in sync the same way
+        setSelectedEmployee((prev) => {
+          if (!prev || prev._id !== employeeId) return prev;
+          if (serverEmployee) return { ...prev, ...serverEmployee };
+          return { ...prev, deviceId: null, lastLoginDevice: null };
+        });
+
         alert(`${fullName}'s device has been reset.`);
-        fetchEmployees();
       } else {
         alert(`Failed: ${res.message}`);
       }
@@ -424,12 +443,6 @@ const AllEmployees = () => {
                       <td style={{ padding: 14 }}><Badge tone={emp.isVerified ? 'green' : 'red'}>{emp.isVerified ? 'Yes' : 'No'}</Badge></td>
                       <td style={{ padding: 14 }}>
                         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                          <button
-                            onClick={(e) => { e.stopPropagation(); handleChatClick(emp._id, emp.fullName, emp.lastSeen); }}
-                            style={{ ...btnGhost, height: 28, padding: '0 10px', fontSize: 11.5, color: COLORS.blue.text, background: COLORS.blue.bg, borderColor: COLORS.blue.border }}
-                          >
-                            Chat
-                          </button>
                           <button
                             onClick={(e) => handleResetDevice(e, emp._id, emp.fullName)}
                             disabled={actionLoading === `reset-${emp._id}`}

@@ -84,6 +84,9 @@ const getEmployeeName = (leave) =>
 // ─── Main Component ─────────────────────────────────────────────────────────
 export default function AdminLeavesScreen({ token }) {
   const { admin, loading: adminLoading } = useContext(AdminContext) || {};
+  const canManageLeaves = ["platform_superadmin", "platform_admin", "superadmin", "hr_admin", "manager"].includes(
+    String(admin?.role || "").toLowerCase()
+  );
 
   const [allLeaves, setAllLeaves] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -110,19 +113,21 @@ export default function AdminLeavesScreen({ token }) {
     try {
       setLoading(true);
       setError(null);
-      const response = await LeavesApi.getAllLeaves();
+      const response = canManageLeaves
+        ? await LeavesApi.getAllLeaves()
+        : await LeavesApi.getMyLeaves();
       const leavesData = response?.success ? response.leaves : [];
       setAllLeaves(leavesData);
       if (showToast) toast.success(`Loaded ${leavesData.length} leave request(s) 📊`);
     } catch (err) {
-      const errorMessage = err.response?.data?.message || "Failed to fetch leaves";
+      const errorMessage = err.response?.data?.message || err.message || "Failed to fetch leaves";
       setError(errorMessage);
       setAllLeaves([]);
       if (showToast) toast.error(`${errorMessage} ❌`);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [canManageLeaves]);
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -548,7 +553,7 @@ export default function AdminLeavesScreen({ token }) {
                         {/* Actions */}
                         <td style={{ padding: 14 }}>
                           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                            {leave.status === 'pending' && (
+                            {canManageLeaves && leave.status === 'pending' && (
                               <>
                                 <button
                                   onClick={() => handleApprove(leave)}

@@ -4,9 +4,7 @@ import { AdminContext } from "../context/AdminContext";
 import {
   GlobalStyles,
   GlobalStylesV2,
-  CardV2,
   Badge,
-  IconChip,
   btnPrimary,
   btnGhost,
   inputStyle,
@@ -48,10 +46,9 @@ const AlertIcon = ({ size = 16, color = COLORS.red.text }) => (
   </svg>
 );
 
-const DevTerminalIcon = ({ size = 15, color = PRIMARY }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-    <polyline points="4 17 10 11 4 5" />
-    <line x1="12" y1="19" x2="20" y2="19" />
+const CheckIcon = ({ size = 16, color = "#fff" }) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+    <polyline points="20 6 9 17 4 12" />
   </svg>
 );
 
@@ -59,16 +56,16 @@ const InputField = ({ label, type = "text", value, onChange, disabled, placehold
   const [focused, setFocused] = useState(false);
 
   return (
-    <div style={{ marginBottom: 18 }}>
+    <div style={{ marginBottom: 14 }}>
       <label
         style={{
           display: "block",
-          fontSize: 11,
+          fontSize: 10.5,
           fontWeight: 600,
           textTransform: "uppercase",
           letterSpacing: "0.06em",
           color: focused ? PRIMARY : "#9ca3af",
-          marginBottom: 7,
+          marginBottom: 6,
           transition: "color 0.15s ease",
         }}
       >
@@ -85,8 +82,8 @@ const InputField = ({ label, type = "text", value, onChange, disabled, placehold
         className="ds-input"
         style={{
           ...inputStyle,
-          height: 42,
-          fontSize: 13.5,
+          height: 40,
+          fontSize: 13,
           background: disabled ? "#f9fafb" : "#fff",
           borderColor: focused ? PRIMARY : "#e5e7eb",
           boxShadow: focused ? `0 0 0 3px ${COLORS.blue.bg}` : "none",
@@ -97,50 +94,96 @@ const InputField = ({ label, type = "text", value, onChange, disabled, placehold
   );
 };
 
+// ----- Left branding panel (compact) -----
+const BrandPanel = () => {
+  const features = [
+    "Employees, roles & permissions",
+    "Real-time attendance tracking",
+    "HR analytics & reporting",
+  ];
+
+  return (
+    <div
+      className="login-brand-panel"
+      style={{
+        flex: "0 0 44%",
+        display: "flex",
+        flexDirection: "column",
+        justifyContent: "center",
+        padding: "40px 34px",
+        background: "linear-gradient(145deg, #1e3a8a 0%, #2563eb 55%, #3b82f6 100%)",
+        color: "#fff",
+        position: "relative",
+        overflow: "hidden",
+      }}
+    >
+      <div style={{ position: "absolute", top: -70, right: -70, width: 220, height: 220, borderRadius: "50%", background: "rgba(255,255,255,0.06)" }} />
+      <div style={{ position: "absolute", bottom: -90, left: -50, width: 240, height: 240, borderRadius: "50%", background: "rgba(255,255,255,0.05)" }} />
+
+      <div style={{ position: "relative", zIndex: 1 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 28 }}>
+          <div
+            style={{
+              width: 40,
+              height: 40,
+              borderRadius: 11,
+              background: "rgba(255,255,255,0.15)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <AdminIcon size={22} color="#fff" />
+          </div>
+          <span style={{ fontSize: 18, fontWeight: 700, letterSpacing: "-0.01em" }}>StaffSync</span>
+        </div>
+
+        <h1 style={{ fontSize: 24, fontWeight: 700, lineHeight: 1.3, letterSpacing: "-0.02em", margin: 0, marginBottom: 12 }}>
+          Your workforce,
+          <br />
+          beautifully in sync.
+        </h1>
+
+        <p style={{ fontSize: 13, lineHeight: 1.6, color: "rgba(255,255,255,0.82)", maxWidth: 300, margin: 0, marginBottom: 26 }}>
+          One secure platform for admins, HR, and employees.
+        </p>
+
+        <div style={{ display: "flex", flexDirection: "column", gap: 11 }}>
+          {features.map((text) => (
+            <div key={text} style={{ display: "flex", alignItems: "center", gap: 9 }}>
+              <div
+                style={{
+                  width: 19,
+                  height: 19,
+                  borderRadius: "50%",
+                  background: "rgba(255,255,255,0.16)",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  flexShrink: 0,
+                }}
+              >
+                <CheckIcon size={10} color="#fff" />
+              </div>
+              <span style={{ fontSize: 12.5, color: "rgba(255,255,255,0.9)" }}>{text}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+};
+
 const Login = () => {
   const [identifier, setIdentifier] = useState(
     () => localStorage.getItem("lastLoginIdentifier") || localStorage.getItem("lastLoginEmail") || ""
   );
   const [password, setPassword] = useState("");
   const [organizationCode, setOrganizationCode] = useState(() => localStorage.getItem("organizationCode") || "");
-  const { login, unlockDiagnostics, error: contextError, loading } = useContext(AdminContext);
+  const { login, error: contextError, loading } = useContext(AdminContext);
   const [localError, setLocalError] = useState("");
-  const [showDevModal, setShowDevModal] = useState(false);
-  const [devPassword, setDevPassword] = useState("");
-  const [devError, setDevError] = useState("");
-  const [devLoading, setDevLoading] = useState(false);
 
   const navigate = useNavigate();
-
-  const openDevModal = () => {
-    setDevPassword("");
-    setDevError("");
-    setShowDevModal(true);
-  };
-
-  const closeDevModal = () => {
-    if (devLoading) return;
-    setShowDevModal(false);
-    setDevPassword("");
-    setDevError("");
-  };
-
-  const handleDevUnlock = async (e) => {
-    e.preventDefault();
-    setDevError("");
-    if (!devPassword.trim()) {
-      setDevError("Please enter the developer diagnostics password.");
-      return;
-    }
-    setDevLoading(true);
-    const res = await unlockDiagnostics(devPassword);
-    setDevLoading(false);
-    if (!res?.success) {
-      setDevError(res?.message || "Invalid developer password");
-    } else {
-      setShowDevModal(false);
-    }
-  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -165,6 +208,38 @@ const Login = () => {
       <GlobalStyles />
       <GlobalStylesV2 />
 
+      <style>{`
+        .login-split {
+          display: flex;
+          width: 100%;
+          max-width: 720px;
+          border-radius: 16px;
+          overflow: hidden;
+          box-shadow: 0 20px 45px -14px rgba(0,0,0,0.15), 0 0 0 0.5px rgba(0,0,0,0.03);
+          background: #fff;
+        }
+        .login-form-panel {
+          flex: 1;
+          min-width: 0;
+          display: flex;
+          flex-direction: column;
+          justify-content: center;
+          padding: 34px 32px;
+        }
+        @media (max-width: 720px) {
+          .login-split {
+            flex-direction: column;
+            max-width: 400px;
+          }
+          .login-brand-panel {
+            display: none !important;
+          }
+          .login-form-panel {
+            padding: 28px 24px;
+          }
+        }
+      `}</style>
+
       <div
         className="ds-root"
         style={{
@@ -172,59 +247,24 @@ const Login = () => {
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          padding: 20,
+          padding: 16,
           background: "radial-gradient(circle at 20% 20%, #eef2ff 0%, #f9fafb 65%)",
         }}
       >
-        <div style={{ width: "100%", maxWidth: 420 }}>
-          <CardV2
-            delay={50}
-            style={{
-              padding: "36px 32px 30px",
-              borderRadius: 20,
-              boxShadow:
-                "0 18px 35px -12px rgba(0,0,0,0.10), 0 0 0 0.5px rgba(0,0,0,0.02)",
-            }}
-          >
-            <div
-              style={{
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                textAlign: "center",
-                marginBottom: 30,
-              }}
-            >
-              <IconChip tone="blue" size={72}>
-                <AdminIcon size={34} color={COLORS.blue.text} />
-              </IconChip>
+        <div className="login-split">
+          {/* LEFT — Branding */}
+          <BrandPanel />
 
-              <h1
-                style={{
-                  fontSize: 22,
-                  fontWeight: 600,
-                  color: "#1a1d29",
-                  letterSpacing: "-0.01em",
-                  marginTop: 18,
-                  marginBottom: 6,
-                }}
-              >
-                StaffSync Login
-              </h1>
-
-              <p
-                style={{
-                  fontSize: 13,
-                  color: "#6b7280",
-                  fontWeight: 400,
-                  lineHeight: 1.55,
-                  maxWidth: 280,
-                }}
-              >
-                Admins &amp; HR use Email · Employees use Employee ID
+          {/* RIGHT — Login form */}
+          <div className="login-form-panel">
+            <div style={{ marginBottom: 20 }}>
+              <h2 style={{ fontSize: 19, fontWeight: 600, color: "#1a1d29", letterSpacing: "-0.01em", margin: 0, marginBottom: 5 }}>
+                Welcome back
+              </h2>
+              <p style={{ fontSize: 12.5, color: "#6b7280", margin: 0, lineHeight: 1.5 }}>
+                Admins &amp; HR use Email · Employees use Employee ID.
               </p>
-
-              <div style={{ marginTop: 14 }}>
+              <div style={{ marginTop: 12 }}>
                 <Badge tone="blue" dot>
                   Secure access
                 </Badge>
@@ -236,20 +276,19 @@ const Login = () => {
                 style={{
                   display: "flex",
                   alignItems: "flex-start",
-                  gap: 10,
-                  padding: "11px 14px",
-                  borderRadius: 10,
+                  gap: 9,
+                  padding: "10px 12px",
+                  borderRadius: 9,
                   background: COLORS.red.bg,
                   border: `0.5px solid ${COLORS.red.border}`,
                   color: COLORS.red.text,
-                  fontSize: 12.5,
+                  fontSize: 12,
                   fontWeight: 500,
-                  marginBottom: 20,
-                  animation: "fadeUp 0.2s ease both",
+                  marginBottom: 16,
                 }}
               >
                 <div style={{ marginTop: 1, flexShrink: 0 }}>
-                  <AlertIcon size={15} color={COLORS.red.text} />
+                  <AlertIcon size={14} color={COLORS.red.text} />
                 </div>
                 <span style={{ lineHeight: 1.45 }}>{error}</span>
               </div>
@@ -257,7 +296,7 @@ const Login = () => {
 
             <form onSubmit={handleSubmit}>
               <InputField
-                label="Company Code (Optional for Platform Admins)"
+                label="Company Code (Optional)"
                 type="text"
                 value={organizationCode}
                 onChange={(e) => setOrganizationCode(e.target.value.toUpperCase())}
@@ -266,7 +305,7 @@ const Login = () => {
               />
 
               <InputField
-                label="Email (Admins / HR) or Employee ID (Employees)"
+                label="Email or Employee ID"
                 type="text"
                 value={identifier}
                 onChange={(e) => setIdentifier(e.target.value)}
@@ -290,44 +329,29 @@ const Login = () => {
                 style={{
                   ...btnPrimary,
                   width: "100%",
-                  height: 44,
-                  fontSize: 13.5,
-                  marginTop: 6,
-                  borderRadius: 10,
+                  height: 42,
+                  fontSize: 13,
+                  marginTop: 4,
+                  borderRadius: 9,
                   gap: 8,
                 }}
               >
                 {loading ? (
                   <>
-                    <Spinner size={16} color="rgba(255,255,255,0.35)" accent="#fff" />
+                    <Spinner size={15} color="rgba(255,255,255,0.35)" accent="#fff" />
                     Signing in…
                   </>
                 ) : (
                   <>
-                    <LoginIcon size={16} color="#fff" />
+                    <LoginIcon size={15} color="#fff" />
                     Sign in
                   </>
                 )}
               </button>
 
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 12,
-                  margin: "22px 0 6px",
-                }}
-              >
+              <div style={{ display: "flex", alignItems: "center", gap: 10, margin: "18px 0 4px" }}>
                 <div style={{ flex: 1, height: 0.5, background: "#f3f4f6" }} />
-                <span
-                  style={{
-                    fontSize: 10.5,
-                    color: "#9ca3af",
-                    fontWeight: 500,
-                    textTransform: "uppercase",
-                    letterSpacing: "0.06em",
-                  }}
-                >
+                <span style={{ fontSize: 10, color: "#9ca3af", fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.06em" }}>
                   or
                 </span>
                 <div style={{ flex: 1, height: 0.5, background: "#f3f4f6" }} />
@@ -341,207 +365,25 @@ const Login = () => {
                 style={{
                   ...btnGhost,
                   width: "100%",
-                  height: 40,
-                  fontSize: 13,
-                  marginTop: 8,
-                  borderRadius: 10,
-                  gap: 7,
+                  height: 38,
+                  fontSize: 12.5,
+                  marginTop: 6,
+                  borderRadius: 9,
+                  gap: 6,
                   color: PRIMARY,
                   border: "0.5px solid transparent",
                   background: "transparent",
                 }}
               >
-                <ResetIcon size={15} color={PRIMARY} />
+                <ResetIcon size={14} color={PRIMARY} />
                 Forgot password?
               </button>
-
-              <button
-                type="button"
-                onClick={openDevModal}
-                disabled={loading}
-                className="ds-btn-ghost"
-                style={{
-                  ...btnGhost,
-                  width: "100%",
-                  height: 38,
-                  fontSize: 12.5,
-                  marginTop: 6,
-                  borderRadius: 10,
-                  gap: 7,
-                  color: "#4b5563",
-                  border: "0.5px solid #e5e7eb",
-                  background: "#f9fafb",
-                }}
-              >
-                <DevTerminalIcon size={14} color="#4b5563" />
-                Developer Diagnostics
-                <span
-                  style={{
-                    fontSize: 10,
-                    fontWeight: 700,
-                    padding: "1px 6px",
-                    borderRadius: 999,
-                    background: COLORS.blue.bg,
-                    color: COLORS.blue.text,
-                    letterSpacing: "0.04em",
-                  }}
-                >
-                  DEV
-                </span>
-              </button>
             </form>
-          </CardV2>
 
-          {showDevModal && (
-            <div
-              onClick={closeDevModal}
-              style={{
-                position: "fixed",
-                inset: 0,
-                background: "rgba(15, 23, 42, 0.55)",
-                backdropFilter: "blur(3px)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                padding: 16,
-                zIndex: 1000,
-              }}
-            >
-              <div
-                onClick={(e) => e.stopPropagation()}
-                style={{
-                  width: "100%",
-                  maxWidth: 380,
-                  background: "#fff",
-                  borderRadius: 16,
-                  padding: "24px 24px 20px",
-                  boxShadow: "0 20px 45px -12px rgba(0, 0, 0, 0.25)",
-                  border: "0.5px solid #e5e7eb",
-                }}
-              >
-                <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
-                  <IconChip tone="blue" size={38}>
-                    <DevTerminalIcon size={18} color={COLORS.blue.text} />
-                  </IconChip>
-                  <div>
-                    <h2 style={{ fontSize: 16, fontWeight: 600, color: "#111827", margin: 0 }}>
-                      Developer Diagnostics
-                    </h2>
-                    <p style={{ fontSize: 12, color: "#6b7280", margin: "2px 0 0" }}>
-                      Enter the backend developer password (dev mode only)
-                    </p>
-                  </div>
-                </div>
-
-                {devError && (
-                  <div
-                    style={{
-                      display: "flex",
-                      alignItems: "flex-start",
-                      gap: 8,
-                      padding: "10px 12px",
-                      borderRadius: 8,
-                      background: COLORS.red.bg,
-                      border: `0.5px solid ${COLORS.red.border}`,
-                      color: COLORS.red.text,
-                      fontSize: 12,
-                      fontWeight: 500,
-                      marginBottom: 14,
-                    }}
-                  >
-                    <AlertIcon size={14} color={COLORS.red.text} />
-                    <span>{devError}</span>
-                  </div>
-                )}
-
-                <form onSubmit={handleDevUnlock}>
-                  <div style={{ marginBottom: 16 }}>
-                    <label
-                      style={{
-                        display: "block",
-                        fontSize: 11,
-                        fontWeight: 600,
-                        textTransform: "uppercase",
-                        letterSpacing: "0.06em",
-                        color: "#6b7280",
-                        marginBottom: 6,
-                      }}
-                    >
-                      Developer Password
-                    </label>
-                    <input
-                      type="password"
-                      autoFocus
-                      value={devPassword}
-                      onChange={(e) => setDevPassword(e.target.value)}
-                      disabled={devLoading}
-                      placeholder="Enter DEV_DIAGNOSTICS_PASSWORD"
-                      className="ds-input"
-                      style={{
-                        ...inputStyle,
-                        height: 40,
-                        fontSize: 13.5,
-                        background: "#fff",
-                        borderColor: "#d1d5db",
-                      }}
-                    />
-                  </div>
-
-                  <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-                    <button
-                      type="button"
-                      onClick={closeDevModal}
-                      disabled={devLoading}
-                      className="ds-btn-ghost"
-                      style={{
-                        ...btnGhost,
-                        height: 38,
-                        padding: "0 14px",
-                        borderRadius: 9,
-                        fontSize: 13,
-                      }}
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={devLoading}
-                      className="ds-btn-primary"
-                      style={{
-                        ...btnPrimary,
-                        height: 38,
-                        padding: "0 16px",
-                        borderRadius: 9,
-                        fontSize: 13,
-                        gap: 6,
-                      }}
-                    >
-                      {devLoading ? (
-                        <>
-                          <Spinner size={14} color="rgba(255,255,255,0.35)" accent="#fff" />
-                          Unlocking…
-                        </>
-                      ) : (
-                        "Unlock Diagnostics"
-                      )}
-                    </button>
-                  </div>
-                </form>
-              </div>
-            </div>
-          )}
-
-          <p
-            style={{
-              textAlign: "center",
-              fontSize: 11.5,
-              color: "#9ca3af",
-              marginTop: 20,
-              fontFamily: font,
-            }}
-          >
-            Protected by StaffSync · v2.4.1
-          </p>
+            <p style={{ textAlign: "center", fontSize: 11, color: "#9ca3af", marginTop: 18, fontFamily: font }}>
+              Protected by StaffSync · v2.4.1
+            </p>
+          </div>
         </div>
       </div>
     </>
