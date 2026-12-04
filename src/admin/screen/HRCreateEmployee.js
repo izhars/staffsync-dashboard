@@ -896,11 +896,14 @@ const HRCreateEmployee = () => {
                   >
                     <option value={0}>No Probation (Confirmed)</option>
                     <option value={1}>1 Month</option>
+                    <option value={2}>2 Months</option>
                     <option value={3}>3 Months</option>
+                    <option value={4}>4 Months</option>
                     <option value={6}>6 Months (Standard)</option>
+                    <option value={9}>9 Months</option>
                     <option value={12}>12 Months</option>
                   </select>
-                  <small style={help}>Duration before confirmation</small>
+                  <small style={help}>No paid leave during probation; +2 paid leaves/month after it ends (expires Dec 31)</small>
                 </div>
                 <div style={field}>
                   <label style={label}>Notice Period</label>
