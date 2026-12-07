@@ -931,9 +931,11 @@ const ChatPage = () => {
                             >
                                 {a.fileName}
                             </p>
-                            <p style={{ fontSize: 10.5, margin: 0, opacity: 0.9 }}>
-                                {UploadService.formatFileSize(a.fileSize)}
-                            </p>
+                            {UploadService.formatFileSize(a.fileSize ?? a.size) && (
+                                <p style={{ fontSize: 10.5, margin: 0, opacity: 0.9 }}>
+                                    {UploadService.formatFileSize(a.fileSize ?? a.size)}
+                                </p>
+                            )}
                         </div>
                     </div>
                 </div>
@@ -984,9 +986,11 @@ const ChatPage = () => {
                                 >
                                     {a.fileName}
                                 </p>
-                                <p style={{ fontSize: 10.5, color: t.textSecondary, margin: 0 }}>
-                                    {UploadService.formatFileSize(a.fileSize)}
-                                </p>
+                                {UploadService.formatFileSize(a.fileSize ?? a.size) && (
+                                    <p style={{ fontSize: 10.5, color: t.textSecondary, margin: 0 }}>
+                                        {UploadService.formatFileSize(a.fileSize ?? a.size)}
+                                    </p>
+                                )}
                             </div>
                             <a
                                 href={a.url}
@@ -1788,6 +1792,9 @@ const ChatPage = () => {
                 <UserInfoPanel
                     employeeId={employeeId}
                     fullName={fullName}
+                    initialUserInfo={chatEmployee}
+                    isOnline={isEmployeeOnline}
+                    lastSeenProp={lastSeen}
                     onClose={() => setShowUserInfo(false)}
                     isDarkMode={isDarkMode}
                 />

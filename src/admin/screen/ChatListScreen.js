@@ -1,17 +1,54 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { io } from 'socket.io-client';
 import { Search, MessageCircle, Users, RefreshCw } from 'lucide-react';
 import EmployeesApi from '../api/EmployeesApi';
+import { BASE_URL } from '../api/config';
+import { AdminContext } from '../context/AdminContext';
 import {
     GlobalStyles, GlobalStylesV2,
     Card, Badge, IconChip, Spinner,
-    PAGE_BG, CARD_BG, PRIMARY, PRIMARY_HOVER, COLORS,
-    font, mono, btnGhost, inputStyle,
-} from '../designSystem'; // adjust path
+    PAGE_BG, CARD_BG, PRIMARY, COLORS,
+    font, btnGhost,
+} from '../designSystem';
 
-/* ============================================================
-   Inline styles — font scale matches AllEmployees.js
-   ============================================================ */
+const SOCKET_URL = process.env.REACT_APP_SOCKET_URL || 'http://localhost:7000';
+const TOKEN_KEY = process.env.REACT_APP_TOKEN_KEY || 'token';
+
+const extractParticipantId = (entry) => {
+    if (!entry) return null;
+    if (typeof entry === 'string') return entry;
+    if (typeof entry === 'object') {
+        const u = entry.user;
+        if (u && typeof u === 'object') return String(u._id || u.id || '');
+        if (typeof u === 'string') return u;
+        return String(entry._id || entry.id || '');
+    }
+    return null;
+};
+
+const extractSenderId = (lm) => {
+    if (!lm) return '';
+    const s = lm.senderId ?? lm.sender;
+    if (s && typeof s === 'object') return String(s._id || s.id || '');
+    return s ? String(s) : '';
+};
+
+const formatChatTime = (rawTs) => {
+    if (!rawTs) return '';
+    const dt = new Date(rawTs);
+    if (Number.isNaN(dt.getTime())) return '';
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const msgDay = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate());
+    if (msgDay.getTime() === today.getTime()) {
+        return dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+    if (today.getTime() - msgDay.getTime() === 86400000) {
+        return 'Yesterday';
+    }
+    return dt.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+};
 
 const S = {
     page: {
@@ -21,28 +58,14 @@ const S = {
         background: PAGE_BG,
         color: '#1a1d29',
         fontFamily: font,
-        // NOTE: no horizontal/bottom padding here —
-        // the <main> below owns "20px 12px 48px" to match the Dashboard.
     },
-    /* Header — compact like the sticky "Employee management" bar */
-    header: {
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        gap: 16,
-        marginBottom: 20,
-        flexWrap: 'wrap',
-    },
-    titleWrap: { display: 'flex', alignItems: 'center', gap: 10 },
     title: { margin: 0, fontSize: 15, fontWeight: 600, color: '#1a1d29' },
     subtitle: { margin: '3px 0 0', color: '#9ca3af', fontSize: 12 },
-
-    /* Toolbar */
     toolbar: {
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'center',
-        gap: 16,
+        gap: 12,
         marginBottom: 18,
         flexWrap: 'wrap',
     },
@@ -73,20 +96,16 @@ const S = {
     count: {
         display: 'flex',
         alignItems: 'center',
-        gap: 6,
+        gap: 10,
         color: '#6b7280',
         fontSize: 12.5,
         whiteSpace: 'nowrap',
     },
-
-    /* Grid */
     grid: {
         display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))',
+        gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))',
         gap: 16,
     },
-
-    /* Card — matches Card component metrics */
     card: {
         padding: 18,
         border: '0.5px solid #f3f4f6',
@@ -96,12 +115,15 @@ const S = {
         transition: 'border-color 0.15s ease, box-shadow 0.15s ease, transform 0.2s ease',
         animation: 'fadeUp 0.25s ease both',
         fontFamily: font,
+        display: 'flex',
+        flexDirection: 'column',
+        justifyContent: 'space-between',
     },
     cardTop: {
         display: 'flex',
         justifyContent: 'space-between',
         alignItems: 'flex-start',
-        marginBottom: 14,
+        marginBottom: 12,
     },
     avatarWrap: { position: 'relative', width: 44, height: 44 },
     avatar: { width: 44, height: 44, borderRadius: '50%', objectFit: 'cover' },
@@ -127,56 +149,46 @@ const S = {
         borderRadius: '50%',
         background: online ? '#22c55e' : '#94a3b8',
     }),
-
-    /* Text scale — mirrors AllEmployees table cells */
     empName: {
         margin: '0 0 3px',
         color: '#1a1d29',
-        fontSize: 13,
+        fontSize: 13.5,
         fontWeight: 600,
     },
     empId: {
         color: '#9ca3af',
         fontSize: 11,
-        fontFamily: mono,
     },
     designation: {
-        margin: '10px 0 6px',
-        color: '#374151',
-        fontSize: 12.5,
-        fontWeight: 500,
+        margin: '6px 0 4px',
+        color: '#6b7280',
+        fontSize: 12,
     },
     deptTag: {
         display: 'inline-block',
         padding: '2px 8px',
         borderRadius: 6,
-        background: COLORS.blue.bg,
-        color: COLORS.blue.text,
-        fontSize: 10.5,
+        background: '#f3f4f6',
+        color: '#4b5563',
+        fontSize: 11,
         fontWeight: 500,
-        border: `0.5px solid ${COLORS.blue.border}`,
     },
-
-    /* Footer */
     cardFooter: {
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
         marginTop: 14,
         paddingTop: 12,
         borderTop: '0.5px solid #f3f4f6',
-        color: PRIMARY,
-        fontSize: 11.5,
-        fontWeight: 600,
+        display: 'flex',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        gap: 8,
+        fontSize: 12,
+        color: '#6b7280',
     },
-
-    /* States */
     state: {
-        minHeight: 220,
         display: 'flex',
         flexDirection: 'column',
-        justifyContent: 'center',
         alignItems: 'center',
+        justifyContent: 'center',
         gap: 10,
         color: '#9ca3af',
         textAlign: 'center',
@@ -197,41 +209,181 @@ const S = {
     },
 };
 
-/* ============================================================
-   Component
-   ============================================================ */
-
 const ChatListScreen = () => {
     const navigate = useNavigate();
+    const { admin } = useContext(AdminContext) || {};
+    const currentUserId = String(admin?._id || admin?.id || '');
 
     const [employees, setEmployees] = useState([]);
+    const [convByUserId, setConvByUserId] = useState({});
+    const [onlineOverrides, setOnlineOverrides] = useState({});
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
     const [search, setSearch] = useState('');
+    const [onlyUnread, setOnlyUnread] = useState(false);
     const [hoveredId, setHoveredId] = useState(null);
     const [searchFocused, setSearchFocused] = useState(false);
+    const socketRef = useRef(null);
 
-    const fetchEmployees = async () => {
+    const indexConversations = useCallback(
+        (convList) => {
+            if (!Array.isArray(convList)) return;
+            setConvByUserId((prev) => {
+                const next = { ...prev };
+                for (const conv of convList) {
+                    if (!conv || (conv.type && conv.type !== 'direct')) continue;
+                    let otherId = extractParticipantId(conv.otherParticipant);
+                    if (!otherId || otherId === currentUserId) {
+                        otherId = null;
+                        for (const p of conv.participants || []) {
+                            const pid = extractParticipantId(p);
+                            if (pid && pid !== currentUserId) {
+                                otherId = pid;
+                                break;
+                            }
+                        }
+                    }
+                    if (!otherId) continue;
+                    const prevConv = next[otherId];
+                    const convTs = new Date(conv.updatedAt || 0).getTime();
+                    const prevTs = new Date(prevConv?.updatedAt || 0).getTime();
+                    if (!prevConv || convTs >= prevTs) {
+                        next[otherId] = {
+                            id: conv.id || conv._id,
+                            lastMessage: conv.lastMessage || null,
+                            unreadCount: Number(conv.unreadCount || 0),
+                            updatedAt: conv.updatedAt || new Date().toISOString(),
+                        };
+                    }
+                }
+                return next;
+            });
+        },
+        [currentUserId]
+    );
+
+    const fetchData = useCallback(async () => {
         setLoading(true);
         setError('');
         try {
-            const res = await EmployeesApi.getAllEmployees();
-            if (!res.success) throw new Error(res.message || 'Failed to fetch employees');
-            setEmployees(res.employees || []);
+            const token = localStorage.getItem(TOKEN_KEY);
+            const [empRes, convRes] = await Promise.all([
+                EmployeesApi.getAllEmployees(),
+                token
+                    ? fetch(`${BASE_URL}/chat/conversations?limit=50`, {
+                        headers: { Authorization: `Bearer ${token}` },
+                    })
+                        .then((r) => (r.ok ? r.json() : null))
+                        .catch(() => null)
+                    : Promise.resolve(null),
+            ]);
+
+            if (!empRes.success) throw new Error(empRes.message || 'Failed to fetch employees');
+            setEmployees((empRes.employees || []).filter((e) => String(e._id) !== currentUserId));
+
+            const convList = convRes?.data || convRes?.conversations;
+            if (Array.isArray(convList)) {
+                indexConversations(convList);
+            }
         } catch (err) {
-            console.error('Error fetching employees:', err);
+            console.error('Error fetching chat list:', err);
             setError(err.message || 'Failed to fetch employees');
         } finally {
             setLoading(false);
         }
-    };
+    }, [currentUserId, indexConversations]);
 
-    useEffect(() => { fetchEmployees(); }, []);
+    useEffect(() => {
+        fetchData();
+    }, [fetchData]);
+
+    // Real-time socket listener so new messages from employees appear immediately
+    useEffect(() => {
+        const token = localStorage.getItem(TOKEN_KEY);
+        if (!token) return;
+
+        const sock = io(SOCKET_URL, {
+            transports: ['websocket', 'polling'],
+            auth: { token },
+            extraHeaders: { Authorization: `Bearer ${token}` },
+        });
+        socketRef.current = sock;
+
+        sock.on('connect', () => {
+            sock.emit('load-conversations', {});
+        });
+
+        sock.on('conversations-loaded', (data) => {
+            const list = data?.conversations || data?.data;
+            if (Array.isArray(list)) indexConversations(list);
+        });
+
+        sock.on('receive-message', (data) => {
+            if (!data) return;
+            const senderId = String(data.senderId || data.sender?._id || data.sender || '');
+            if (!senderId || senderId === currentUserId) return;
+            setConvByUserId((prev) => {
+                const existing = prev[senderId];
+                return {
+                    ...prev,
+                    [senderId]: {
+                        id: data.conversationId || existing?.id || '',
+                        lastMessage: {
+                            text: data.text || (data.attachment ? 'Attachment' : 'New message'),
+                            senderId,
+                            senderName: data.senderName || '',
+                            timestamp: data.timestamp || new Date().toISOString(),
+                        },
+                        unreadCount: (existing?.unreadCount || 0) + 1,
+                        updatedAt: data.timestamp || new Date().toISOString(),
+                    },
+                };
+            });
+        });
+
+        sock.on('conversation-updated', (data) => {
+            if (!data?.lastMessage) return;
+            const lm = data.lastMessage;
+            const senderId = extractSenderId(lm);
+            if (!senderId || senderId === currentUserId) return;
+            setConvByUserId((prev) => {
+                const existing = prev[senderId];
+                return {
+                    ...prev,
+                    [senderId]: {
+                        id: data.conversationId || existing?.id || '',
+                        lastMessage: lm,
+                        unreadCount: existing?.unreadCount || 1,
+                        updatedAt: data.updatedAt || lm.timestamp || new Date().toISOString(),
+                    },
+                };
+            });
+        });
+
+        sock.on('user-presence-changed', (data) => {
+            if (data?.userId) {
+                setOnlineOverrides((prev) => ({ ...prev, [String(data.userId)]: !!data.isOnline }));
+            }
+        });
+
+        return () => {
+            sock.disconnect();
+            socketRef.current = null;
+        };
+    }, [currentUserId, indexConversations]);
+
+    const totalUnreadCount = useMemo(
+        () => Object.values(convByUserId).reduce((sum, c) => sum + (c.unreadCount || 0), 0),
+        [convByUserId]
+    );
 
     const filteredEmployees = useMemo(() => {
         const query = search.trim().toLowerCase();
-        if (!query) return employees;
-        return employees.filter((employee) => {
+        let list = employees.filter((employee) => {
+            if (onlyUnread && !(convByUserId[employee._id]?.unreadCount > 0)) {
+                return false;
+            }
+            if (!query) return true;
             const name = `${employee.firstName || ''} ${employee.lastName || ''}`.toLowerCase();
             const employeeId = employee.employeeId?.toLowerCase() || '';
             const email = employee.email?.toLowerCase() || '';
@@ -245,15 +397,48 @@ const ChatListScreen = () => {
                 designation.includes(query)
             );
         });
-    }, [employees, search]);
+
+        // Sort unread & most recently active conversations to the top
+        list = [...list].sort((a, b) => {
+            const ca = convByUserId[a._id];
+            const cb = convByUserId[b._id];
+            const ua = ca?.unreadCount || 0;
+            const ub = cb?.unreadCount || 0;
+            if (ua !== ub) return ub - ua;
+            if (ca && cb) return new Date(cb.updatedAt).getTime() - new Date(ca.updatedAt).getTime();
+            if (ca) return -1;
+            if (cb) return 1;
+            return `${a.firstName || ''} ${a.lastName || ''}`.localeCompare(
+                `${b.firstName || ''} ${b.lastName || ''}`
+            );
+        });
+        return list;
+    }, [employees, search, onlyUnread, convByUserId]);
 
     const getInitials = (employee) =>
         `${employee.firstName?.charAt(0) || ''}${employee.lastName?.charAt(0) || ''}`.toUpperCase();
 
-    const isOnline = (employee) =>
-        Array.isArray(employee.socketIds) && employee.socketIds.length > 0;
+    const isOnline = (employee) => {
+        if (Object.prototype.hasOwnProperty.call(onlineOverrides, employee._id)) {
+            return onlineOverrides[employee._id];
+        }
+        return Array.isArray(employee.socketIds) && employee.socketIds.length > 0;
+    };
 
-    const openChat = (employee) => navigate(`/admin/chat/${employee._id}`);
+    const openChat = (employee) => {
+        const conv = convByUserId[employee._id];
+        if (conv?.id && socketRef.current?.connected) {
+            socketRef.current.emit('mark-conversation-read', { conversationId: conv.id });
+        }
+        setConvByUserId((prev) => {
+            if (!prev[employee._id]) return prev;
+            return {
+                ...prev,
+                [employee._id]: { ...prev[employee._id], unreadCount: 0 },
+            };
+        });
+        navigate(`/admin/chat/${employee._id}`);
+    };
 
     return (
         <>
@@ -261,7 +446,6 @@ const ChatListScreen = () => {
             <GlobalStylesV2 />
 
             <div style={S.page}>
-                {/* Sticky Header — same padding pattern as Dashboard */}
                 <div
                     style={{
                         position: 'sticky',
@@ -295,7 +479,14 @@ const ChatListScreen = () => {
                                 </IconChip>
 
                                 <div>
-                                    <h1 style={S.title}>Team Chat</h1>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                        <h1 style={S.title}>Team Chat</h1>
+                                        {totalUnreadCount > 0 && (
+                                            <Badge tone="green">
+                                                {totalUnreadCount} unread
+                                            </Badge>
+                                        )}
+                                    </div>
                                     <p style={S.subtitle}>
                                         Connect and communicate with your team members
                                     </p>
@@ -309,7 +500,7 @@ const ChatListScreen = () => {
                                     opacity: loading ? 0.6 : 1,
                                     cursor: loading ? 'not-allowed' : 'pointer',
                                 }}
-                                onClick={fetchEmployees}
+                                onClick={fetchData}
                                 disabled={loading}
                             >
                                 <RefreshCw
@@ -324,9 +515,7 @@ const ChatListScreen = () => {
                     </div>
                 </div>
 
-                {/* Body — matches Dashboard's <main style={{ padding: "20px 12px 48px" }}> */}
                 <main style={{ padding: '20px 12px 48px' }}>
-                    {/* Toolbar */}
                     <div style={S.toolbar}>
                         <div
                             style={{
@@ -348,42 +537,69 @@ const ChatListScreen = () => {
                         </div>
 
                         <div style={S.count}>
-                            <Users size={14} />
-                            <span>{filteredEmployees.length} Employees</span>
+                            <button
+                                onClick={() => setOnlyUnread((v) => !v)}
+                                style={{
+                                    padding: '5px 12px',
+                                    borderRadius: 999,
+                                    border: `1px solid ${onlyUnread ? PRIMARY : '#e5e7eb'}`,
+                                    background: onlyUnread ? PRIMARY : CARD_BG,
+                                    color: onlyUnread ? '#fff' : '#4b5563',
+                                    fontSize: 12,
+                                    fontWeight: 600,
+                                    cursor: 'pointer',
+                                }}
+                            >
+                                Unread {totalUnreadCount > 0 ? `(${totalUnreadCount})` : ''}
+                            </button>
+                            <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                                <Users size={14} />
+                                {filteredEmployees.length} Employees
+                            </span>
                         </div>
                     </div>
 
-                    {/* Loading */}
                     {loading && (
                         <Card style={S.state}>
                             <Spinner size={26} color="#e5e7eb" accent={PRIMARY} />
-                            <p style={S.stateText}>Loading employees…</p>
+                            <p style={S.stateText}>Loading conversations…</p>
                         </Card>
                     )}
 
-                    {/* Error */}
                     {!loading && error && (
                         <Card style={{ ...S.state, borderColor: COLORS.red.border }}>
                             <Badge tone="red">Error</Badge>
                             <p style={{ ...S.stateText, color: '#6b7280' }}>{error}</p>
-                            <button style={S.retryBtn} onClick={fetchEmployees}>Try again</button>
+                            <button style={S.retryBtn} onClick={fetchData}>Try again</button>
                         </Card>
                     )}
 
-                    {/* Grid */}
                     {!loading && !error && (
                         filteredEmployees.length > 0 ? (
                             <div style={S.grid}>
                                 {filteredEmployees.map((employee, i) => {
                                     const online = isOnline(employee);
                                     const hovered = hoveredId === employee._id;
+                                    const conv = convByUserId[employee._id];
+                                    const unread = conv?.unreadCount || 0;
+                                    const lm = conv?.lastMessage;
+                                    const lmSender = extractSenderId(lm);
+                                    const lmText = lm?.text
+                                        ? (lmSender === currentUserId ? `You: ${lm.text}` : lm.text)
+                                        : '';
+                                    const lmTime = formatChatTime(lm?.timestamp || conv?.updatedAt);
+
                                     return (
                                         <div
                                             key={employee._id}
                                             style={{
                                                 ...S.card,
                                                 animationDelay: `${i * 20}ms`,
-                                                borderColor: hovered ? COLORS.blue.border : '#f3f4f6',
+                                                borderColor: unread > 0
+                                                    ? '#22c55e'
+                                                    : hovered
+                                                        ? COLORS.blue.border
+                                                        : '#f3f4f6',
                                                 boxShadow: hovered ? '0 8px 24px rgba(15,23,42,0.06)' : 'none',
                                                 transform: hovered ? 'translateY(-2px)' : 'none',
                                             }}
@@ -391,40 +607,74 @@ const ChatListScreen = () => {
                                             onMouseEnter={() => setHoveredId(employee._id)}
                                             onMouseLeave={() => setHoveredId(null)}
                                         >
-                                            <div style={S.cardTop}>
-                                                <div style={S.avatarWrap}>
-                                                    {employee.profilePicture ? (
-                                                        <img
-                                                            src={employee.profilePicture}
-                                                            alt={`${employee.firstName} ${employee.lastName}`}
-                                                            style={S.avatar}
-                                                            onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                                                        />
+                                            <div>
+                                                <div style={S.cardTop}>
+                                                    <div style={S.avatarWrap}>
+                                                        {employee.profilePicture ? (
+                                                            <img
+                                                                src={employee.profilePicture}
+                                                                alt={`${employee.firstName} ${employee.lastName}`}
+                                                                style={S.avatar}
+                                                                onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                                                            />
+                                                        ) : (
+                                                            <div style={S.avatarPlaceholder}>{getInitials(employee)}</div>
+                                                        )}
+                                                        <span style={S.statusDot(online)} />
+                                                    </div>
+
+                                                    {unread > 0 ? (
+                                                        <span
+                                                            style={{
+                                                                minWidth: 22,
+                                                                height: 22,
+                                                                padding: '0 7px',
+                                                                borderRadius: 999,
+                                                                background: '#16a34a',
+                                                                color: '#fff',
+                                                                fontSize: 11,
+                                                                fontWeight: 700,
+                                                                display: 'inline-flex',
+                                                                alignItems: 'center',
+                                                                justifyContent: 'center',
+                                                            }}
+                                                        >
+                                                            {unread > 99 ? '99+' : unread}
+                                                        </span>
                                                     ) : (
-                                                        <div style={S.avatarPlaceholder}>{getInitials(employee)}</div>
+                                                        <Badge tone={online ? 'green' : 'slate'} dot>
+                                                            {online ? 'Online' : 'Offline'}
+                                                        </Badge>
                                                     )}
-                                                    <span style={S.statusDot(online)} />
                                                 </div>
 
-                                                <Badge tone={online ? 'green' : 'slate'} dot>
-                                                    {online ? 'Online' : 'Offline'}
-                                                </Badge>
-                                            </div>
-
-                                            <div>
-                                                <h3 style={S.empName}>
-                                                    {employee.firstName} {employee.lastName}
-                                                </h3>
-                                                <span style={S.empId}>{employee.employeeId}</span>
-                                                <p style={S.designation}>{employee.designation || 'Employee'}</p>
-                                                <span style={S.deptTag}>
-                                                    {employee.department?.name || 'No Department'}
-                                                </span>
+                                                <div>
+                                                    <h3 style={S.empName}>
+                                                        {employee.firstName} {employee.lastName}
+                                                    </h3>
+                                                    <span style={S.empId}>{employee.employeeId}</span>
+                                                    <p style={S.designation}>{employee.designation || 'Employee'}</p>
+                                                    <span style={S.deptTag}>
+                                                        {employee.department?.name || 'No Department'}
+                                                    </span>
+                                                </div>
                                             </div>
 
                                             <div style={S.cardFooter}>
-                                                <span>Start conversation</span>
-                                                <MessageCircle size={14} />
+                                                <span
+                                                    style={{
+                                                        overflow: 'hidden',
+                                                        textOverflow: 'ellipsis',
+                                                        whiteSpace: 'nowrap',
+                                                        fontWeight: unread > 0 ? 700 : 500,
+                                                        color: unread > 0 ? '#111827' : '#6b7280',
+                                                    }}
+                                                >
+                                                    {lmText || 'Start conversation'}
+                                                </span>
+                                                <span style={{ flexShrink: 0, fontSize: 11, color: unread > 0 ? '#16a34a' : '#9ca3af', fontWeight: unread > 0 ? 700 : 500 }}>
+                                                    {lmTime || <MessageCircle size={14} />}
+                                                </span>
                                             </div>
                                         </div>
                                     );
@@ -435,9 +685,11 @@ const ChatListScreen = () => {
                                 <div style={{ fontSize: 32, opacity: 0.4 }}>🔍</div>
                                 <h3 style={S.stateTitle}>No employees found</h3>
                                 <p style={S.stateText}>
-                                    {search
-                                        ? 'Try searching with a different name or employee ID.'
-                                        : 'No employees are available.'}
+                                    {onlyUnread
+                                        ? 'No unread messages right now.'
+                                        : search
+                                            ? 'Try searching with a different name or employee ID.'
+                                            : 'No employees are available.'}
                                 </p>
                             </Card>
                         )

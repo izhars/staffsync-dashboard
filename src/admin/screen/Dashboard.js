@@ -5,6 +5,7 @@ import TodayAttendanceCard from "../component/TodayAttendanceCard";
 import { AdminContext, normalizeRole, ROLE_LABELS } from "../context/AdminContext";
 import { DashboardApi, AttendanceApi, EmployeesApi } from "../api";
 import NotificationApi from "../api/NotificationApi";
+import ChatMessagesBell from "../component/ChatMessagesBell";
 import { useTheme } from "../context/ThemeContext";
 import LoadingSpinner from "../component/LoadingSpinner";
 import { io } from "socket.io-client";
@@ -2513,8 +2514,11 @@ const DashboardPage = () => {
               </div>
             </div>
 
-            {/* Right side: bell button */}
-            <NotificationBell onNavigate={navigate} />
+            {/* Right side: messages & bell button */}
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <ChatMessagesBell onNavigate={navigate} />
+              <NotificationBell onNavigate={navigate} />
+            </div>
           </div>
         </div>
       </div>
