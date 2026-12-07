@@ -600,13 +600,31 @@ const ChatPage = () => {
 
         /* -- Incoming message -- */
         s.on("receive-message", (data) => {
-            if (data.to !== employeeId && data.from !== employeeId) return;
+            const fromId = idOf(data.senderId ?? data.sender ?? data.from);
+            const toId = idOf(data.toUserId ?? data.to ?? data.receiverId);
+            if (toId !== employeeId && fromId !== employeeId) return;
             const normalized = normalizeMessage(data, employeeId);
             setMessages((prev) => mergeMessages(prev, [normalized]));
             showToast(`New message from ${fullName}`, "info");
-            if (document.hasFocus() && normalized._id) {
-                s.emit("mark-as-read", { messageId: normalized._id });
+            if (document.hasFocus()) {
+                if (data.conversationId) {
+                    s.emit("mark-conversation-read", { conversationId: data.conversationId });
+                } else if (normalized._id) {
+                    s.emit("mark-as-read", { messageId: normalized._id });
+                }
             }
+        });
+
+        s.on("message-failed", (d) => {
+            if (!d?.clientId && !d?.tempId) return;
+            setMessages((prev) =>
+                prev.map((m) =>
+                    (d.clientId && m.clientId === d.clientId) ||
+                    (d.tempId && m._id === d.tempId)
+                        ? { ...m, optimistic: false, failed: true }
+                        : m
+                )
+            );
         });
 
         /* -- Our own message echoed back -- */
