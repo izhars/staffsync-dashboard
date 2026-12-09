@@ -779,10 +779,29 @@ const HRCreateEmployee = () => {
                   <label style={label}>Employee ID <span style={required}>*</span></label>
                   <input
                     style={inputStyle} type="text" name="employeeId"
-                    value={form.employeeId} onChange={handleChange}
-                    placeholder="E.g. SCAIPLE001" required disabled={formSubmitting}
+                    value={form.employeeId}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      const upper = val.trim().toUpperCase();
+                      setForm((prev) => ({
+                        ...prev,
+                        employeeId: val,
+                        weekendType: upper.startsWith("SCAIPLS")
+                          ? "none"
+                          : prev.weekendType === "none"
+                            ? "sunday"
+                            : prev.weekendType,
+                      }));
+                    }}
+                    placeholder="E.g. SCAIPLH274 or SCAIPLS112" required disabled={formSubmitting}
                   />
-                  <small style={help}>Unique ID e.g., COMPANY001</small>
+                  <small style={help}>
+                    {String(form.employeeId || "").trim().toUpperCase().startsWith("SCAIPLS")
+                      ? "Site Employee (SCAIPLS) — No Sunday/Sat-Sun Off & not eligible for Combo-Off"
+                      : String(form.employeeId || "").trim().toUpperCase().startsWith("SCAIPLH")
+                        ? "Office Employee (SCAIPLH) — Regular office leave & Combo-Off rules"
+                        : "Prefix SCAIPLH = Office, SCAIPLS = Site"}
+                  </small>
                 </div>
                 <div style={field}>
                   <label style={label}>First Name <span style={required}>*</span></label>
@@ -851,13 +870,31 @@ const HRCreateEmployee = () => {
                   <label style={label}>Weekend Type</label>
                   <select
                     style={inputStyle} name="weekendType"
-                    value={form.weekendType} onChange={handleChange}
-                    disabled={formSubmitting}
+                    value={
+                      String(form.employeeId || "").trim().toUpperCase().startsWith("SCAIPLS")
+                        ? "none"
+                        : form.weekendType
+                    }
+                    onChange={handleChange}
+                    disabled={
+                      formSubmitting ||
+                      String(form.employeeId || "").trim().toUpperCase().startsWith("SCAIPLS")
+                    }
                   >
-                    <option value="sunday">Sunday Only</option>
-                    <option value="saturday_sunday">Saturday Sunday</option>
+                    {String(form.employeeId || "").trim().toUpperCase().startsWith("SCAIPLS") ? (
+                      <option value="none">No Weekly Off (Site Employee)</option>
+                    ) : (
+                      <>
+                        <option value="sunday">Sunday Only</option>
+                        <option value="saturday_sunday">Saturday Sunday</option>
+                      </>
+                    )}
                   </select>
-                  <small style={help}>Select weekly off days</small>
+                  <small style={help}>
+                    {String(form.employeeId || "").trim().toUpperCase().startsWith("SCAIPLS")
+                      ? "Site employees cannot be assigned Sunday or Sat-Sun Off"
+                      : "Select weekly off days"}
+                  </small>
                 </div>
               </div>
 

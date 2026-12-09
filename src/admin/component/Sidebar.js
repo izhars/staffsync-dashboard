@@ -350,7 +350,7 @@ const MENU_ITEMS = [
   { path: '/admin/diagnostics', label: 'Developer Diagnostics', icon: 'diagnostics', description: 'API health, database telemetry, and request tester', roles: ['superadmin'], category: 'Developer Tools' },
   { path: '/admin/attendance-report', label: 'Reports & Analytics', icon: 'reports', description: 'Attendance trends and analytical reports', roles: ['superadmin', 'hr_admin', 'finance', 'manager', 'team_lead'], category: 'Overview' },
   { path: '/admin/recruitment', label: 'Recruitment & ATS', icon: 'recruitment', description: 'Job openings, candidate pipeline, interviews, and hiring', roles: ['superadmin', 'hr_admin', 'manager', 'team_lead', 'employee'], category: 'Overview' },
-  { path: '/admin/onboarding', label: 'Onboarding', icon: 'sparkles', description: 'Guided setup checklist for new team members', roles: ['superadmin', 'hr_admin'], category: 'Overview' },
+  { path: '/admin/pre-onboarding', label: 'Pre-Onboarding', icon: 'sparkles', description: 'Verify candidate details & documents before creating employee accounts', roles: ['superadmin', 'hr_admin'], category: 'Overview' },
   // ── Organization ──
   { path: '/admin/policies', label: 'Company Policies', icon: 'policy', description: 'Company policies, guidelines, versioning, and compliance acknowledgements', roles: ['superadmin', 'hr_admin', 'finance', 'manager', 'team_lead', 'employee'], category: 'Organization' },
   { path: '/admin/geo-fence', label: 'Geo-Fence Locations', icon: 'geo', description: 'Define office/site boundaries for geo-fenced attendance', roles: ['superadmin', 'hr_admin'], category: 'Organization' },
@@ -360,6 +360,9 @@ const MENU_ITEMS = [
   { path: '/admin/create-hr', label: 'Add HR Manager', icon: 'addHR', description: 'Create and configure new HR manager accounts', roles: ['superadmin'], category: 'User Management' },
   { path: '/admin/create-employee', label: 'Add Employee', icon: 'addEmp', description: 'Register a new team member', roles: ['superadmin', 'hr_admin'], category: 'User Management' },
   { path: '/admin/all-employee', label: 'Team Directory', icon: 'team', description: 'Browse and manage all employee records', roles: ['superadmin', 'hr_admin', 'finance', 'manager', 'team_lead'], category: 'User Management' },
+  { path: '/admin/probation', label: 'Probation Management', icon: 'onboarding', description: 'Monitor probation timelines, confirm, extend, or review employees', roles: ['superadmin', 'hr_admin'], category: 'User Management' },
+  { path: '/admin/resignations', label: 'Resignation Management', icon: 'logout', description: 'Manage employee resignations, notice periods, clearances, F&F, and exit documents', roles: ['superadmin', 'hr_admin', 'finance', 'manager', 'team_lead'], category: 'User Management' },
+  { path: '/admin/my-resignation', label: 'My Resignation', icon: 'logout', description: 'Submit and track your resignation request and exit clearances', roles: ['superadmin', 'hr_admin', 'finance', 'manager', 'team_lead', 'employee'], category: 'User Management' },
   { path: '/admin/awards', label: 'Awards', icon: 'awards', description: 'Assign and track employee awards', roles: ['superadmin', 'hr_admin', 'manager'], category: 'User Management' },
   { path: '/admin/badges', label: 'Badge Management', icon: 'badges', description: 'Create and edit recognition badges', roles: ['superadmin', 'hr_admin', 'manager', 'team_lead'], category: 'User Management' },
   // ── Attendance ──

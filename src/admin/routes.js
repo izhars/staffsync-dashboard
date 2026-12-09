@@ -43,7 +43,11 @@ import FaceEnrollmentScreen from './screen/FaceEnrollmentScreen';
 import AttendanceReport from './screen/AttendanceReport';
 import ShiftDashboard from './screen/ShiftDashboard';
 import EmailScreen from './screen/EmailManagement';
-import Onboarding from './screen/OnboardingListPage';
+import ProbationManagement from './screen/ProbationManagement';
+import ResignationManagement from './screen/ResignationManagement';
+import EmployeeResignationPortal from './screen/EmployeeResignationPortal';
+import PreOnboardingPage from './screen/PreOnboardingPage';
+import CandidateOnboardingPortal from './screen/CandidateOnboardingPortal';
 import RecruitmentATS from './screen/RecruitmentATS';
 import PublicCareersPage from './screen/PublicCareersPage';
 import ApkUploadPage from './screen/ApkUploadPage';
@@ -142,6 +146,7 @@ const AdminRoutes = () => {
             <Route path="/careers/:orgCode" element={<PublicCareersPage />} />
             <Route path="/careers/:orgCode/job/:jobId" element={<PublicCareersPage />} />
             <Route path="/apply/:jobId" element={<PublicCareersPage />} />
+            <Route path="/pre-onboarding/:token" element={<CandidateOnboardingPortal />} />
 
             {/* ── SaaS Platform Control Plane ───────────────── */}
             <Route
@@ -200,7 +205,10 @@ const AdminRoutes = () => {
               {/* ── Overview ─────────────────────────────────── */}
               <Route path="dashboard" element={guard(<Dashboard />, ALL_ROLES)} />
               <Route path="recruitment" element={guard(<RecruitmentATS />, ALL_ROLES)} />
-              <Route path="onboarding" element={guard(<Onboarding />, ALL_ADMINS)} />
+              <Route path="pre-onboarding" element={guard(<PreOnboardingPage />, ALL_ADMINS)} />
+              <Route path="resignations" element={guard(<ResignationManagement />, REPORT_ROLES)} />
+              <Route path="my-resignation" element={guard(<EmployeeResignationPortal />, ALL_ROLES)} />
+              <Route path="onboarding" element={<Navigate to="/admin/pre-onboarding" replace />} />
               <Route path="token" element={guard(<TokensDashboard />, ALL_ADMINS)} />
               <Route path="diagnostics" element={guard(<DeveloperDiagnostics />, SUPER_ONLY)} />
               <Route
@@ -302,6 +310,7 @@ const AdminRoutes = () => {
               <Route path="poll-results/:pollId" element={guard(<PollDetailPage />, WITH_MGR)} />
               <Route path="chat" element={guard(<ChatListScreen />, WITH_STAFF)} />
               <Route path="chat/:employeeId" element={guard(<ChatPage />, WITH_STAFF)} />
+              <Route path="probation" element={guard(<ProbationManagement />, ALL_ADMINS)} />
 
               {/* ── Resources ────────────────────────────────── */}
               <Route path="assets" element={guard(<HRAssetsDashboard />, FEEDBACK_ROLES)} />
