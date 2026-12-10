@@ -9,6 +9,7 @@ import CreateEmployee from './screen/HRCreateEmployee';
 import DepartmentManager from './screen/DepartmentManager';
 import DepartmentDetails from './screen/DepartmentDetails';
 import AllEmployee from './screen/AllEmployees';
+import EmployeeDetailPage from './screen/EmployeeDetailPage';
 import ProtectedRoute from './component/ProtectedRoute';
 import AdminLayout from './component/AdminLayout';
 import HolidayScreen from './screen/HolidayScreen';
@@ -248,6 +249,10 @@ const AdminRoutes = () => {
               <Route
                 path="all-employee"
                 element={guard(<AllEmployee />, DIRECTORY_ROLES)}
+              />
+              <Route
+                path="employee/:id"
+                element={guard(<EmployeeDetailPage />, DIRECTORY_ROLES)}
               />
               <Route
                 path="badges"

@@ -44,19 +44,6 @@ const formatDateInput = (val) => {
   return d.toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
 };
 
-const formatTimeInput = (val, fallback = '09:30') => {
-  if (!val) return fallback;
-  const d = new Date(val);
-  if (Number.isNaN(d.getTime())) return fallback;
-  const parts = d.toLocaleTimeString('en-GB', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-    timeZone: 'Asia/Kolkata',
-  });
-  return /^\d{2}:\d{2}$/.test(parts) ? parts : fallback;
-};
-
 const formatTimeDisplay = (val) => {
   if (!val) return '—';
   const d = new Date(val);
@@ -98,17 +85,6 @@ export default function AttendanceRegularizationScreen() {
   const [myStatusFilter, setMyStatusFilter] = useState('');
   const [teamStatusFilter, setTeamStatusFilter] = useState('pending');
   const [teamSearch, setTeamSearch] = useState('');
-
-  // Submit Regularization Modal
-  const [showRequestModal, setShowRequestModal] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
-  const [formError, setFormError] = useState('');
-  const [form, setForm] = useState({
-    date: new Date().toISOString().slice(0, 10),
-    checkInTime: '09:30',
-    checkOutTime: '18:30',
-    reason: '',
-  });
 
   // Review Modal
   const [reviewTarget, setReviewTarget] = useState(null); // { reg, action: 'approved' | 'rejected' }
@@ -173,60 +149,6 @@ export default function AttendanceRegularizationScreen() {
   useEffect(() => {
     loadData(false);
   }, [loadData]);
-
-  const openNewRequest = (prefillDay = null) => {
-    setFormError('');
-    if (prefillDay) {
-      setForm({
-        date: formatDateInput(prefillDay.date),
-        checkInTime: formatTimeInput(prefillDay.checkIn?.time, '09:30'),
-        checkOutTime: '18:30',
-        reason: 'Forgot to punch out at end of shift',
-      });
-    } else {
-      setForm({
-        date: new Date().toISOString().slice(0, 10),
-        checkInTime: '09:30',
-        checkOutTime: '18:30',
-        reason: '',
-      });
-    }
-    setShowRequestModal(true);
-  };
-
-  const handleSubmitRequest = async (e) => {
-    e.preventDefault();
-    setFormError('');
-    if (!form.date || !form.checkInTime || !form.checkOutTime || !form.reason.trim()) {
-      setFormError('Date, check-in time, check-out time, and reason are all required.');
-      return;
-    }
-
-    setSubmitting(true);
-    try {
-      const requestedCheckIn = `${form.date}T${form.checkInTime}:00+05:30`;
-      const requestedCheckOut = `${form.date}T${form.checkOutTime}:00+05:30`;
-      const res = await AttendanceApi.requestRegularization({
-        date: form.date,
-        requestedCheckIn,
-        requestedCheckOut,
-        reason: form.reason.trim(),
-      });
-      const payload = unwrapPayload(res);
-      if (!payload?.success) {
-        setFormError(payload?.message || 'Failed to submit regularization request');
-        setSubmitting(false);
-        return;
-      }
-      setShowRequestModal(false);
-      showToast('green', payload.message || 'Regularization request submitted');
-      loadData(true);
-    } catch (err) {
-      setFormError(err.message || 'Submission failed');
-    } finally {
-      setSubmitting(false);
-    }
-  };
 
   const handleConfirmReview = async (e) => {
     e.preventDefault();
@@ -324,7 +246,7 @@ export default function AttendanceRegularizationScreen() {
                 Attendance Regularization
               </h1>
               <p style={{ margin: '2px 0 0', fontSize: 13, color: t.textSecondary }}>
-                Correct missed punch-outs or attendance times and manage approval requests
+                Review and approve regularization requests and track history (submitted via StaffSync mobile app)
               </p>
             </div>
           </div>
@@ -338,13 +260,6 @@ export default function AttendanceRegularizationScreen() {
             style={{ ...btnGhostV2(isDarkMode), padding: '8px 14px', fontSize: 13 }}
           >
             {refreshing ? 'Refreshing…' : '↻ Refresh'}
-          </button>
-          <button
-            type="button"
-            onClick={() => openNewRequest(missedDays[0] || null)}
-            style={{ ...btnPrimaryV2(isDarkMode), padding: '8px 16px', fontSize: 13 }}
-          >
-            + Request Regularization
           </button>
         </div>
       </div>
@@ -419,24 +334,8 @@ export default function AttendanceRegularizationScreen() {
                 ⚠️ You have {missedDays.length} day(s) with a missed punch-out
               </div>
               <div style={{ fontSize: 12.5, color: t.textSecondary, marginTop: 2 }}>
-                Submit a regularization request with your actual check-out time to update your working hours.
+                Please submit regularization requests from the StaffSync mobile app to update your working hours.
               </div>
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              {missedDays.slice(0, 3).map((day) => (
-                <button
-                  key={day.date}
-                  type="button"
-                  onClick={() => openNewRequest(day)}
-                  style={{
-                    ...btnPrimaryV2(isDarkMode),
-                    padding: '6px 12px',
-                    fontSize: 12,
-                  }}
-                >
-                  Fix {formatDate(day.date)} (In: {day.checkInTimeFormatted || formatTimeDisplay(day.checkIn?.time)})
-                </button>
-              ))}
             </div>
           </div>
         </CardV2>
@@ -654,121 +553,6 @@ export default function AttendanceRegularizationScreen() {
             </table>
           </div>
         </CardV2>
-      )}
-
-      {/* Submit Request Modal */}
-      {showRequestModal && (
-        <div
-          onClick={() => !submitting && setShowRequestModal(false)}
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(15, 23, 42, 0.55)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            padding: 16,
-            zIndex: 1000,
-          }}
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            style={{
-              width: '100%',
-              maxWidth: 440,
-              background: t.cardBg,
-              color: t.textPrimary,
-              borderRadius: 16,
-              padding: 24,
-              border: `1px solid ${t.border}`,
-              boxShadow: '0 20px 45px rgba(0,0,0,0.25)',
-            }}
-          >
-            <h2 style={{ margin: '0 0 4px', fontSize: 17, fontWeight: 700 }}>
-              Submit Attendance Regularization
-            </h2>
-            <p style={{ margin: '0 0 16px', fontSize: 12.5, color: t.textSecondary }}>
-              Provide your actual check-in and check-out times for approval.
-            </p>
-
-            {formError && (
-              <div style={{ marginBottom: 12 }}>
-                <BadgeV2 isDark={isDarkMode} tone="red">{formError}</BadgeV2>
-              </div>
-            )}
-
-            <form onSubmit={handleSubmitRequest}>
-              <div style={{ marginBottom: 12 }}>
-                <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, marginBottom: 5, color: t.textSecondary }}>
-                  Date
-                </label>
-                <input
-                  type="date"
-                  max={new Date().toISOString().slice(0, 10)}
-                  value={form.date}
-                  onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))}
-                  style={inputStyleV2(isDarkMode)}
-                />
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 12 }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, marginBottom: 5, color: t.textSecondary }}>
-                    Check-In Time (IST)
-                  </label>
-                  <input
-                    type="time"
-                    value={form.checkInTime}
-                    onChange={(e) => setForm((f) => ({ ...f, checkInTime: e.target.value }))}
-                    style={inputStyleV2(isDarkMode)}
-                  />
-                </div>
-                <div>
-                  <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, marginBottom: 5, color: t.textSecondary }}>
-                    Check-Out Time (IST)
-                  </label>
-                  <input
-                    type="time"
-                    value={form.checkOutTime}
-                    onChange={(e) => setForm((f) => ({ ...f, checkOutTime: e.target.value }))}
-                    style={inputStyleV2(isDarkMode)}
-                  />
-                </div>
-              </div>
-
-              <div style={{ marginBottom: 16 }}>
-                <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, marginBottom: 5, color: t.textSecondary }}>
-                  Reason
-                </label>
-                <textarea
-                  rows={3}
-                  value={form.reason}
-                  onChange={(e) => setForm((f) => ({ ...f, reason: e.target.value }))}
-                  placeholder="e.g. Forgot to punch out after client call at 6:30 PM"
-                  style={{ ...inputStyleV2(isDarkMode), height: 'auto', padding: '10px 12px', resize: 'vertical' }}
-                />
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-                <button
-                  type="button"
-                  onClick={() => setShowRequestModal(false)}
-                  disabled={submitting}
-                  style={{ ...btnGhostV2(isDarkMode), padding: '8px 14px', fontSize: 13 }}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  style={{ ...btnPrimaryV2(isDarkMode), padding: '8px 16px', fontSize: 13 }}
-                >
-                  {submitting ? 'Submitting…' : 'Submit Request'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
       )}
 
       {/* Review Confirmation Modal */}

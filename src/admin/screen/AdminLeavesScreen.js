@@ -54,8 +54,23 @@ const LEAVE_TYPE_CONFIG = {
 const formatDate = (dateString) => {
   if (!dateString) return "N/A";
   return new Date(dateString).toLocaleDateString('en-IN', {
-    year: 'numeric', month: 'short', day: 'numeric'
+    year: 'numeric', month: 'short', day: 'numeric', timeZone: 'Asia/Kolkata',
   });
+};
+
+const formatDateTimeIST = (dateString) => {
+  if (!dateString) return "N/A";
+  return new Date(dateString).toLocaleString('en-IN', {
+    day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata',
+  });
+};
+
+const attendanceTone = (st) => {
+  if (st === 'present') return 'green';
+  if (st === 'LEAVE_PENDING') return 'amber';
+  if (['FULL_DAY_LEAVE', 'FIRST_HALF_LEAVE', 'SECOND_HALF_LEAVE', 'on-leave'].includes(st)) return 'blue';
+  if (st === 'absent') return 'red';
+  return 'slate';
 };
 
 const getStatusConfig = (status) => {
@@ -461,7 +476,7 @@ export default function AdminLeavesScreen({ token }) {
               <table style={{ width: '100%', borderCollapse: 'separate', borderSpacing: 0, fontSize: 13, minWidth: 1100 }}>
                 <thead>
                   <tr style={{ background: '#f9fafb' }}>
-                    {['Employee', 'Leave type', 'Duration', 'Dates', 'Reason', 'Status', 'Actions'].map((h, idx) => (
+                    {['Employee', 'Leave type', 'Duration', 'Dates & Request Time', 'Attendance & Deadline', 'Reason', 'Status', 'Actions'].map((h, idx) => (
                       <th key={idx} style={{
                         padding: '12px 16px', textAlign: 'left', fontWeight: 600,
                         color: '#9ca3af', fontSize: 11, textTransform: 'uppercase',
@@ -516,11 +531,13 @@ export default function AdminLeavesScreen({ token }) {
                             {leave.totalDays} day{leave.totalDays !== 1 ? 's' : ''}
                           </div>
                           <Badge tone={leave.leaveDuration === 'half' ? 'amber' : 'blue'}>
-                            {(leave.leaveDuration || 'full').toUpperCase()}
+                            {leave.leaveDuration === 'half'
+                              ? (leave.halfDayType === 'first_half' ? 'FIRST HALF' : 'SECOND HALF')
+                              : 'FULL DAY'}
                           </Badge>
                         </td>
 
-                        {/* Dates */}
+                        {/* Dates & Request Time */}
                         <td style={{ padding: 14 }}>
                           <div style={{ color: '#1a1d29', fontWeight: 600, fontSize: 12.5 }}>
                             {formatDate(leave.startDate)}
@@ -530,9 +547,27 @@ export default function AdminLeavesScreen({ token }) {
                               to {formatDate(leave.endDate)}
                             </div>
                           )}
-                          <div style={{ fontSize: 11, color: '#9ca3af', marginTop: 2 }}>
-                            Applied: {formatDate(leave.appliedOn)}
+                          <div style={{ fontSize: 11, color: '#6b7280', marginTop: 2 }}>
+                            Req: {formatDateTimeIST(leave.createdAt || leave.appliedOn)}
                           </div>
+                        </td>
+
+                        {/* Attendance & Deadline */}
+                        <td style={{ padding: 14 }}>
+                          <Badge tone={attendanceTone(leave.currentAttendanceStatus)}>
+                            {leave.currentAttendanceStatus || 'LEAVE_PENDING'}
+                          </Badge>
+                          {(leave.attendanceConflict?.hasConflict ||
+                            (leave.status === 'pending' && leave.hasPunchedInOnDate && (leave.leaveDuration === 'full' || leave.halfDayType === 'first_half'))) && (
+                            <div style={{ marginTop: 4 }}>
+                              <Badge tone="red">Punched In Conflict</Badge>
+                            </div>
+                          )}
+                          {leave.status === 'pending' && leave.approvalDeadline && (
+                            <div style={{ fontSize: 11, color: '#6b7280', marginTop: 4 }}>
+                              Deadline: {formatDateTimeIST(leave.approvalDeadline)}
+                            </div>
+                          )}
                         </td>
 
                         {/* Reason */}

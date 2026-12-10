@@ -1,5 +1,6 @@
 // src/pages/AllEmployees.js
 import React, { useEffect, useState, useContext, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { AdminContext } from '../context/AdminContext';
 import { EmployeesApi, AuthApi } from '../api';
 import {
@@ -12,6 +13,7 @@ const toneFor = {
 };
 
 const AllEmployees = () => {
+  const navigate = useNavigate();
   const [employees, setEmployees] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -78,9 +80,8 @@ const AllEmployees = () => {
   useEffect(() => { fetchEmployees(); }, []);
 
   const handleRowClick = (employee) => {
-    setSelectedEmployee(employee);
-    setShowModal(true);
-    if (managers.length === 0) fetchManagers();
+    if (!employee?._id) return;
+    navigate(`/admin/employee/${employee._id}`, { state: { employee } });
   };
 
   const handleCloseModal = () => {

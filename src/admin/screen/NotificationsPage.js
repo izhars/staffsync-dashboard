@@ -112,6 +112,7 @@ export default function AdminNotifications() {
       leave: true,
       payroll: true,
       announcements: true,
+      polls: true,
       tasks: true,
       expenses: true,
       tickets: true,
@@ -144,6 +145,7 @@ export default function AdminNotifications() {
             leave: res.data.categories?.leave ?? true,
             payroll: res.data.categories?.payroll ?? true,
             announcements: res.data.categories?.announcements ?? true,
+            polls: res.data.categories?.polls ?? true,
             tasks: res.data.categories?.tasks ?? true,
             expenses: res.data.categories?.expenses ?? true,
             tickets: res.data.categories?.tickets ?? true,
@@ -435,6 +437,8 @@ export default function AdminNotifications() {
       navigate("/admin/expenses");
     } else if (meta?.announcementId || type === "announcement") {
       navigate("/admin/announcements");
+    } else if (meta?.pollId || type === "poll") {
+      navigate("/admin/polls");
     }
   };
 
@@ -636,6 +640,7 @@ export default function AdminNotifications() {
                   <option value="payroll">💰 Payroll</option>
                   <option value="task">📋 Tasks</option>
                   <option value="announcement">📢 Announcements</option>
+                  <option value="poll">📊 Polls</option>
                   <option value="ticket">🎫 Support Tickets</option>
                   <option value="expense">💳 Expenses</option>
                   <option value="info">ℹ️ Info</option>
@@ -1153,6 +1158,12 @@ export default function AdminNotifications() {
                             label: "Announcements",
                             desc: "Important company-wide and role announcements",
                             icon: "announcement",
+                          },
+                          {
+                            key: "polls",
+                            label: "Polls & Surveys",
+                            desc: "New employee polls and voting reminders",
+                            icon: "poll",
                           },
                           {
                             key: "expenses",

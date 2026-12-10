@@ -12,6 +12,8 @@ import {
   ShieldCheck,
   RotateCcw,
   Trash2,
+  Mail,
+  Download,
 } from "lucide-react";
 import { BASE_URL } from "../api/config";
 import {
@@ -105,6 +107,96 @@ const PreOnboardingPage = () => {
     probationPeriodMonths: 6,
   });
   const [activating, setActivating] = useState(false);
+
+  // Offer Letter Modal
+  const [offerCandidate, setOfferCandidate] = useState(null);
+  const [offerForm, setOfferForm] = useState({
+    offeredSalary: "",
+    joiningDate: "",
+    workLocation: "",
+    remarks: "",
+  });
+  const [offerBusy, setOfferBusy] = useState(false);
+
+  const openOfferModal = (c) => {
+    setOfferCandidate(c);
+    const jd = c.offerLetter?.joiningDate || c.expectedJoiningDate;
+    setOfferForm({
+      offeredSalary: c.offerLetter?.offeredSalary || "",
+      joiningDate: jd ? new Date(jd).toISOString().slice(0, 10) : "",
+      workLocation: c.offerLetter?.workLocation || "",
+      remarks: c.offerLetter?.remarks || "",
+    });
+  };
+
+  const handlePreviewOfferLetter = async () => {
+    if (!offerCandidate) return;
+    setOfferBusy(true);
+    try {
+      const token = localStorage.getItem(TOKEN_KEY);
+      const params = new URLSearchParams();
+      if (offerForm.offeredSalary !== "") params.set("offeredSalary", offerForm.offeredSalary);
+      if (offerForm.joiningDate) params.set("joiningDate", offerForm.joiningDate);
+      if (offerForm.workLocation) params.set("workLocation", offerForm.workLocation);
+      if (offerForm.remarks) params.set("remarks", offerForm.remarks);
+
+      const res = await fetch(
+        `${BASE_URL}/pre-onboarding/${offerCandidate._id}/offer-letter?${params.toString()}`,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.message || "Failed to generate offer letter");
+      }
+      const html = await res.text();
+      const win = window.open("", "_blank");
+      if (win) {
+        win.document.open();
+        win.document.write(html);
+        win.document.close();
+      }
+      fetchCandidates();
+    } catch (err) {
+      setError(err.message || "Failed to preview offer letter");
+    } finally {
+      setOfferBusy(false);
+    }
+  };
+
+  const handleSendOfferLetter = async (e) => {
+    e.preventDefault();
+    if (!offerCandidate) return;
+    setOfferBusy(true);
+    setError("");
+    try {
+      const token = localStorage.getItem(TOKEN_KEY);
+      const res = await fetch(
+        `${BASE_URL}/pre-onboarding/${offerCandidate._id}/offer-letter/send`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({
+            offeredSalary: offerForm.offeredSalary ? Number(offerForm.offeredSalary) : 0,
+            joiningDate: offerForm.joiningDate || undefined,
+            workLocation: offerForm.workLocation,
+            remarks: offerForm.remarks,
+          }),
+        }
+      );
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.message || "Failed to send offer letter");
+      setOfferCandidate(json.data);
+      fetchCandidates();
+      showToast(json.message || `Offer letter sent to ${offerCandidate.email}`);
+    } catch (err) {
+      setError(err.message || "Failed to send offer letter");
+    } finally {
+      setOfferBusy(false);
+    }
+  };
 
   const showToast = (msg) => {
     setNotice(msg);
@@ -512,6 +604,14 @@ const PreOnboardingPage = () => {
                             >
                               <FileText size={13} /> Review
                             </button>
+                            {c.allRequiredApproved && (
+                              <button
+                                onClick={() => openOfferModal(c)}
+                                style={{ padding: "5px 10px", borderRadius: 7, border: "1px solid #bfdbfe", background: "#eff6ff", color: "#1d4ed8", fontSize: 11.5, fontWeight: 700, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 4 }}
+                              >
+                                <Mail size={13} /> Offer Letter
+                              </button>
+                            )}
                             {c.allRequiredApproved && !c.activated && (
                               <button
                                 onClick={() => {
@@ -820,6 +920,89 @@ const PreOnboardingPage = () => {
                 <button type="submit" disabled={activating} style={{ padding: "8px 16px", borderRadius: 8, border: "none", background: "#16a34a", color: "#fff", fontWeight: 700, cursor: "pointer" }}>
                   {activating ? "Creating..." : "Confirm & Activate"}
                 </button>
+              </div>
+            </form>
+          </div>
+        )}
+
+        {/* Offer Letter Modal */}
+        {offerCandidate && (
+          <div onClick={() => !offerBusy && setOfferCandidate(null)} style={{ position: "fixed", inset: 0, background: "rgba(15,23,42,0.45)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1100, padding: 16 }}>
+            <form onSubmit={handleSendOfferLetter} onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: 500, background: "#fff", borderRadius: 16, padding: 22 }}>
+              <h3 style={{ margin: "0 0 4px", fontSize: 17, fontWeight: 700 }}>Generate &amp; Send Offer Letter</h3>
+              <p style={{ margin: "0 0 14px", fontSize: 12.5, color: "#64748b" }}>
+                Candidate: <strong>{offerCandidate.fullName}</strong> ({offerCandidate.email})
+              </p>
+
+              {offerCandidate.offerLetter?.sentAt && (
+                <div style={{ marginBottom: 12, padding: "8px 12px", borderRadius: 8, background: "#dcfce7", color: "#166534", fontSize: 12, fontWeight: 600 }}>
+                  Offer letter last sent to {offerCandidate.offerLetter.sentTo} on {formatDate(offerCandidate.offerLetter.sentAt)}
+                </div>
+              )}
+
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10, marginBottom: 12 }}>
+                <div>
+                  <label style={{ fontSize: 12, fontWeight: 600 }}>Offered CTC / Salary (INR)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    placeholder="e.g. 50000"
+                    value={offerForm.offeredSalary}
+                    onChange={(e) => setOfferForm({ ...offerForm, offeredSalary: e.target.value })}
+                    style={{ width: "100%", padding: 8, borderRadius: 8, border: "1px solid #cbd5e1", marginTop: 4, boxSizing: "border-box" }}
+                  />
+                </div>
+                <div>
+                  <label style={{ fontSize: 12, fontWeight: 600 }}>Joining Date</label>
+                  <input
+                    type="date"
+                    value={offerForm.joiningDate}
+                    onChange={(e) => setOfferForm({ ...offerForm, joiningDate: e.target.value })}
+                    style={{ width: "100%", padding: 8, borderRadius: 8, border: "1px solid #cbd5e1", marginTop: 4, boxSizing: "border-box" }}
+                  />
+                </div>
+              </div>
+
+              <div style={{ marginBottom: 12 }}>
+                <label style={{ fontSize: 12, fontWeight: 600 }}>Work Location</label>
+                <input
+                  placeholder="e.g. Noida Head Office / Site"
+                  value={offerForm.workLocation}
+                  onChange={(e) => setOfferForm({ ...offerForm, workLocation: e.target.value })}
+                  style={{ width: "100%", padding: 8, borderRadius: 8, border: "1px solid #cbd5e1", marginTop: 4, boxSizing: "border-box" }}
+                />
+              </div>
+
+              <div style={{ marginBottom: 16 }}>
+                <label style={{ fontSize: 12, fontWeight: 600 }}>Additional Terms / Remarks</label>
+                <textarea
+                  rows={3}
+                  placeholder="Optional probation terms, reporting time, or welcome note..."
+                  value={offerForm.remarks}
+                  onChange={(e) => setOfferForm({ ...offerForm, remarks: e.target.value })}
+                  style={{ width: "100%", padding: 8, borderRadius: 8, border: "1px solid #cbd5e1", marginTop: 4, boxSizing: "border-box" }}
+                />
+              </div>
+
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+                <button
+                  type="button"
+                  disabled={offerBusy}
+                  onClick={handlePreviewOfferLetter}
+                  style={{ ...btnGhost, display: "inline-flex", alignItems: "center", gap: 6 }}
+                >
+                  <Download size={14} /> Preview / Print
+                </button>
+                <div style={{ display: "flex", gap: 8 }}>
+                  <button type="button" onClick={() => setOfferCandidate(null)} style={btnGhost}>Close</button>
+                  <button
+                    type="submit"
+                    disabled={offerBusy}
+                    style={{ padding: "8px 16px", borderRadius: 8, border: "none", background: PRIMARY, color: "#fff", fontWeight: 700, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 6 }}
+                  >
+                    <Mail size={14} /> {offerBusy ? "Sending..." : "Send to Email"}
+                  </button>
+                </div>
               </div>
             </form>
           </div>

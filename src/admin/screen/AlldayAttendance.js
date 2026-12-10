@@ -87,10 +87,32 @@ const deptColor = (d) => {
 };
 
 const statusTone = (status) =>
-  ({ present: "green", absent: "red", "on-leave": "amber", "half-day": "amber" }[status] || "slate");
+  ({
+    present: "green",
+    absent: "red",
+    "on-leave": "amber",
+    FULL_DAY_LEAVE: "blue",
+    FIRST_HALF_LEAVE: "amber",
+    SECOND_HALF_LEAVE: "amber",
+    LEAVE_PENDING: "amber",
+    "half-day": "amber",
+    "half-day-first": "amber",
+    "half-day-second": "amber",
+  }[status] || "slate");
 
 const statusLabel = (status) =>
-  ({ present: "Present", absent: "Absent", "on-leave": "On Leave", "half-day": "Half Day" }[status] || status);
+  ({
+    present: "Present",
+    absent: "Absent",
+    "on-leave": "On Leave",
+    FULL_DAY_LEAVE: "Full Day Leave",
+    FIRST_HALF_LEAVE: "First Half Leave",
+    SECOND_HALF_LEAVE: "Second Half Leave",
+    LEAVE_PENDING: "Leave Pending",
+    "half-day": "Half Day",
+    "half-day-first": "First Half Leave",
+    "half-day-second": "Second Half Leave",
+  }[status] || status);
 
 const roleTone = (role) =>
   ({ hr_admin: "purple", hr: "purple", admin: "red", employee: "blue", manager: "amber" }[role] || "slate");
@@ -136,56 +158,10 @@ const AllDayAttendance = () => {
     onLeaveCount: 0, weeklyOffCount: 0, comboOffCount: 0,
   });
 
-  /* ─── Regularization state ──────────────────────────────────────────── */
-  const [showRegModal, setShowRegModal] = useState(false);
-  const [regularizations, setRegularizations] = useState([]);
-  const [regLoading, setRegLoading] = useState(false);
-  const [reviewingId, setReviewingId] = useState(null);
-  const [reviewRemarks, setReviewRemarks] = useState({});
-  const [regSuccessMsg, setRegSuccessMsg] = useState("");
-
   /* ─── Role gating ────────────────────────────────────────────────────── */
   const role = (admin?.role || "").toLowerCase();
   const canAccessPage = ALLOWED_ROLES.includes(role);
   const canExport = EXPORT_ROLES.includes(role);
-
-  const fetchRegularizations = async () => {
-    try {
-      setRegLoading(true);
-      const res = await AttendanceApi.getAllRegularizations({ status: "pending" });
-      if (res?.success) {
-        setRegularizations(res.regularizations || []);
-      }
-    } catch (err) {
-      console.error("Failed to fetch regularizations:", err);
-    } finally {
-      setRegLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    if (canAccessPage) {
-      fetchRegularizations();
-    }
-  }, [canAccessPage]);
-
-  const handleReview = async (id, status) => {
-    try {
-      setReviewingId(id);
-      const remarks = reviewRemarks[id] || "";
-      const res = await AttendanceApi.reviewRegularization(id, { status, reviewRemarks: remarks });
-      if (res?.success) {
-        setRegSuccessMsg(`Request ${status} successfully!`);
-        setTimeout(() => setRegSuccessMsg(""), 3500);
-        await fetchRegularizations();
-        await fetchAttendance(selectedDate);
-      }
-    } catch (err) {
-      console.error("Review error:", err);
-    } finally {
-      setReviewingId(null);
-    }
-  };
 
   /* ─── Fetch ──────────────────────────────────────────────────────────── */
   const fetchAttendance = async (date) => {
@@ -198,7 +174,7 @@ const AllDayAttendance = () => {
       if (result.success) {
         const arr = responseData.attendance || [];
         const present = arr.filter((r) => r.status === "present").length;
-        const onLeave = arr.filter((r) => r.status === "on-leave").length;
+        const onLeave = arr.filter((r) => ["on-leave", "FULL_DAY_LEAVE", "FIRST_HALF_LEAVE", "SECOND_HALF_LEAVE"].includes(r.status)).length;
         const late = arr.filter((r) => r.isLate).length;
         const total = responseData.totalEmployees || arr.length;
 
@@ -379,41 +355,6 @@ const AllDayAttendance = () => {
               </div>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <button
-                className="ds-btn-ghost"
-                style={{
-                  ...btnGhost,
-                  height: 32,
-                  padding: "0 12px",
-                  fontSize: 12,
-                  position: "relative",
-                  borderColor: regularizations.length > 0 ? COLORS.amber.border : undefined,
-                  background: regularizations.length > 0 ? COLORS.amber.bg : undefined,
-                }}
-                onClick={() => {
-                  setShowRegModal(true);
-                  fetchRegularizations();
-                }}
-                title="Review pending regularization requests"
-              >
-                <Icon d={Icons.clock} size={13} color={COLORS.amber.text} />
-                Regularization
-                {regularizations.length > 0 && (
-                  <span
-                    style={{
-                      background: COLORS.amber.text,
-                      color: "#fff",
-                      borderRadius: 10,
-                      padding: "1px 6px",
-                      fontSize: 10,
-                      fontWeight: 700,
-                      marginLeft: 4,
-                    }}
-                  >
-                    {regularizations.length}
-                  </span>
-                )}
-              </button>
               <Badge tone={dateBadgeTone} dot>{format(selectedDate, "MMM d, yyyy")}</Badge>
               <button
                 className="ds-btn-ghost"
@@ -882,240 +823,6 @@ const AllDayAttendance = () => {
               </table>
             </div>
           </Card>
-        )}
-
-        {/* ── Regularization Review Modal ──────────────────────────────── */}
-        {showRegModal && (
-          <div
-            style={{
-              position: "fixed",
-              top: 0,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              background: "rgba(15, 23, 42, 0.45)",
-              backdropFilter: "blur(4px)",
-              zIndex: 999,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              padding: 16,
-            }}
-          >
-            <div
-              style={{
-                background: CARD_BG,
-                borderRadius: 16,
-                boxShadow: "0 20px 25px -5px rgba(0,0,0,0.1), 0 8px 10px -6px rgba(0,0,0,0.1)",
-                width: "100%",
-                maxWidth: 750,
-                maxHeight: "85vh",
-                display: "flex",
-                flexDirection: "column",
-                overflow: "hidden",
-                border: "0.5px solid #f3f4f6",
-              }}
-            >
-              {/* Modal Header */}
-              <div
-                style={{
-                  padding: "16px 22px",
-                  borderBottom: "0.5px solid #f3f4f6",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "space-between",
-                }}
-              >
-                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-                  <IconChip tone="amber" size={32}>
-                    <Icon d={Icons.clock} size={15} color={COLORS.amber.text} />
-                  </IconChip>
-                  <div>
-                    <div style={{ fontSize: 15, fontWeight: 700, color: "#1a1d29" }}>
-                      Attendance Regularization Requests
-                    </div>
-                    <div style={{ fontSize: 11.5, color: "#9ca3af" }}>
-                      Review and approve employee missed punches or check-in adjustments
-                    </div>
-                  </div>
-                </div>
-
-                <button
-                  onClick={() => setShowRegModal(false)}
-                  style={{
-                    background: "none",
-                    border: "none",
-                    fontSize: 20,
-                    cursor: "pointer",
-                    color: "#9ca3af",
-                  }}
-                >
-                  ×
-                </button>
-              </div>
-
-              {/* Success Banner */}
-              {regSuccessMsg && (
-                <div
-                  style={{
-                    background: COLORS.green.bg,
-                    borderBottom: `0.5px solid ${COLORS.green.border}`,
-                    color: COLORS.green.text,
-                    padding: "10px 22px",
-                    fontSize: 12.5,
-                    fontWeight: 600,
-                  }}
-                >
-                  {regSuccessMsg}
-                </div>
-              )}
-
-              {/* Modal Body */}
-              <div style={{ padding: 22, overflowY: "auto", flex: 1 }}>
-                {regLoading ? (
-                  <div style={{ minHeight: 180, display: "flex", alignItems: "center", justifyContent: "center", flexDirection: "column", gap: 10, color: "#9ca3af", fontSize: 13 }}>
-                    <Spinner size={24} />
-                    Loading regularization requests…
-                  </div>
-                ) : regularizations.length === 0 ? (
-                  <div style={{ textAlign: "center", padding: "40px 20px" }}>
-                    <IconChip tone="slate" size={44}>
-                      <Icon d={Icons.check} size={20} color={COLORS.green.text} />
-                    </IconChip>
-                    <div style={{ marginTop: 12, fontSize: 15, fontWeight: 600, color: "#1a1d29" }}>
-                      No Pending Regularizations
-                    </div>
-                    <div style={{ fontSize: 12, color: "#9ca3af", marginTop: 4 }}>
-                      All attendance regularization requests have been reviewed.
-                    </div>
-                  </div>
-                ) : (
-                  <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-                    {regularizations.map((reg) => {
-                      const emp = reg.employee || {};
-                      const isReviewing = reviewingId === reg._id;
-                      const formattedDate = reg.date
-                        ? format(new Date(reg.date), "EEE, dd MMM yyyy")
-                        : "—";
-                      const inTimeStr = reg.requestedCheckIn
-                        ? format(new Date(reg.requestedCheckIn), "hh:mm a")
-                        : "—";
-                      const outTimeStr = reg.requestedCheckOut
-                        ? format(new Date(reg.requestedCheckOut), "hh:mm a")
-                        : "—";
-
-                      return (
-                        <div
-                          key={reg._id}
-                          style={{
-                            border: "0.5px solid #e5e7eb",
-                            borderRadius: 12,
-                            padding: 16,
-                            background: "#fafbfc",
-                          }}
-                        >
-                          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10, flexWrap: "wrap" }}>
-                            <div>
-                              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                                <span style={{ fontWeight: 700, fontSize: 13.5, color: "#1a1d29" }}>
-                                  {emp.firstName} {emp.lastName}
-                                </span>
-                                <Badge tone="slate">{emp.employeeId || "No ID"}</Badge>
-                                {emp.department && <Badge tone="blue">{emp.department.name || emp.department}</Badge>}
-                              </div>
-                              <div style={{ fontSize: 12, color: "#4b5563", marginTop: 4 }}>
-                                Target Date: <strong style={{ color: "#1a1d29" }}>{formattedDate}</strong>
-                              </div>
-                            </div>
-                            <Badge tone="amber">Pending Review</Badge>
-                          </div>
-
-                          <div style={{ display: "flex", gap: 16, marginTop: 10, background: CARD_BG, padding: "8px 12px", borderRadius: 8, border: "0.5px solid #f3f4f6" }}>
-                            <div style={{ fontSize: 12 }}>
-                              <span style={{ color: "#9ca3af" }}>Req. Check-in: </span>
-                              <strong style={{ color: COLORS.green.text, fontFamily: mono }}>{inTimeStr}</strong>
-                            </div>
-                            <div style={{ fontSize: 12 }}>
-                              <span style={{ color: "#9ca3af" }}>Req. Check-out: </span>
-                              <strong style={{ color: COLORS.red.text, fontFamily: mono }}>{outTimeStr}</strong>
-                            </div>
-                          </div>
-
-                          <div style={{ marginTop: 8, fontSize: 12, color: "#374151" }}>
-                            <span style={{ color: "#9ca3af", fontWeight: 600 }}>Reason: </span>
-                            {reg.reason}
-                          </div>
-
-                          <div style={{ marginTop: 12, display: "flex", gap: 10, alignItems: "center" }}>
-                            <input
-                              type="text"
-                              placeholder="Review remarks (optional)…"
-                              value={reviewRemarks[reg._id] || ""}
-                              onChange={(e) =>
-                                setReviewRemarks({ ...reviewRemarks, [reg._id]: e.target.value })
-                              }
-                              style={{ ...inputStyle, height: 32, fontSize: 12, flex: 1 }}
-                            />
-                            <button
-                              style={{
-                                ...btnGhost,
-                                height: 32,
-                                padding: "0 14px",
-                                background: COLORS.green.bg,
-                                color: COLORS.green.text,
-                                borderColor: COLORS.green.border,
-                                fontSize: 12,
-                                fontWeight: 700,
-                              }}
-                              disabled={isReviewing}
-                              onClick={() => handleReview(reg._id, "approved")}
-                            >
-                              {isReviewing ? "Saving…" : "Approve"}
-                            </button>
-                            <button
-                              style={{
-                                ...btnGhost,
-                                height: 32,
-                                padding: "0 14px",
-                                background: COLORS.red.bg,
-                                color: COLORS.red.text,
-                                borderColor: COLORS.red.border,
-                                fontSize: 12,
-                                fontWeight: 700,
-                              }}
-                              disabled={isReviewing}
-                              onClick={() => handleReview(reg._id, "rejected")}
-                            >
-                              Reject
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-
-              {/* Modal Footer */}
-              <div
-                style={{
-                  padding: "12px 22px",
-                  borderTop: "0.5px solid #f3f4f6",
-                  background: "#fafbfc",
-                  display: "flex",
-                  justifyContent: "flex-end",
-                }}
-              >
-                <button
-                  className="ds-btn-ghost"
-                  style={{ ...btnGhost, height: 32, padding: "0 14px" }}
-                  onClick={() => setShowRegModal(false)}
-                >
-                  Close
-                </button>
-              </div>
-            </div>
-          </div>
         )}
       </main>
     </div>
