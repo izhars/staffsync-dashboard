@@ -249,6 +249,22 @@ class AttendanceApi extends ApiBase {
       return { success: false, message: error.message };
     }
   }
+
+  async adminRegularize(data) {
+    try {
+      return await this.fetchWithErrorHandling(`${this.endpoint}/regularization/admin`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${this.getAuthToken()}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(data),
+      });
+    } catch (error) {
+      console.error("❌ [adminRegularize] Error:", error);
+      return { success: false, message: error.message };
+    }
+  }
 }
 
 export default new AttendanceApi();

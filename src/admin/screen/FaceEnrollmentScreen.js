@@ -49,9 +49,12 @@ const FaceEnrollmentScreen = () => {
     const [error, setError] = useState("");
     const [successMsg, setSuccessMsg] = useState("");
 
-    // Filters
+    // Filters & Pagination
     const [searchTerm, setSearchTerm] = useState("");
     const [statusFilter, setStatusFilter] = useState("all"); // all | active | inactive
+    const [enrolledPage, setEnrolledPage] = useState(1);
+    const [notEnrolledPage, setNotEnrolledPage] = useState(1);
+    const PAGE_SIZE = 24;
 
     // Action loadings
     const [togglingId, setTogglingId] = useState(null);
@@ -72,9 +75,9 @@ const FaceEnrollmentScreen = () => {
         setError("");
         try {
             const [enrRes, statsRes, notEnrRes] = await Promise.all([
-                FaceApi.getEnrollments({ page: 1, limit: 200 }).catch(() => ({ data: [] })),
+                FaceApi.getEnrollments({ page: 1, limit: 500 }).catch(() => ({ data: [] })),
                 FaceApi.getStats().catch(() => ({ data: null })),
-                FaceApi.getNotEnrolled({ page: 1, limit: 100 }).catch(() => ({ data: [] })),
+                FaceApi.getNotEnrolled({ page: 1, limit: 500 }).catch(() => ({ data: [] })),
             ]);
 
             const enrList = Array.isArray(enrRes?.data) ? enrRes.data : [];
@@ -570,7 +573,7 @@ const FaceEnrollmentScreen = () => {
                                     style={{ ...inputStyle, padding: "0 32px 0 34px", fontSize: 12.5 }}
                                     placeholder="Search name, ID, department..."
                                     value={searchTerm}
-                                    onChange={(e) => setSearchTerm(e.target.value)}
+                                    onChange={(e) => { setSearchTerm(e.target.value); setEnrolledPage(1); setNotEnrolledPage(1); }}
                                 />
                                 {searchTerm && (
                                     <button
@@ -623,7 +626,7 @@ const FaceEnrollmentScreen = () => {
                                     </p>
                                     <p style={{ margin: "6px 0 0", fontSize: 12.5, color: "#9ca3af" }}>
                                         {enrollments.length === 0
-                                            ? "Employees can register their face directly in the StaffSync mobile app."
+                                            ? "Employees can register their face directly in the SCAIL HRMS mobile app."
                                             : "Try adjusting your search keywords or status filter."}
                                     </p>
                                 </div>
@@ -635,7 +638,7 @@ const FaceEnrollmentScreen = () => {
                                         gap: 16,
                                     }}
                                 >
-                                    {filteredEnrollments.map((enr) => {
+                                    {filteredEnrollments.slice((Math.min(enrolledPage, Math.max(1, Math.ceil(filteredEnrollments.length / PAGE_SIZE))) - 1) * PAGE_SIZE, Math.min(enrolledPage, Math.max(1, Math.ceil(filteredEnrollments.length / PAGE_SIZE))) * PAGE_SIZE).map((enr) => {
                                         const emp = enr.employee || {};
                                         const employeeId = emp._id || enr.employee;
                                         const isToggling = togglingId === employeeId;
@@ -877,6 +880,17 @@ const FaceEnrollmentScreen = () => {
                                     })}
                                 </div>
                             )}
+                            {!loading && filteredEnrollments.length > PAGE_SIZE && (() => {
+                                const totalP = Math.max(1, Math.ceil(filteredEnrollments.length / PAGE_SIZE));
+                                const safeP = Math.min(enrolledPage, totalP);
+                                return (
+                                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 16, paddingTop: 12, borderTop: "0.5px solid #e5e7eb" }}>
+                                        <button type="button" className="ds-btn-ghost" disabled={safeP <= 1} onClick={() => setEnrolledPage((p) => Math.max(1, p - 1))} style={{ ...btnGhost, opacity: safeP <= 1 ? 0.45 : 1 }}>Prev</button>
+                                        <span style={{ fontSize: 12.5, color: "#6b7280", fontWeight: 600 }}>Page {safeP} of {totalP} ({filteredEnrollments.length} employees)</span>
+                                        <button type="button" className="ds-btn-ghost" disabled={safeP >= totalP} onClick={() => setEnrolledPage((p) => Math.min(totalP, p + 1))} style={{ ...btnGhost, opacity: safeP >= totalP ? 0.45 : 1 }}>Next</button>
+                                    </div>
+                                );
+                            })()}
                         </div>
                     )}
 
@@ -905,7 +919,7 @@ const FaceEnrollmentScreen = () => {
                                         gap: 14,
                                     }}
                                 >
-                                    {filteredNotEnrolled.map((u) => {
+                                    {filteredNotEnrolled.slice((Math.min(notEnrolledPage, Math.max(1, Math.ceil(filteredNotEnrolled.length / PAGE_SIZE))) - 1) * PAGE_SIZE, Math.min(notEnrolledPage, Math.max(1, Math.ceil(filteredNotEnrolled.length / PAGE_SIZE))) * PAGE_SIZE).map((u) => {
                                         const fullName = u.fullName || u.name || `${u.firstName || ""} ${u.lastName || ""}`.trim() || u.email;
                                         const departmentName = u.department?.name || u.department || "General";
                                         const isReminding = remindingId === u._id;
@@ -1013,6 +1027,17 @@ const FaceEnrollmentScreen = () => {
                                     })}
                                 </div>
                             )}
+                            {!loading && filteredNotEnrolled.length > PAGE_SIZE && (() => {
+                                const totalP = Math.max(1, Math.ceil(filteredNotEnrolled.length / PAGE_SIZE));
+                                const safeP = Math.min(notEnrolledPage, totalP);
+                                return (
+                                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 16, paddingTop: 12, borderTop: "0.5px solid #e5e7eb" }}>
+                                        <button type="button" className="ds-btn-ghost" disabled={safeP <= 1} onClick={() => setNotEnrolledPage((p) => Math.max(1, p - 1))} style={{ ...btnGhost, opacity: safeP <= 1 ? 0.45 : 1 }}>Prev</button>
+                                        <span style={{ fontSize: 12.5, color: "#6b7280", fontWeight: 600 }}>Page {safeP} of {totalP} ({filteredNotEnrolled.length} employees)</span>
+                                        <button type="button" className="ds-btn-ghost" disabled={safeP >= totalP} onClick={() => setNotEnrolledPage((p) => Math.min(totalP, p + 1))} style={{ ...btnGhost, opacity: safeP >= totalP ? 0.45 : 1 }}>Next</button>
+                                    </div>
+                                );
+                            })()}
                         </div>
                     )}
                 </Card>
@@ -1056,7 +1081,7 @@ const FaceEnrollmentScreen = () => {
                             Are you sure you want to reset the face biometric enrollment for{" "}
                             <strong>{confirmResetTarget.name}</strong>?
                             <br /><br />
-                            This will deactivate their current face embedding and send a push notification allowing them to register a new face in the StaffSync app.
+                            This will deactivate their current face embedding and send a push notification allowing them to register a new face in the SCAIL HRMS app.
                         </p>
 
                         <div style={{ display: "flex", justifyContent: "flex-end", gap: 10 }}>

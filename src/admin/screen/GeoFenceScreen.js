@@ -148,6 +148,8 @@ const GeoFenceScreen = () => {
   // Tab: "circle" | "polyline"
   const [shapeTab, setShapeTab] = useState("circle");
   const [pickOnMap, setPickOnMap] = useState(true);
+  const [showForm, setShowForm] = useState(false);
+  const [showOptional, setShowOptional] = useState(false);
 
   const [circleForm, setCircleForm] = useState(emptyCircleForm);
   const [polyForm, setPolyForm] = useState(emptyPolylineForm);
@@ -223,11 +225,23 @@ const GeoFenceScreen = () => {
     const lng = place.geometry?.location?.lng;
     if (!mapRef.current || typeof lat !== "number" || typeof lng !== "number") return;
 
-    mapRef.current.flyTo([lat, lng], 15, { duration: 0.8 });
+    mapRef.current.flyTo([lat, lng], 16, { duration: 0.8 });
     setShowResults(false);
-    setPlaceQuery(
-      place.structured_formatting?.main_text || place.description?.split(",")[0] || ""
-    );
+    const mainName =
+      place.structured_formatting?.main_text || place.description?.split(",")[0] || "";
+    const fullAddress = place.description || mainName;
+    setPlaceQuery(mainName);
+
+    if (shapeTab === "circle") {
+      setCircleForm((prev) => ({
+        ...prev,
+        name: prev.name?.trim() ? prev.name : mainName,
+        address: fullAddress,
+        latitude: Number(lat.toFixed(6)),
+        longitude: Number(lng.toFixed(6)),
+      }));
+      setShowForm(true);
+    }
 
     if (tempMarkerRef.current && mapRef.current) mapRef.current.removeLayer(tempMarkerRef.current);
     const targetIcon = L.divIcon({
@@ -350,6 +364,8 @@ const GeoFenceScreen = () => {
     setEditingId(null);
     setAssigneeSearch("");
     setShowAssigneePicker(false);
+    setShowOptional(false);
+    setShowForm(false);
     clearTempLayers();
   };
 
@@ -402,6 +418,7 @@ const GeoFenceScreen = () => {
   const handleEdit = (loc) => {
     setEditingId(loc._id);
     setSelectedId(loc._id);
+    setShowForm(true);
     clearTempLayers();
 
     // Normalize assignee IDs (may be populated objects or raw ids)
@@ -953,15 +970,33 @@ const GeoFenceScreen = () => {
                 </div>
               </div>
             </div>
-            <button
-              className="ds-btn-ghost"
-              style={btnGhost}
-              onClick={fetchLocations}
-              disabled={loading}
-            >
-              {loading ? <Spinner size={13} /> : <RefreshCw size={13} />}{" "}
-              {loading ? "Refreshing" : "Refresh"}
-            </button>
+            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              {!showForm && (
+                <button
+                  type="button"
+                  className="ds-btn-primary"
+                  style={btnPrimary}
+                  onClick={() => {
+                    setCircleForm(emptyCircleForm);
+                    setPolyForm(emptyPolylineForm);
+                    setEditingId(null);
+                    setShowOptional(false);
+                    setShowForm(true);
+                  }}
+                >
+                  <Plus size={14} /> Add Location
+                </button>
+              )}
+              <button
+                className="ds-btn-ghost"
+                style={btnGhost}
+                onClick={fetchLocations}
+                disabled={loading}
+              >
+                {loading ? <Spinner size={13} /> : <RefreshCw size={13} />}{" "}
+                {loading ? "Refreshing" : "Refresh"}
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -979,78 +1014,33 @@ const GeoFenceScreen = () => {
         <div
           id="listPanel"
           style={{
-            flex: "1 1 55%",
-            minWidth: 0,
+            flex: "1 1 44%",
+            minWidth: 340,
             overflowY: "auto",
             maxHeight: "calc(100vh - 86px)",
           }}
         >
-          {/* Stats */}
+          {/* Compact Stats Strip */}
           <div
             style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
-              gap: 14,
-              marginBottom: 22,
+              display: "flex",
+              gap: 10,
+              flexWrap: "wrap",
+              marginBottom: 14,
             }}
           >
-            <Card style={{ padding: "14px 16px", display: "flex", alignItems: "center", gap: 12 }}>
-              <IconChip tone="blue" size={36}>
-                <MapPin size={16} color={COLORS.blue.text} />
-              </IconChip>
-              <div>
-                <div
-                  style={{
-                    fontSize: 20,
-                    fontWeight: 700,
-                    color: "#1a1d29",
-                    fontFamily: mono,
-                    lineHeight: 1,
-                  }}
-                >
-                  {locations.length}
-                </div>
-                <div style={{ fontSize: 11.5, color: "#9ca3af", marginTop: 3 }}>Total</div>
-              </div>
-            </Card>
-            <Card style={{ padding: "14px 16px", display: "flex", alignItems: "center", gap: 12 }}>
-              <IconChip tone="green" size={36}>
-                <CheckCircle2 size={16} color={COLORS.green.text} />
-              </IconChip>
-              <div>
-                <div
-                  style={{
-                    fontSize: 20,
-                    fontWeight: 700,
-                    color: "#1a1d29",
-                    fontFamily: mono,
-                    lineHeight: 1,
-                  }}
-                >
-                  {activeCount}
-                </div>
-                <div style={{ fontSize: 11.5, color: "#9ca3af", marginTop: 3 }}>Active</div>
-              </div>
-            </Card>
-            <Card style={{ padding: "14px 16px", display: "flex", alignItems: "center", gap: 12 }}>
-              <IconChip tone="amber" size={36}>
-                <XCircle size={16} color={COLORS.amber.text} />
-              </IconChip>
-              <div>
-                <div
-                  style={{
-                    fontSize: 20,
-                    fontWeight: 700,
-                    color: "#1a1d29",
-                    fontFamily: mono,
-                    lineHeight: 1,
-                  }}
-                >
-                  {inactiveCount}
-                </div>
-                <div style={{ fontSize: 11.5, color: "#9ca3af", marginTop: 3 }}>Inactive</div>
-              </div>
-            </Card>
+            <div style={{ flex: 1, minWidth: 100, padding: "10px 14px", background: CARD_BG, borderRadius: 10, border: "0.5px solid #e5e7eb", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+              <span style={{ fontSize: 12, color: "#6b7280", fontWeight: 500 }}>Total</span>
+              <span style={{ fontSize: 16, fontWeight: 700, color: "#1a1d29", fontFamily: mono }}>{locations.length}</span>
+            </div>
+            <div style={{ flex: 1, minWidth: 100, padding: "10px 14px", background: CARD_BG, borderRadius: 10, border: "0.5px solid #e5e7eb", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+              <span style={{ fontSize: 12, color: COLORS.green.text, fontWeight: 500 }}>Active</span>
+              <span style={{ fontSize: 16, fontWeight: 700, color: COLORS.green.text, fontFamily: mono }}>{activeCount}</span>
+            </div>
+            <div style={{ flex: 1, minWidth: 100, padding: "10px 14px", background: CARD_BG, borderRadius: 10, border: "0.5px solid #e5e7eb", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+              <span style={{ fontSize: 12, color: COLORS.amber.text, fontWeight: 500 }}>Inactive</span>
+              <span style={{ fontSize: 16, fontWeight: 700, color: COLORS.amber.text, fontFamily: mono }}>{inactiveCount}</span>
+            </div>
           </div>
 
           {error && (
@@ -1090,8 +1080,9 @@ const GeoFenceScreen = () => {
             </div>
           )}
 
-          {/* Form Card */}
-          <Card style={{ padding: 20, marginBottom: 24 }}>
+          {/* Form Card (shown only when adding or editing) */}
+          {showForm && (
+          <Card style={{ padding: 18, marginBottom: 18 }}>
             {/* Shape tabs */}
             <div
               style={{
@@ -1190,16 +1181,14 @@ const GeoFenceScreen = () => {
                   >
                     <Crosshair size={12} /> {pickOnMap ? "Picking on map" : "Pick on map"}
                   </button>
-                  {editingId && (
-                    <button
-                      type="button"
-                      onClick={resetForm}
-                      className="ds-btn-ghost"
-                      style={{ ...btnGhost, height: 28, fontSize: 11.5, padding: "0 10px" }}
-                    >
-                      <X size={12} /> Cancel
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={resetForm}
+                    className="ds-btn-ghost"
+                    style={{ ...btnGhost, height: 28, fontSize: 11.5, padding: "0 10px" }}
+                  >
+                    <X size={12} /> Cancel
+                  </button>
                 </div>
               </div>
 
@@ -1737,30 +1726,42 @@ const GeoFenceScreen = () => {
                 )}
               </div>
 
-              <button
-                type="submit"
-                className="ds-btn-primary"
-                style={{ ...btnPrimary, minWidth: 160 }}
-                disabled={saving || routingLoading}
-              >
-                {saving ? (
-                  <>
-                    <Spinner size={13} color="rgba(255,255,255,0.35)" accent="#fff" /> Saving
-                  </>
-                ) : editingId ? (
-                  <>
-                    <CheckCircle2 size={14} /> Update location
-                  </>
-                ) : (
-                  <>
-                    <Plus size={14} /> Save location
-                  </>
-                )}
-              </button>
+              <div style={{ display: "flex", gap: 10, alignItems: "center", marginTop: 6 }}>
+                <button
+                  type="submit"
+                  className="ds-btn-primary"
+                  style={{ ...btnPrimary, flex: 1 }}
+                  disabled={saving || routingLoading}
+                >
+                  {saving ? (
+                    <>
+                      <Spinner size={13} color="rgba(255,255,255,0.35)" accent="#fff" /> Saving
+                    </>
+                  ) : editingId ? (
+                    <>
+                      <CheckCircle2 size={14} /> Update location
+                    </>
+                  ) : (
+                    <>
+                      <Plus size={14} /> Save location
+                    </>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={resetForm}
+                  className="ds-btn-ghost"
+                  style={btnGhost}
+                >
+                  Cancel
+                </button>
+              </div>
             </form>
           </Card>
+          )}
 
-          {/* Locations list */}
+          {/* Locations list (hidden while adding/editing for a clean, focused layout) */}
+          {!showForm && (
           <Card style={{ padding: 20 }}>
             <div
               style={{
@@ -2191,12 +2192,13 @@ const GeoFenceScreen = () => {
               </div>
             )}
           </Card>
+          )}
         </div>
 
         {/* RIGHT PANEL — MAP (floating rounded card) */}
         <div
           style={{
-            flex: "0 0 45%",
+            flex: "1 1 56%",
             position: "sticky",
             top: 86,
             height: "calc(100vh - 98px)",

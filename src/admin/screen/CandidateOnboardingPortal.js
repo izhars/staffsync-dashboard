@@ -146,7 +146,7 @@ const CandidateOnboardingPortal = () => {
             <ShieldCheck size={28} />
             <div>
               <div style={{ fontSize: 11, textTransform: "uppercase", letterSpacing: "0.08em", opacity: 0.85 }}>
-                StaffSync Candidate Pre-Onboarding
+                SCAIL HRMS Candidate Pre-Onboarding
               </div>
               <h1 style={{ margin: "2px 0 0", fontSize: 20, fontWeight: 700 }}>
                 Welcome, {data.firstName} {data.lastName}

@@ -122,20 +122,17 @@ const BrandPanel = () => {
 
       <div style={{ position: "relative", zIndex: 1 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 28 }}>
-          <div
+          <img
+            src="/logo192.png"
+            alt="SCAIL HRMS"
             style={{
               width: 40,
               height: 40,
-              borderRadius: 11,
-              background: "rgba(255,255,255,0.15)",
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
+              borderRadius: 10,
+              objectFit: "cover",
             }}
-          >
-            <AdminIcon size={22} color="#fff" />
-          </div>
-          <span style={{ fontSize: 18, fontWeight: 700, letterSpacing: "-0.01em" }}>StaffSync</span>
+          />
+          <span style={{ fontSize: 18, fontWeight: 700, letterSpacing: "-0.01em" }}>SCAIL HRMS</span>
         </div>
 
         <h1 style={{ fontSize: 24, fontWeight: 700, lineHeight: 1.3, letterSpacing: "-0.02em", margin: 0, marginBottom: 12 }}>
@@ -381,7 +378,7 @@ const Login = () => {
             </form>
 
             <p style={{ textAlign: "center", fontSize: 11, color: "#9ca3af", marginTop: 18, fontFamily: font }}>
-              Protected by StaffSync · v2.4.1
+              Protected by SCAIL HRMS · v2.4.1
             </p>
           </div>
         </div>

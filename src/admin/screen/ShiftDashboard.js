@@ -207,11 +207,14 @@ const ShiftDashboard = () => {
 
     try {
       const result = await shiftApi.setDefaultShift(shift._id);
+      if (!result?.success) {
+        throw new Error(result?.message || 'Failed to set default shift');
+      }
       setActionMessage({
         type: 'success',
         text: result.message || 'Default shift updated',
       });
-      fetchShifts();
+      await fetchShifts();
     } catch (err) {
       setActionMessage({ type: 'error', text: err.message });
     } finally {
@@ -254,11 +257,13 @@ const ShiftDashboard = () => {
             position: 'absolute',
             top: 12,
             right: 12,
+            zIndex: 5,
             display: 'flex',
             gap: 4,
           }}
         >
           <button
+            type="button"
             onClick={() => setEditModal({ open: true, shift })}
             title="Edit"
             style={{
@@ -275,6 +280,7 @@ const ShiftDashboard = () => {
             ✏️
           </button>
           <button
+            type="button"
             onClick={() => setAssignmentModal({ open: true, shift })}
             title="Assign Users"
             style={{
@@ -292,6 +298,7 @@ const ShiftDashboard = () => {
           </button>
           {!shift.isDefault && shift.isActive && (
             <button
+              type="button"
               onClick={() => handleSetDefault(shift)}
               disabled={isActionLoading}
               title="Set as Default"
@@ -511,10 +518,14 @@ const ShiftDashboard = () => {
           {actionMessage && (
             <div
               style={{
+                position: 'sticky',
+                top: 12,
+                zIndex: 20,
                 marginBottom: 16,
                 padding: '10px 16px',
                 borderRadius: 8,
                 fontSize: 13,
+                boxShadow: '0 4px 12px rgba(0,0,0,0.08)',
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',

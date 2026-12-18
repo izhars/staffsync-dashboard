@@ -12,7 +12,19 @@ class AuthApi extends ApiBase {
 
       let deviceId = localStorage.getItem('web_device_id');
       if (!deviceId) {
-        deviceId = 'web_' + crypto.randomUUID();
+        const uuid =
+          typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+            ? crypto.randomUUID()
+            : typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function"
+              ? (() => {
+                  const bytes = crypto.getRandomValues(new Uint8Array(16));
+                  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+                  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+                  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+                  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+                })()
+              : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+        deviceId = 'web_' + uuid;
         localStorage.setItem('web_device_id', deviceId);
       }
       const body = { ...credentials, deviceId, platform: 'web' };
@@ -190,6 +202,21 @@ class AuthApi extends ApiBase {
       return result;
     } catch (error) {
       console.error("Error toggling verification:", error);
+      return { success: false, message: error.message };
+    }
+  }
+
+  async toggleWebAccess(userId, allowWebLogin) {
+    const url = `${BASE_URL}/auth/users/${userId}/web-access`;
+    try {
+      const result = await this.fetchWithErrorHandling(url, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ allowWebLogin: Boolean(allowWebLogin) }),
+      });
+      return result;
+    } catch (error) {
+      console.error("Error toggling web access:", error);
       return { success: false, message: error.message };
     }
   }

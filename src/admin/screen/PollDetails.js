@@ -1,601 +1,247 @@
-import React, { useEffect, useState, useContext } from "react";
-import { useParams } from "react-router-dom";
-import Sidebar from '../component/Sidebar';
-import Navbar from '../component/Navbar';
-import { AdminContext } from '../context/AdminContext';
+import React, { useCallback, useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import {
+  ArrowLeft,
+  RefreshCw,
+  BarChart3,
+  CheckCircle2,
+  Lock,
+  Layers,
+  Clock,
+  Users,
+} from "lucide-react";
 import PollApi from "../api/PollApi";
+import {
+  GlobalStyles,
+  Card,
+  Badge,
+  Spinner,
+  PAGE_BG,
+  CARD_BG,
+  PRIMARY,
+  COLORS,
+  font,
+  mono,
+  btnGhost,
+} from "../designSystem";
 
-const PollDetails = () => {
-    const { pollId } = useParams();
-    const { admin, loading: adminLoading } = useContext(AdminContext);
+const BAR_COLORS = ["#2563EB", "#16A34A", "#D97706", "#DC2626", "#7C3AED", "#0D9488"];
 
-    // Data states
-    const [poll, setPoll] = useState(null);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState('');
-
-    // Add these states to your existing states in PollDetails component
-    const [isClosing, setIsClosing] = useState(false);
-    const [closeError, setCloseError] = useState('');
-
-
-    // UI states
-    const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-    const [isDarkMode, setIsDarkMode] = useState(false);
-
-    const fetchPoll = async () => {
-        setLoading(true);
-        setError('');
-
-        try {
-            const res = await PollApi.getById(pollId);
-
-            const pollData = res.data?.poll || res.polls?.[0];
-
-            // Generate chart data for visualization
-            const chartData = pollData.options.map((option, index) => {
-                const colors = ["#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6"];
-                const votes = option.votes || 0;
-                const totalVotes = pollData.totalVotes || 0;
-                const percentage = totalVotes > 0 ? Math.round((votes / totalVotes) * 100 * 10) / 10 : 0;
-
-                return {
-                    label: option.text,
-                    value: votes,
-                    percent: percentage,
-                    color: colors[index % colors.length]
-                };
-            });
-
-            setPoll({ ...pollData, chartData });
-        } catch (err) {
-            console.error("🔴 Error fetching poll:", err.message || err);
-            setError(err.message || 'Failed to fetch poll details');
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    useEffect(() => {
-        if (pollId) fetchPoll();
-    }, [pollId]);
-
-    const handleMenuToggle = () => {
-        setSidebarCollapsed(prev => !prev);
-    };
-
-    const handleThemeToggle = () => {
-        setIsDarkMode(prev => !prev);
-    };
-
-    const handleClosePoll = async () => {
-        if (!window.confirm('Are you sure you want to close this poll? This action cannot be undone.')) {
-            return;
-        }
-
-        setIsClosing(true);
-        setCloseError('');
-
-        try {
-            // Refresh the poll data to show updated status
-            await fetchPoll();
-
-        } catch (err) {
-            console.error("🔴 Error closing poll:", err.message || err);
-            setCloseError(err.message || 'Failed to close poll');
-        } finally {
-            setIsClosing(false);
-        }
-    };
-
-
-    // Loading state
-    if (adminLoading || loading) {
-        return (
-            <div style={{
-                padding: '50px',
-                textAlign: 'center',
-                height: '100vh',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-            }}>
-                <div style={{ fontSize: '18px', color: '#64748b' }}>
-                    Loading poll details...
-                </div>
-            </div>
-        );
-    }
-
-    if (error) {
-        return (
-            <div style={{
-                padding: '50px',
-                textAlign: 'center',
-                height: '100vh',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-            }}>
-                <div style={{
-                    background: '#fee2e2',
-                    border: '1px solid #fecaca',
-                    color: '#dc2626',
-                    padding: '16px',
-                    borderRadius: '8px'
-                }}>
-                    ❌ Error: {error}
-                </div>
-            </div>
-        );
-    }
-
-    if (!poll) {
-        return (
-            <div style={{
-                padding: '50px',
-                textAlign: 'center',
-                height: '100vh',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center'
-            }}>
-                <div style={{ fontSize: '18px', color: '#64748b' }}>
-                    Poll not found
-                </div>
-            </div>
-        );
-    }
-
-    // Theme configuration
-    const themeColors = {
-        background: isDarkMode ? "#0f172a" : "#f8f9fa",
-        cardBg: isDarkMode ? "#1e293b" : "white",
-        textPrimary: isDarkMode ? "#e2e8f0" : "#1e293b",
-        textSecondary: isDarkMode ? "#94a3b8" : "#64748b",
-        border: isDarkMode ? "#334155" : "#e2e8f0",
-        accent: isDarkMode ? "#3b82f6" : "#2563eb",
-        success: isDarkMode ? "#10b981" : "#16a34a",
-        danger: isDarkMode ? "#ef4444" : "#dc2626",
-    };
-
-    const sidebarWidth = sidebarCollapsed ? "80px" : "280px";
-    const totalVotes = poll.totalVotes || 0;
-
-    return (
-        <div
-            style={{
-                display: 'flex',
-                height: '100vh',
-                overflow: 'hidden',
-                backgroundColor: themeColors.background
-            }}
-        >
-            {/* Sidebar */}
-            <Sidebar
-                isCollapsed={sidebarCollapsed}
-                onToggle={handleMenuToggle}
-                isDarkMode={isDarkMode}
-            />
-
-            {/* Main content area */}
-            <div
-                style={{
-                    flex: 1,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    overflow: 'hidden',
-                    marginLeft: sidebarWidth,
-                    transition: 'margin-left 0.3s cubic-bezier(0.4, 0, 0.2, 1)',
-                    backgroundColor: themeColors.background
-                }}
-            >
-                {/* Navbar */}
-                <Navbar
-                    onMenuClick={handleMenuToggle}
-                    isCollapsed={sidebarCollapsed}
-                    isDarkMode={isDarkMode}
-                    onThemeToggle={handleThemeToggle}
-                    admin={admin}
-                />
-
-                {/* Main content */}
-                <main
-                    style={{
-                        flex: 1,
-                        overflow: 'auto',
-                        padding: '30px',
-                        paddingTop: '94px',
-                        transition: 'all 0.3s ease'
-                    }}
-                >
-                    {/* Poll Header */}
-                    {/* Poll Header */}
-                    <div style={{
-                        background: themeColors.cardBg,
-                        padding: '24px',
-                        borderRadius: '12px',
-                        border: `1px solid ${themeColors.border}`,
-                        boxShadow: '0 1px 3px rgba(0,0,0,0.1)',
-                        marginBottom: '24px'
-                    }}>
-                        <div style={{
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'flex-start',
-                            flexWrap: 'wrap',
-                            gap: '16px'
-                        }}>
-                            <div>
-                                <h1 style={{
-                                    fontSize: '28px',
-                                    fontWeight: '700',
-                                    color: themeColors.textPrimary,
-                                    marginBottom: '8px',
-                                    margin: 0
-                                }}>
-                                    {poll.question}
-                                </h1>
-                                <div style={{
-                                    display: 'flex',
-                                    gap: '8px',
-                                    marginTop: '12px'
-                                }}>
-                                    <span style={{
-                                        display: 'inline-block',
-                                        background: themeColors.accent,
-                                        color: 'white',
-                                        padding: '4px 12px',
-                                        borderRadius: '20px',
-                                        fontSize: '12px',
-                                        fontWeight: '500'
-                                    }}>
-                                        {poll.allowMultiple ? 'Multiple Choice' : 'Single Choice'}
-                                    </span>
-                                    <span style={{
-                                        display: 'inline-block',
-                                        background: poll.isAnonymous ? '#f59e0b' : '#10b981',
-                                        color: 'white',
-                                        padding: '4px 12px',
-                                        borderRadius: '20px',
-                                        fontSize: '12px',
-                                        fontWeight: '500'
-                                    }}>
-                                        {poll.isAnonymous ? 'Anonymous' : 'Public'}
-                                    </span>
-                                </div>
-                            </div>
-
-                            <div style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '12px',
-                                flexDirection: 'column'
-                            }}>
-                                {/* Poll Status */}
-                                <span style={{
-                                    display: 'inline-block',
-                                    padding: '6px 16px',
-                                    borderRadius: '20px',
-                                    fontSize: '14px',
-                                    fontWeight: '600',
-                                    backgroundColor: !poll.isClosed ? '#dcfce7' : '#fee2e2',
-                                    color: !poll.isClosed ? themeColors.success : themeColors.danger
-                                }}>
-                                    {!poll.isClosed ? '✅ Active' : '❌ Closed'}
-                                </span>
-
-                                {/* Close Poll Button - Only show if poll is active */}
-                                {!poll.isClosed && (
-                                    <button
-                                        onClick={handleClosePoll}
-                                        disabled={isClosing}
-                                        style={{
-                                            background: isClosing ? '#94a3b8' : themeColors.danger,
-                                            color: 'white',
-                                            border: 'none',
-                                            padding: '8px 16px',
-                                            borderRadius: '6px',
-                                            fontSize: '14px',
-                                            fontWeight: '500',
-                                            cursor: isClosing ? 'not-allowed' : 'pointer',
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            gap: '6px',
-                                            transition: 'background 0.2s ease'
-                                        }}
-                                    >
-                                        {isClosing ? (
-                                            <>
-                                                <span style={{ fontSize: '12px' }}>⏳</span>
-                                                Closing...
-                                            </>
-                                        ) : (
-                                            <>
-                                                <span style={{ fontSize: '12px' }}>🔒</span>
-                                                Close Poll
-                                            </>
-                                        )}
-                                    </button>
-                                )}
-
-                                {/* Error Message */}
-                                {closeError && (
-                                    <div style={{
-                                        background: '#fee2e2',
-                                        border: '1px solid #fecaca',
-                                        color: '#dc2626',
-                                        padding: '8px 12px',
-                                        borderRadius: '6px',
-                                        fontSize: '12px',
-                                        textAlign: 'center'
-                                    }}>
-                                        {closeError}
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Poll Statistics Grid */}
-                    <div style={{
-                        display: 'grid',
-                        gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
-                        gap: '24px',
-                        marginBottom: '32px'
-                    }}>
-                        {/* Poll Statistics Card */}
-                        <div style={{
-                            background: themeColors.cardBg,
-                            padding: '24px',
-                            borderRadius: '12px',
-                            border: `1px solid ${themeColors.border}`,
-                            boxShadow: '0 1px 3px rgba(0,0,0,0.1)'
-                        }}>
-                            <div style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                marginBottom: '16px'
-                            }}>
-                                <div style={{
-                                    background: '#dbeafe',
-                                    padding: '8px',
-                                    borderRadius: '8px',
-                                    marginRight: '12px'
-                                }}>
-                                    <span style={{ fontSize: '20px' }}>📊</span>
-                                </div>
-                                <h3 style={{
-                                    fontSize: '18px',
-                                    fontWeight: '600',
-                                    color: themeColors.textPrimary,
-                                    margin: 0
-                                }}>
-                                    Poll Statistics
-                                </h3>
-                            </div>
-
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                                <div style={{
-                                    display: 'flex',
-                                    justifyContent: 'space-between',
-                                    alignItems: 'center',
-                                    padding: '12px',
-                                    background: themeColors.background,
-                                    borderRadius: '8px'
-                                }}>
-                                    <span style={{ color: themeColors.textSecondary }}>Total Votes:</span>
-                                    <strong style={{
-                                        fontSize: '24px',
-                                        color: themeColors.accent,
-                                        fontWeight: '700'
-                                    }}>
-                                        {totalVotes}
-                                    </strong>
-                                </div>
-
-                                <div style={{
-                                    display: 'flex',
-                                    justifyContent: 'space-between',
-                                    alignItems: 'center',
-                                    padding: '12px',
-                                    background: themeColors.background,
-                                    borderRadius: '8px'
-                                }}>
-                                    <span style={{ color: themeColors.textSecondary }}>Options:</span>
-                                    <strong style={{ color: themeColors.textPrimary }}>
-                                        {poll.options?.length || 0}
-                                    </strong>
-                                </div>
-
-                                <div style={{
-                                    display: 'flex',
-                                    justifyContent: 'space-between',
-                                    alignItems: 'center',
-                                    padding: '12px',
-                                    background: themeColors.background,
-                                    borderRadius: '8px'
-                                }}>
-                                    <span style={{ color: themeColors.textSecondary }}>Your Vote:</span>
-                                    <strong style={{
-                                        color: poll.hasVoted ? themeColors.success : themeColors.textSecondary
-                                    }}>
-                                        {poll.hasVoted ? 'Voted ✅' : 'Not Voted ❌'}
-                                    </strong>
-                                </div>
-                            </div>
-                        </div>
-
-                        {/* Poll Timeline Card */}
-                        <div style={{
-                            background: themeColors.cardBg,
-                            padding: '24px',
-                            borderRadius: '12px',
-                            border: `1px solid ${themeColors.border}`,
-                            boxShadow: '0 1px 3px rgba(0,0,0,0.1)'
-                        }}>
-                            <div style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                marginBottom: '16px'
-                            }}>
-                                <div style={{
-                                    background: '#fef3c7',
-                                    padding: '8px',
-                                    borderRadius: '8px',
-                                    marginRight: '12px'
-                                }}>
-                                    <span style={{ fontSize: '20px' }}>📅</span>
-                                </div>
-                                <h3 style={{
-                                    fontSize: '18px',
-                                    fontWeight: '600',
-                                    color: themeColors.textPrimary,
-                                    margin: 0
-                                }}>
-                                    Timeline
-                                </h3>
-                            </div>
-
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                                <div>
-                                    <strong style={{ color: themeColors.textPrimary }}>Created:</strong>
-                                    <p style={{
-                                        color: themeColors.textSecondary,
-                                        margin: '4px 0 0 0',
-                                        fontSize: '14px'
-                                    }}>
-                                        {new Date(poll.createdAt).toLocaleString()}
-                                    </p>
-                                </div>
-
-                                <div>
-                                    <strong style={{ color: themeColors.textPrimary }}>Expires:</strong>
-                                    <p style={{
-                                        color: themeColors.textSecondary,
-                                        margin: '4px 0 0 0',
-                                        fontSize: '14px'
-                                    }}>
-                                        {new Date(poll.expiresAt).toLocaleString()}
-                                    </p>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* Poll Results Section */}
-                    <div style={{
-                        background: themeColors.cardBg,
-                        padding: '24px',
-                        borderRadius: '12px',
-                        border: `1px solid ${themeColors.border}`,
-                        boxShadow: '0 1px 3px rgba(0,0,0,0.1)'
-                    }}>
-                        <div style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            marginBottom: '20px'
-                        }}>
-                            <div style={{
-                                background: '#dcfce7',
-                                padding: '8px',
-                                borderRadius: '8px',
-                                marginRight: '12px'
-                            }}>
-                                <span style={{ fontSize: '20px' }}>📊</span>
-                            </div>
-                            <h3 style={{
-                                fontSize: '20px',
-                                fontWeight: '600',
-                                color: themeColors.textPrimary,
-                                margin: 0
-                            }}>
-                                Poll Results
-                            </h3>
-                        </div>
-
-                        {totalVotes === 0 ? (
-                            <div style={{
-                                textAlign: 'center',
-                                padding: '40px',
-                                color: themeColors.textSecondary
-                            }}>
-                                <div style={{ fontSize: '48px', marginBottom: '16px' }}>🗳️</div>
-                                <p style={{ fontSize: '16px', margin: 0 }}>No votes yet. Be the first to vote!</p>
-                            </div>
-                        ) : (
-                            <div style={{
-                                display: 'flex',
-                                flexDirection: 'column',
-                                gap: '20px'
-                            }}>
-                                {poll.chartData?.map((option, i) => (
-                                    <div key={i} style={{
-                                        background: themeColors.background,
-                                        borderRadius: '12px',
-                                        padding: '16px',
-                                        border: `1px solid ${themeColors.border}`
-                                    }}>
-                                        <div style={{
-                                            display: 'flex',
-                                            justifyContent: 'space-between',
-                                            alignItems: 'center',
-                                            marginBottom: '8px'
-                                        }}>
-                                            <span style={{
-                                                fontSize: '16px',
-                                                fontWeight: '500',
-                                                color: themeColors.textPrimary
-                                            }}>
-                                                {option.label}
-                                            </span>
-                                            <div style={{
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                gap: '8px'
-                                            }}>
-                                                <span style={{
-                                                    fontSize: '14px',
-                                                    color: themeColors.textSecondary
-                                                }}>
-                                                    {option.value} votes
-                                                </span>
-                                                <span style={{
-                                                    fontSize: '14px',
-                                                    fontWeight: '600',
-                                                    color: option.color
-                                                }}>
-                                                    {option.percent}%
-                                                </span>
-                                            </div>
-                                        </div>
-
-                                        <div style={{
-                                            width: '100%',
-                                            height: '12px',
-                                            background: '#e5e7eb',
-                                            borderRadius: '6px',
-                                            overflow: 'hidden'
-                                        }}>
-                                            <div
-                                                style={{
-                                                    width: `${option.percent}%`,
-                                                    height: '100%',
-                                                    background: option.color,
-                                                    borderRadius: '6px',
-                                                    transition: 'width 0.6s ease-in-out'
-                                                }}
-                                            />
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
-                    </div>
-                </main>
-            </div>
-        </div>
-    );
+const fmtDate = (raw) => {
+  if (!raw) return "—";
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
 };
 
-export default PollDetails;
+export default function PollDetails() {
+  const { pollId } = useParams();
+  const navigate = useNavigate();
+
+  const [poll, setPoll] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const fetchPoll = useCallback(async () => {
+    if (!pollId) return;
+    setLoading(true);
+    setError("");
+    try {
+      const res = await PollApi.getById(pollId);
+      const pollData = res?.data?.poll || res?.poll || res?.polls?.[0] || res?.data;
+      if (!pollData) throw new Error("Poll not found");
+      setPoll(pollData);
+    } catch (err) {
+      setError(err?.message || "Failed to fetch poll details");
+    } finally {
+      setLoading(false);
+    }
+  }, [pollId]);
+
+  useEffect(() => {
+    fetchPoll();
+  }, [fetchPoll]);
+
+  const totalVotes = poll?.totalVotes || (poll?.options || []).reduce((s, o) => s + (o.votes || 0), 0);
+  const isExpired = Boolean(poll?.expiresAt && new Date(poll.expiresAt) < new Date());
+  const isClosed = Boolean(poll?.isClosed || isExpired);
+
+  return (
+    <div style={{ minHeight: "100vh", background: PAGE_BG, fontFamily: font, padding: "24px 28px", maxWidth: 1120, margin: "0 auto" }}>
+      <GlobalStyles />
+
+      {/* Top Navigation */}
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 18, flexWrap: "wrap", gap: 12 }}>
+        <button
+          onClick={() => navigate("/admin/polls")}
+          style={{ ...btnGhost, display: "inline-flex", alignItems: "center", gap: 8 }}
+        >
+          <ArrowLeft size={15} /> Back to Polls
+        </button>
+
+        <button
+          onClick={fetchPoll}
+          disabled={loading}
+          style={{ ...btnGhost, display: "inline-flex", alignItems: "center", gap: 6 }}
+        >
+          <RefreshCw size={14} /> {loading ? "Refreshing..." : "Refresh"}
+        </button>
+      </div>
+
+      {loading ? (
+        <Card style={{ padding: 60, display: "flex", justifyContent: "center" }}>
+          <Spinner />
+        </Card>
+      ) : error ? (
+        <Card style={{ padding: 36, textAlign: "center" }}>
+          <div style={{ color: COLORS.red.text, fontWeight: 700, marginBottom: 12 }}>{error}</div>
+          <button onClick={fetchPoll} style={{ ...btnGhost, color: PRIMARY, borderColor: "#BFDBFE" }}>
+            Retry
+          </button>
+        </Card>
+      ) : (
+        poll && (
+          <div style={{ display: "grid", gap: 18 }}>
+            {/* Header Card */}
+            <Card style={{ padding: 24, background: CARD_BG }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 16 }}>
+                <div style={{ flex: 1, minWidth: 260 }}>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
+                    <Badge tone={isClosed ? "red" : "green"}>
+                      {isClosed ? "Closed" : "Active"}
+                    </Badge>
+                    <Badge tone={poll.allowMultiple ? "purple" : "slate"}>
+                      <Layers size={10} /> {poll.allowMultiple ? "Multi-choice" : "Single choice"}
+                    </Badge>
+                    <Badge tone={poll.isAnonymous ? "amber" : "blue"}>
+                      <Lock size={10} /> {poll.isAnonymous ? "Anonymous" : "Identified"}
+                    </Badge>
+                    {poll.expiresAt && (
+                      <Badge tone="slate">
+                        <Clock size={10} /> {isExpired ? `Expired ${fmtDate(poll.expiresAt)}` : `Ends ${fmtDate(poll.expiresAt)}`}
+                      </Badge>
+                    )}
+                  </div>
+                  <h1 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: "#0F172A", lineHeight: 1.3 }}>
+                    {poll.question}
+                  </h1>
+                </div>
+
+                <div style={{ textAlign: "right", padding: "10px 16px", borderRadius: 12, background: "#F8FAFC", border: "1px solid #E2E8F0" }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, color: "#64748B", textTransform: "uppercase" }}>Total Votes</div>
+                  <div style={{ fontSize: 26, fontWeight: 800, color: PRIMARY, fontFamily: mono }}>{totalVotes}</div>
+                </div>
+              </div>
+            </Card>
+
+            {/* Quick Stats */}
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 14 }}>
+              <Card style={{ padding: 16, display: "flex", alignItems: "center", gap: 12 }}>
+                <div style={{ width: 38, height: 38, borderRadius: 10, background: "#EFF6FF", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                  <Users size={18} color={PRIMARY} />
+                </div>
+                <div>
+                  <div style={{ fontSize: 18, fontWeight: 800, color: "#0F172A", fontFamily: mono }}>{totalVotes}</div>
+                  <div style={{ fontSize: 12, color: "#64748B" }}>Total Responses</div>
+                </div>
+              </Card>
+
+              <Card style={{ padding: 16, display: "flex", alignItems: "center", gap: 12 }}>
+                <div style={{ width: 38, height: 38, borderRadius: 10, background: "#F0FDF4", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                  <BarChart3 size={18} color="#16A34A" />
+                </div>
+                <div>
+                  <div style={{ fontSize: 18, fontWeight: 800, color: "#0F172A", fontFamily: mono }}>{poll.options?.length || 0}</div>
+                  <div style={{ fontSize: 12, color: "#64748B" }}>Poll Options</div>
+                </div>
+              </Card>
+
+              <Card style={{ padding: 16, display: "flex", alignItems: "center", gap: 12 }}>
+                <div style={{ width: 38, height: 38, borderRadius: 10, background: "#FEF3C7", display: "flex", alignItems: "center", justifyContent: "center" }}>
+                  <CheckCircle2 size={18} color="#D97706" />
+                </div>
+                <div>
+                  <div style={{ fontSize: 15, fontWeight: 700, color: "#0F172A" }}>{fmtDate(poll.createdAt)}</div>
+                  <div style={{ fontSize: 12, color: "#64748B" }}>Created On</div>
+                </div>
+              </Card>
+            </div>
+
+            {/* Results Breakdown */}
+            <Card style={{ padding: 22 }}>
+              <h3 style={{ margin: "0 0 16px", fontSize: 16, fontWeight: 800, color: "#0F172A" }}>
+                Results Breakdown
+              </h3>
+
+              <div style={{ display: "grid", gap: 14 }}>
+                {(poll.options || []).map((opt, idx) => {
+                  const votes = opt.votes || 0;
+                  const pct = totalVotes > 0 ? Math.round((votes / totalVotes) * 1000) / 10 : 0;
+                  const color = BAR_COLORS[idx % BAR_COLORS.length];
+
+                  return (
+                    <div
+                      key={opt._id || idx}
+                      style={{
+                        padding: 14,
+                        borderRadius: 12,
+                        border: "1px solid #E2E8F0",
+                        background: "#F8FAFC",
+                      }}
+                    >
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 8 }}>
+                        <span style={{ fontSize: 14, fontWeight: 700, color: "#0F172A" }}>
+                          {opt.text}
+                        </span>
+                        <span style={{ fontSize: 13, fontWeight: 700, color, fontFamily: mono, whiteSpace: "nowrap" }}>
+                          {votes} vote{votes === 1 ? "" : "s"} ({pct}%)
+                        </span>
+                      </div>
+
+                      <div style={{ width: "100%", height: 10, borderRadius: 999, background: "#E2E8F0", overflow: "hidden" }}>
+                        <div
+                          style={{
+                            width: `${pct}%`,
+                            height: "100%",
+                            borderRadius: 999,
+                            background: color,
+                            transition: "width 0.35s ease",
+                          }}
+                        />
+                      </div>
+
+                      {!poll.isAnonymous && Array.isArray(opt.voters) && opt.voters.length > 0 && (
+                        <div style={{ marginTop: 8, display: "flex", flexWrap: "wrap", gap: 6 }}>
+                          {opt.voters.map((v, vIdx) => {
+                            const name = typeof v === "object"
+                              ? `${v.firstName || ""} ${v.lastName || ""}`.trim() || v.email || "User"
+                              : String(v);
+                            return (
+                              <span
+                                key={vIdx}
+                                style={{
+                                  fontSize: 11.5,
+                                  padding: "2px 8px",
+                                  borderRadius: 999,
+                                  background: "#FFFFFF",
+                                  border: "1px solid #E2E8F0",
+                                  color: "#475569",
+                                }}
+                              >
+                                {name}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </Card>
+          </div>
+        )
+      )}
+    </div>
+  );
+}

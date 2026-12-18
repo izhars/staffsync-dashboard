@@ -15,8 +15,14 @@ import {
   Award,
   ExternalLink,
   RefreshCw,
+  Edit3,
+  History,
+  X,
+  Save,
+  Plus,
+  Trash2,
 } from "lucide-react";
-import { EmployeesApi, AuthApi } from "../api";
+import { EmployeesApi, AuthApi, DepartmentsApi } from "../api";
 import {
   GlobalStyles,
   GlobalStylesV2,
@@ -60,6 +66,27 @@ const formatAddress = (addr) => {
   return parts.length ? parts.join(", ") : "—";
 };
 
+const fmtDateTime = (raw) => {
+  if (!raw) return "—";
+  const dt = new Date(raw);
+  if (Number.isNaN(dt.getTime())) return "—";
+  return dt.toLocaleString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+};
+
+const formatAuditValue = (val) => {
+  if (val === null || val === undefined || val === "") return "—";
+  if (typeof val === "boolean") return val ? "Yes" : "No";
+  return String(val);
+};
+
+const round2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
+
 const InfoField = ({ label, value, monospace = false }) => (
   <div style={{ padding: "10px 12px", background: "#F8FAFC", borderRadius: 10, border: "1px solid #F1F5F9" }}>
     <div style={{ fontSize: 11, fontWeight: 600, color: "#64748B", marginBottom: 4 }}>{label}</div>
@@ -92,6 +119,14 @@ export default function EmployeeDetailPage() {
   const [selectedManagerId, setSelectedManagerId] = useState("");
   const [actionBusy, setActionBusy] = useState("");
   const [toast, setToast] = useState(null);
+  const [departments, setDepartments] = useState([]);
+  const [editOpen, setEditOpen] = useState(false);
+  const [editTab, setEditTab] = useState("personal");
+  const [editForm, setEditForm] = useState(null);
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  const [mgrAccessEnabled, setMgrAccessEnabled] = useState(false);
+  const [mgrPermissions, setMgrPermissions] = useState([]);
 
   const showToast = (msg, type = "success") => {
     setToast({ msg, type });
@@ -108,6 +143,8 @@ export default function EmployeeDetailPage() {
       const emp = res.data?.employee || res.employee || res.data;
       if (!emp) throw new Error("Employee record not found");
       setEmployee(emp);
+      setMgrAccessEnabled(Boolean(emp?.managerAccess?.enabled));
+      setMgrPermissions(Array.isArray(emp?.managerAccess?.permissions) ? emp.managerAccess.permissions : []);
     } catch (err) {
       setError(err.message || "Failed to load employee profile");
     } finally {
@@ -151,6 +188,186 @@ export default function EmployeeDetailPage() {
     }
   };
 
+  const loadDepartments = useCallback(async () => {
+    try {
+      const res = await DepartmentsApi.getAllDepartments?.();
+      const list = res?.data?.departments || res?.departments || res?.data || [];
+      if (Array.isArray(list)) setDepartments(list);
+    } catch {
+      // ignore non-critical
+    }
+  }, []);
+
+  const openEditModal = () => {
+    if (!employee) return;
+    const sal = employee.salary || {};
+    const bank = employee.bankDetails || {};
+    const addr = employee.address || {};
+    const ec = employee.emergencyContact || {};
+    const toDateInput = (d) => {
+      if (!d) return "";
+      const dt = new Date(d);
+      return Number.isNaN(dt.getTime()) ? "" : dt.toISOString().split("T")[0];
+    };
+    setEditForm({
+      firstName: employee.firstName || "",
+      lastName: employee.lastName || "",
+      email: employee.email || "",
+      phone: employee.phone || "",
+      gender: employee.gender || "",
+      dateOfBirth: toDateInput(employee.dateOfBirth),
+      maritalStatus: employee.maritalStatus || "",
+      bloodGroup: employee.bloodGroup || "",
+      designation: employee.designation || "",
+      department: employee.department?._id || employee.department || "",
+      reportingManager: employee.reportingManager?._id || employee.reportingManager?.id || (typeof employee.reportingManager === "string" ? employee.reportingManager : "") || "",
+      employmentType: employee.employmentType || "full-time",
+      dateOfJoining: toDateInput(employee.dateOfJoining),
+      weekendType: employee.weekendType || "sunday",
+      workMode: employee.workMode || "on-site",
+      workLocation: employee.workLocation || "",
+      client: employee.client || "",
+      noticePeriodDays: employee.noticePeriodDays ?? 30,
+      probationPeriodMonths: employee.probationPeriodMonths ?? 6,
+      isActive: employee.isActive !== false,
+      panNumber: employee.panNumber || "",
+      aadhaarNumber: employee.aadhaarNumber || "",
+      pfNumber: employee.pfNumber || "",
+      uanNumber: employee.uanNumber || "",
+      esicNumber: employee.esicNumber || "",
+      salary: {
+        basic: sal.basic ?? 0,
+        hra: sal.hra ?? 0,
+        medicalConveyance: sal.medicalConveyance ?? 0,
+        conveyanceAllowance: sal.conveyanceAllowance ?? 0,
+        specialAllowance: sal.specialAllowance ?? 0,
+        gratuity: sal.gratuity ?? 0,
+      },
+      bankDetails: {
+        bankName: bank.bankName || "",
+        accountHolderName: bank.accountHolderName || "",
+        accountNumber: bank.accountNumber || "",
+        ifscCode: bank.ifscCode || "",
+        branchName: bank.branchName || "",
+      },
+      address: {
+        street: addr.street || "",
+        city: addr.city || "",
+        state: addr.state || "",
+        postalCode: addr.postalCode || "",
+        country: addr.country || "",
+      },
+      emergencyContact: {
+        name: ec.name || "",
+        relationship: ec.relationship || "",
+        phone: ec.phone || "",
+      },
+      highestQualification: employee.highestQualification || "",
+      totalExperienceYears: employee.totalExperienceYears ?? "",
+      workExperience: Array.isArray(employee.workExperience)
+        ? employee.workExperience.map((w) => ({
+            companyName: w.companyName || "",
+            designation: w.designation || "",
+            fromDate: toDateInput(w.fromDate),
+            toDate: toDateInput(w.toDate),
+            location: w.location || "",
+            description: w.description || "",
+          }))
+        : [],
+    });
+    setEditTab("personal");
+    setEditOpen(true);
+    if (departments.length === 0) loadDepartments();
+  };
+
+  const handleSaveEdit = async () => {
+    if (!editForm || !employee?._id) return;
+    setSavingEdit(true);
+    try {
+      const sal = editForm.salary || {};
+      const basic = Number(sal.basic) || 0;
+      const hra = Number(sal.hra) || 0;
+      const medicalConveyance = Number(sal.medicalConveyance) || 0;
+      const conveyanceAllowance = Number(sal.conveyanceAllowance) || 0;
+      const specialAllowance = Number(sal.specialAllowance) || 0;
+      const gratuity = Number(sal.gratuity) || 0;
+      const gross = basic + hra + medicalConveyance + conveyanceAllowance + specialAllowance;
+      const epf = round2(Math.min(basic, 15000) * 0.12);
+      const benevolentFund = round2(gross * 0.01);
+
+      const payload = {
+        firstName: editForm.firstName.trim(),
+        lastName: editForm.lastName.trim(),
+        email: editForm.email.trim(),
+        phone: editForm.phone.trim(),
+        gender: editForm.gender || undefined,
+        dateOfBirth: editForm.dateOfBirth || null,
+        maritalStatus: editForm.maritalStatus,
+        bloodGroup: editForm.bloodGroup || null,
+        designation: editForm.designation.trim(),
+        department: editForm.department || undefined,
+        reportingManager: editForm.reportingManager || null,
+        employmentType: editForm.employmentType,
+        dateOfJoining: editForm.dateOfJoining || undefined,
+        weekendType: editForm.weekendType,
+        workMode: editForm.workMode,
+        workLocation: editForm.workLocation.trim(),
+        client: editForm.client.trim(),
+        noticePeriodDays: Number(editForm.noticePeriodDays) || 0,
+        probationPeriodMonths: Number(editForm.probationPeriodMonths) || 0,
+        isActive: Boolean(editForm.isActive),
+        panNumber: editForm.panNumber.trim(),
+        aadhaarNumber: editForm.aadhaarNumber.trim(),
+        pfNumber: editForm.pfNumber.trim(),
+        uanNumber: editForm.uanNumber.trim(),
+        esicNumber: editForm.esicNumber.trim(),
+        salary: {
+          basic,
+          hra,
+          medicalConveyance,
+          conveyanceAllowance,
+          specialAllowance,
+          employerEPF: epf,
+          employeeEPF: epf,
+          gratuity,
+          benevolentFund,
+        },
+        bankDetails: editForm.bankDetails,
+        address: editForm.address,
+        emergencyContact: editForm.emergencyContact,
+        highestQualification: editForm.highestQualification.trim(),
+        totalExperienceYears:
+          editForm.totalExperienceYears === "" || editForm.totalExperienceYears === null
+            ? 0
+            : Number(editForm.totalExperienceYears) || 0,
+        workExperience: Array.isArray(editForm.workExperience)
+          ? editForm.workExperience
+              .filter((w) => (w.companyName || "").trim() || (w.designation || "").trim())
+              .map((w) => ({
+                companyName: (w.companyName || "").trim(),
+                designation: (w.designation || "").trim(),
+                fromDate: w.fromDate || null,
+                toDate: w.toDate || null,
+                location: (w.location || "").trim(),
+                description: (w.description || "").trim(),
+              }))
+          : [],
+      };
+
+      const res = await EmployeesApi.updateEmployee(employee._id, payload);
+      if (!res?.success) throw new Error(res?.message || "Failed to update employee");
+      const updated = res.employee || res.data?.employee || res.data;
+      if (updated) setEmployee(updated);
+      const count = Array.isArray(res.changedFields) ? res.changedFields.length : 0;
+      showToast(count > 0 ? `Updated ${count} field(s) and logged to audit history` : "No changes detected");
+      setEditOpen(false);
+    } catch (err) {
+      showToast(err.message || "Failed to update employee", "error");
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
   const handleResetDevice = async () => {
     if (!employee) return;
     const fullName =
@@ -190,6 +407,55 @@ export default function EmployeeDetailPage() {
       showToast(res.message || "Reporting manager updated");
     } catch (err) {
       showToast(err.message, "error");
+    } finally {
+      setActionBusy("");
+    }
+  };
+
+  const handleRemoveManager = async () => {
+    if (!employee) return;
+    setActionBusy("assign");
+    try {
+      const res = await AuthApi.assignManager(employee._id, "NA");
+      if (!res?.success) throw new Error(res?.message || "Failed to remove reporting manager");
+      setEmployee((prev) => ({ ...prev, reportingManager: null }));
+      setSelectedManagerId("");
+      showToast(res.message || "Reporting manager removed");
+    } catch (err) {
+      showToast(err.message, "error");
+    } finally {
+      setActionBusy("");
+    }
+  };
+
+  const MANAGER_PERMISSION_OPTIONS = [
+    { key: "view_team", label: "View My Team" },
+    { key: "view_team_attendance", label: "View Team Attendance" },
+    { key: "approve_leave", label: "Approve / Reject Leave" },
+    { key: "approve_combo_off", label: "Approve / Reject Combo Off" },
+    { key: "approve_regularization", label: "Approve / Reject Regularization" },
+    { key: "view_team_reports", label: "View Team Reports" },
+    { key: "manage_team_tasks", label: "Manage Team Tasks" },
+  ];
+
+  const handleToggleMgrPerm = (permKey) => {
+    setMgrPermissions((prev) =>
+      prev.includes(permKey) ? prev.filter((p) => p !== permKey) : [...prev, permKey]
+    );
+  };
+
+  const handleSaveManagerAccess = async () => {
+    setActionBusy("manager-access");
+    try {
+      const res = await EmployeesApi.updateManagerAccess(employee._id, {
+        enabled: mgrAccessEnabled,
+        permissions: mgrAccessEnabled ? mgrPermissions : [],
+      });
+      if (!res?.success) throw new Error(res?.message || "Failed to update Manager Access");
+      showToast(res.message || "Manager Access updated");
+      await loadEmployee();
+    } catch (err) {
+      showToast(err.message || "Failed to update Manager Access", "error");
     } finally {
       setActionBusy("");
     }
@@ -252,6 +518,19 @@ export default function EmployeeDetailPage() {
           </button>
           {employee && (
             <>
+              <button
+                onClick={openEditModal}
+                style={{
+                  ...btnGhost,
+                  borderColor: PRIMARY,
+                  color: PRIMARY,
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6,
+                }}
+              >
+                <Edit3 size={14} /> Edit Employee
+              </button>
               <button
                 onClick={handleResetDevice}
                 disabled={actionBusy === "reset"}
@@ -401,6 +680,7 @@ export default function EmployeeDetailPage() {
                 { id: "compensation", label: "Compensation & Statutory", icon: CreditCard },
                 { id: "probation", label: "Probation & Leave", icon: Award },
                 { id: "documents", label: "Documents & Security", icon: FileText },
+                { id: "audit", label: `Audit History (${(employee.profileAuditHistory || []).length})`, icon: History },
               ].map((t) => {
                 const Icon = t.icon;
                 const active = activeTab === t.id;
@@ -463,6 +743,11 @@ export default function EmployeeDetailPage() {
                       <InfoField label="Role" value={employee.role} />
                       <InfoField label="Employment Type" value={employee.employmentType} />
                       <InfoField label="Employee Category" value={employee.employeeType || "office"} />
+                      {(employee.employeeType === "site" ||
+                        String(employee.employeeId || "").toUpperCase().startsWith("SCAIPLS") ||
+                        employee.client) && (
+                        <InfoField label="Client" value={employee.client || "—"} />
+                      )}
                       <InfoField label="Weekend Policy" value={employee.weekendType || "sunday"} />
                       <InfoField label="Work Location" value={employee.workLocation || "—"} />
                       <InfoField label="Shift Timing" value={employee.shiftTiming || employee.shift?.name || "—"} />
@@ -480,11 +765,56 @@ export default function EmployeeDetailPage() {
                   </Card>
 
                   <Card style={{ padding: 22 }}>
+                    <h3 style={{ margin: "0 0 12px", fontSize: 15, fontWeight: 800 }}>Work Experience</h3>
+                    {Array.isArray(employee.workExperience) && employee.workExperience.length > 0 ? (
+                      <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+                        {employee.workExperience.map((exp, idx) => (
+                          <div
+                            key={exp._id || idx}
+                            style={{
+                              padding: 12,
+                              borderRadius: 10,
+                              background: "#F8FAFC",
+                              border: "1px solid #E2E8F0",
+                            }}
+                          >
+                            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
+                              <div>
+                                <div style={{ fontSize: 14, fontWeight: 800, color: "#0F172A" }}>
+                                  {exp.designation || "Role"}
+                                </div>
+                                <div style={{ fontSize: 12.5, fontWeight: 700, color: "#0F766E", marginTop: 2 }}>
+                                  {exp.companyName || "Company"}
+                                  {exp.location ? ` · ${exp.location}` : ""}
+                                </div>
+                              </div>
+                              <span style={{ fontSize: 11.5, fontWeight: 600, color: "#64748B", whiteSpace: "nowrap" }}>
+                                {exp.fromDate ? fmtDate(exp.fromDate) : "—"} – {exp.toDate ? fmtDate(exp.toDate) : "Present"}
+                              </span>
+                            </div>
+                            {exp.description && (
+                              <div style={{ fontSize: 12.5, color: "#475569", marginTop: 6, lineHeight: 1.45 }}>
+                                {exp.description}
+                              </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div style={{ fontSize: 13, color: "#64748B" }}>
+                        No previous work experience recorded.
+                      </div>
+                    )}
+                  </Card>
+
+                  <Card style={{ padding: 22 }}>
                     <h3 style={{ margin: "0 0 12px", fontSize: 15, fontWeight: 800 }}>Reporting Manager</h3>
                     <div style={{ padding: 14, borderRadius: 10, background: "#F8FAFC", border: "1px solid #E2E8F0", marginBottom: 14 }}>
                       <div style={{ fontSize: 11, color: "#64748B", fontWeight: 600 }}>Current Reporting Manager</div>
                       <div style={{ fontSize: 14, fontWeight: 700, color: "#0F172A", marginTop: 3 }}>
-                        {employee.reportingManager?.fullName || "Not assigned"}
+                        {employee.reportingManager?.fullName ||
+                          [employee.reportingManager?.firstName, employee.reportingManager?.lastName].filter(Boolean).join(" ") ||
+                          "Not assigned"}
                       </div>
                       {employee.reportingManager?.employeeId && (
                         <div style={{ fontSize: 12, color: "#64748B", fontFamily: mono, marginTop: 2 }}>
@@ -507,11 +837,19 @@ export default function EmployeeDetailPage() {
                           <option value="">{managersLoading ? "Loading managers..." : "Select a manager"}</option>
                           {managers
                             .filter((m) => (m._id || m.id) !== employee._id)
-                            .map((m) => (
-                              <option key={m._id || m.id} value={m.employeeId || m.id}>
-                                {m.fullName} · {m.designation || m.role} ({m.employeeId})
-                              </option>
-                            ))}
+                            .map((m) => {
+                              const deptName = typeof m.department === "object" ? m.department?.name : m.department;
+                              const labelParts = [
+                                `${m.fullName || `${m.firstName || ""} ${m.lastName || ""}`.trim()} (${m.employeeId || "N/A"})`,
+                                m.designation || m.role,
+                                deptName,
+                              ].filter(Boolean);
+                              return (
+                                <option key={m._id || m.id} value={m.employeeId || m.id}>
+                                  {labelParts.join(" · ")}
+                                </option>
+                              );
+                            })}
                         </select>
                       </div>
                       <button
@@ -521,7 +859,74 @@ export default function EmployeeDetailPage() {
                       >
                         {actionBusy === "assign" ? "Assigning..." : "Assign Manager"}
                       </button>
+                      {employee.reportingManager && (
+                        <button
+                          onClick={handleRemoveManager}
+                          disabled={actionBusy === "assign"}
+                          style={{ ...btnGhost, color: "#DC2626", borderColor: "#FECACA" }}
+                        >
+                          Remove
+                        </button>
+                      )}
                     </div>
+                  </Card>
+
+                  {/* Manager Access & Permissions */}
+                  <Card style={{ padding: 22 }}>
+                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 14, flexWrap: "wrap" }}>
+                      <div>
+                        <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800 }}>Manager Access & Permissions</h3>
+                        <p style={{ margin: "4px 0 0", fontSize: 12, color: "#64748B" }}>
+                          Grant managerial capabilities without changing base employee role
+                        </p>
+                      </div>
+                      <label style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
+                        <input
+                          type="checkbox"
+                          checked={mgrAccessEnabled}
+                          onChange={(e) => setMgrAccessEnabled(e.target.checked)}
+                        />
+                        <span>{mgrAccessEnabled ? "Enabled" : "Disabled"}</span>
+                      </label>
+                    </div>
+
+                    {mgrAccessEnabled && (
+                      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 8, marginBottom: 16 }}>
+                        {MANAGER_PERMISSION_OPTIONS.map((opt) => (
+                          <label
+                            key={opt.key}
+                            style={{
+                              display: "flex",
+                              alignItems: "center",
+                              gap: 8,
+                              padding: "8px 10px",
+                              borderRadius: 8,
+                              border: "1px solid #E2E8F0",
+                              background: mgrPermissions.includes(opt.key) ? "#EFF6FF" : "#F8FAFC",
+                              fontSize: 12.5,
+                              fontWeight: 600,
+                              cursor: "pointer",
+                            }}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={mgrPermissions.includes(opt.key)}
+                              onChange={() => handleToggleMgrPerm(opt.key)}
+                            />
+                            <span>{opt.label}</span>
+                          </label>
+                        ))}
+                      </div>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={handleSaveManagerAccess}
+                      disabled={actionBusy === "manager-access"}
+                      style={btnPrimary}
+                    >
+                      {actionBusy === "manager-access" ? "Saving..." : "Save Manager Access"}
+                    </button>
                   </Card>
                 </div>
               </div>
@@ -678,8 +1083,572 @@ export default function EmployeeDetailPage() {
                 </Card>
               </div>
             )}
+
+            {activeTab === "audit" && (
+              <Card style={{ padding: 22 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14, flexWrap: "wrap", gap: 10 }}>
+                  <h3 style={{ margin: 0, fontSize: 15, fontWeight: 800 }}>Profile &amp; Salary Audit History</h3>
+                  <span style={{ fontSize: 12, color: "#64748B" }}>
+                    Tracks every admin edit with before &rarr; after values
+                  </span>
+                </div>
+
+                {!(employee.profileAuditHistory || []).length ? (
+                  <div style={{ fontSize: 13, color: "#64748B", padding: "18px 0" }}>
+                    No admin edits recorded yet for this employee.
+                  </div>
+                ) : (
+                  <div style={{ display: "grid", gap: 14 }}>
+                    {employee.profileAuditHistory.map((entry, idx) => (
+                      <div
+                        key={entry._id || idx}
+                        style={{
+                          border: "1px solid #E2E8F0",
+                          borderRadius: 12,
+                          padding: 16,
+                          background: "#F8FAFC",
+                        }}
+                      >
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, marginBottom: 10 }}>
+                          <div style={{ fontSize: 13, fontWeight: 700, color: "#0F172A" }}>
+                            Updated by {entry.updatedByName || "Admin"}{" "}
+                            <span style={{ fontSize: 11, fontWeight: 600, color: "#475569", textTransform: "uppercase" }}>
+                              ({entry.updatedByRole || "admin"})
+                            </span>
+                          </div>
+                          <div style={{ fontSize: 12, color: "#64748B", fontFamily: mono }}>
+                            {fmtDateTime(entry.updatedAt)}
+                          </div>
+                        </div>
+                        <div style={{ display: "grid", gap: 6 }}>
+                          {(entry.changedFields || []).map((cf, cIdx) => (
+                            <div
+                              key={cIdx}
+                              style={{
+                                display: "grid",
+                                gridTemplateColumns: "minmax(150px, 1fr) 1fr 1fr",
+                                gap: 10,
+                                padding: "8px 10px",
+                                background: "#FFFFFF",
+                                borderRadius: 8,
+                                border: "1px solid #E2E8F0",
+                                fontSize: 12.5,
+                              }}
+                            >
+                              <div style={{ fontWeight: 700, color: "#334155" }}>{cf.label || cf.field}</div>
+                              <div style={{ color: "#B91C1C", fontFamily: mono, wordBreak: "break-word" }}>
+                                {formatAuditValue(cf.before)}
+                              </div>
+                              <div style={{ color: "#15803D", fontFamily: mono, fontWeight: 700, wordBreak: "break-word" }}>
+                                &rarr; {formatAuditValue(cf.after)}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </Card>
+            )}
           </div>
         )
+      )}
+
+      {/* Edit Employee Modal */}
+      {editOpen && editForm && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(15, 23, 42, 0.55)",
+            zIndex: 9998,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            padding: 16,
+          }}
+        >
+          <div
+            style={{
+              width: "100%",
+              maxWidth: 780,
+              maxHeight: "90vh",
+              background: "#FFFFFF",
+              borderRadius: 16,
+              boxShadow: "0 20px 50px rgba(15, 23, 42, 0.25)",
+              display: "flex",
+              flexDirection: "column",
+              overflow: "hidden",
+            }}
+          >
+            <div style={{ padding: "18px 22px", borderBottom: "1px solid #E2E8F0", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <div>
+                <h2 style={{ margin: 0, fontSize: 18, fontWeight: 800, color: "#0F172A" }}>Edit Employee Profile</h2>
+                <div style={{ fontSize: 12, color: "#64748B", marginTop: 2 }}>
+                  All modified fields are automatically audited.
+                </div>
+              </div>
+              <button onClick={() => setEditOpen(false)} style={{ ...btnGhost, padding: 6 }}>
+                <X size={18} />
+              </button>
+            </div>
+
+            <div style={{ display: "flex", gap: 8, padding: "12px 22px", borderBottom: "1px solid #F1F5F9", flexWrap: "wrap", background: "#F8FAFC" }}>
+              {[
+                { id: "personal", label: "Personal & Contact" },
+                { id: "employment", label: "Employment & Work" },
+                { id: "salary", label: "Compensation (Annexure-1)" },
+                { id: "statutory", label: "Statutory & Bank" },
+                { id: "experience", label: "Work Experience" },
+              ].map((t) => (
+                <button
+                  key={t.id}
+                  onClick={() => setEditTab(t.id)}
+                  style={{
+                    padding: "7px 14px",
+                    borderRadius: 8,
+                    border: editTab === t.id ? `1px solid ${PRIMARY}` : "1px solid #E2E8F0",
+                    background: editTab === t.id ? PRIMARY : "#FFFFFF",
+                    color: editTab === t.id ? "#FFFFFF" : "#475569",
+                    fontSize: 12.5,
+                    fontWeight: 700,
+                    cursor: "pointer",
+                  }}
+                >
+                  {t.label}
+                </button>
+              ))}
+            </div>
+
+            <div style={{ padding: 22, overflowY: "auto", display: "grid", gap: 14 }}>
+              {editTab === "personal" && (
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 12 }}>
+                  {[
+                    ["First Name", "firstName", "text"],
+                    ["Last Name", "lastName", "text"],
+                    ["Email", "email", "email"],
+                    ["Phone", "phone", "text"],
+                    ["Date of Birth", "dateOfBirth", "date"],
+                  ].map(([lbl, key, type]) => (
+                    <div key={key}>
+                      <div style={{ fontSize: 11.5, fontWeight: 700, color: "#475569", marginBottom: 4 }}>{lbl}</div>
+                      <input
+                        type={type}
+                        value={editForm[key]}
+                        onChange={(e) => setEditForm((p) => ({ ...p, [key]: e.target.value }))}
+                        style={inputStyle}
+                      />
+                    </div>
+                  ))}
+                  <div>
+                    <div style={{ fontSize: 11.5, fontWeight: 700, color: "#475569", marginBottom: 4 }}>Gender</div>
+                    <select value={editForm.gender} onChange={(e) => setEditForm((p) => ({ ...p, gender: e.target.value }))} style={inputStyle}>
+                      <option value="">Select</option>
+                      <option value="male">Male</option>
+                      <option value="female">Female</option>
+                      <option value="other">Other</option>
+                    </select>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 11.5, fontWeight: 700, color: "#475569", marginBottom: 4 }}>Marital Status</div>
+                    <select value={editForm.maritalStatus} onChange={(e) => setEditForm((p) => ({ ...p, maritalStatus: e.target.value }))} style={inputStyle}>
+                      <option value="">—</option>
+                      <option value="single">Single</option>
+                      <option value="married">Married</option>
+                      <option value="divorced">Divorced</option>
+                      <option value="widowed">Widowed</option>
+                    </select>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 11.5, fontWeight: 700, color: "#475569", marginBottom: 4 }}>Blood Group</div>
+                    <select value={editForm.bloodGroup} onChange={(e) => setEditForm((p) => ({ ...p, bloodGroup: e.target.value }))} style={inputStyle}>
+                      <option value="">Select</option>
+                      {["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"].map((bg) => (
+                        <option key={bg} value={bg}>{bg}</option>
+                      ))}
+                    </select>
+                  </div>
+                  {[
+                    ["Street", "street"],
+                    ["City", "city"],
+                    ["State", "state"],
+                    ["Postal Code", "postalCode"],
+                    ["Country", "country"],
+                  ].map(([lbl, key]) => (
+                    <div key={key}>
+                      <div style={{ fontSize: 11.5, fontWeight: 700, color: "#475569", marginBottom: 4 }}>{lbl}</div>
+                      <input
+                        value={editForm.address[key]}
+                        onChange={(e) => setEditForm((p) => ({ ...p, address: { ...p.address, [key]: e.target.value } }))}
+                        style={inputStyle}
+                      />
+                    </div>
+                  ))}
+                  {[
+                    ["Emergency Contact Name", "name"],
+                    ["Emergency Relationship", "relationship"],
+                    ["Emergency Phone", "phone"],
+                  ].map(([lbl, key]) => (
+                    <div key={key}>
+                      <div style={{ fontSize: 11.5, fontWeight: 700, color: "#475569", marginBottom: 4 }}>{lbl}</div>
+                      <input
+                        value={editForm.emergencyContact[key]}
+                        onChange={(e) => setEditForm((p) => ({ ...p, emergencyContact: { ...p.emergencyContact, [key]: e.target.value } }))}
+                        style={inputStyle}
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {editTab === "employment" && (
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 12 }}>
+                  <div>
+                    <div style={{ fontSize: 11.5, fontWeight: 700, color: "#475569", marginBottom: 4 }}>Designation</div>
+                    <input value={editForm.designation} onChange={(e) => setEditForm((p) => ({ ...p, designation: e.target.value }))} style={inputStyle} />
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 11.5, fontWeight: 700, color: "#475569", marginBottom: 4 }}>Department</div>
+                    <select value={editForm.department} onChange={(e) => setEditForm((p) => ({ ...p, department: e.target.value }))} style={inputStyle}>
+                      <option value="">Select Department</option>
+                      {departments.map((d) => (
+                        <option key={d._id} value={d._id}>{d.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 11.5, fontWeight: 700, color: "#475569", marginBottom: 4 }}>Reporting Manager</div>
+                    <select value={editForm.reportingManager} onChange={(e) => setEditForm((p) => ({ ...p, reportingManager: e.target.value }))} style={inputStyle}>
+                      <option value="">No Reporting Manager</option>
+                      {managers
+                        .filter((m) => (m._id || m.id) !== employee._id)
+                        .map((m) => (
+                          <option key={m._id || m.id} value={m._id || m.id}>
+                            {m.fullName || `${m.firstName || ""} ${m.lastName || ""}`.trim()} ({m.employeeId})
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 11.5, fontWeight: 700, color: "#475569", marginBottom: 4 }}>Employment Type</div>
+                    <select value={editForm.employmentType} onChange={(e) => setEditForm((p) => ({ ...p, employmentType: e.target.value }))} style={inputStyle}>
+                      <option value="full-time">Full-Time</option>
+                      <option value="part-time">Part-Time</option>
+                      <option value="contract">Contract</option>
+                      <option value="intern">Intern</option>
+                    </select>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 11.5, fontWeight: 700, color: "#475569", marginBottom: 4 }}>Date of Joining</div>
+                    <input type="date" value={editForm.dateOfJoining} onChange={(e) => setEditForm((p) => ({ ...p, dateOfJoining: e.target.value }))} style={inputStyle} />
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 11.5, fontWeight: 700, color: "#475569", marginBottom: 4 }}>Weekend Type</div>
+                    <select value={editForm.weekendType} onChange={(e) => setEditForm((p) => ({ ...p, weekendType: e.target.value }))} style={inputStyle}>
+                      <option value="sunday">Sunday Off</option>
+                      <option value="saturday_sunday">Saturday &amp; Sunday Off</option>
+                      <option value="none">None (All Days Working)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 11.5, fontWeight: 700, color: "#475569", marginBottom: 4 }}>Work Mode</div>
+                    <select value={editForm.workMode} onChange={(e) => setEditForm((p) => ({ ...p, workMode: e.target.value }))} style={inputStyle}>
+                      <option value="on-site">On-site</option>
+                      <option value="hybrid">Hybrid</option>
+                      <option value="remote">Remote</option>
+                    </select>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 11.5, fontWeight: 700, color: "#475569", marginBottom: 4 }}>Work Location</div>
+                    <input value={editForm.workLocation} onChange={(e) => setEditForm((p) => ({ ...p, workLocation: e.target.value }))} style={inputStyle} />
+                  </div>
+                  {(employee.employeeType === "site" ||
+                    String(employee.employeeId || "").toUpperCase().startsWith("SCAIPLS") ||
+                    employee.client) && (
+                    <div>
+                      <div style={{ fontSize: 11.5, fontWeight: 700, color: "#475569", marginBottom: 4 }}>Client</div>
+                      <input
+                        value={editForm.client}
+                        onChange={(e) => setEditForm((p) => ({ ...p, client: e.target.value }))}
+                        placeholder="Client name"
+                        style={inputStyle}
+                      />
+                    </div>
+                  )}
+                  <div>
+                    <div style={{ fontSize: 11.5, fontWeight: 700, color: "#475569", marginBottom: 4 }}>Notice Period (Days)</div>
+                    <input type="number" value={editForm.noticePeriodDays} onChange={(e) => setEditForm((p) => ({ ...p, noticePeriodDays: e.target.value }))} style={inputStyle} />
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 11.5, fontWeight: 700, color: "#475569", marginBottom: 4 }}>Probation (Months)</div>
+                    <input type="number" value={editForm.probationPeriodMonths} onChange={(e) => setEditForm((p) => ({ ...p, probationPeriodMonths: e.target.value }))} style={inputStyle} />
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 11.5, fontWeight: 700, color: "#475569", marginBottom: 4 }}>Account Status</div>
+                    <select value={editForm.isActive ? "true" : "false"} onChange={(e) => setEditForm((p) => ({ ...p, isActive: e.target.value === "true" }))} style={inputStyle}>
+                      <option value="true">Active</option>
+                      <option value="false">Inactive</option>
+                    </select>
+                  </div>
+                </div>
+              )}
+
+              {editTab === "salary" && (() => {
+                const s = editForm.salary;
+                const basic = Number(s.basic) || 0;
+                const hra = Number(s.hra) || 0;
+                const med = Number(s.medicalConveyance) || 0;
+                const conv = Number(s.conveyanceAllowance) || 0;
+                const spec = Number(s.specialAllowance) || 0;
+                const gross = basic + hra + med + conv + spec;
+                const epf = round2(Math.min(basic, 15000) * 0.12);
+                const ben = round2(gross * 0.01);
+                const ctc = gross + epf;
+                const net = Math.max(0, gross - epf - ben);
+                return (
+                  <div style={{ display: "grid", gap: 16 }}>
+                    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(190px, 1fr))", gap: 12 }}>
+                      {[
+                        ["Basic Salary", "basic"],
+                        ["HRA", "hra"],
+                        ["Medical Conveyance", "medicalConveyance"],
+                        ["Conveyance Allowance", "conveyanceAllowance"],
+                        ["Special Allowance", "specialAllowance"],
+                        ["Gratuity", "gratuity"],
+                      ].map(([lbl, key]) => (
+                        <div key={key}>
+                          <div style={{ fontSize: 11.5, fontWeight: 700, color: "#475569", marginBottom: 4 }}>{lbl}</div>
+                          <input
+                            type="number"
+                            min="0"
+                            value={s[key]}
+                            onChange={(e) =>
+                              setEditForm((p) => ({ ...p, salary: { ...p.salary, [key]: e.target.value } }))
+                            }
+                            style={inputStyle}
+                          />
+                        </div>
+                      ))}
+                    </div>
+                    <div style={{ padding: 14, borderRadius: 10, background: "#F8FAFC", border: "1px solid #E2E8F0", display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: 10 }}>
+                      <InfoField label="Gross Salary (A)" value={fmtCurrency(gross, currency)} />
+                      <InfoField label="Employer EPF (B)" value={fmtCurrency(epf, currency)} />
+                      <InfoField label="CTC (A+B)" value={fmtCurrency(ctc, currency)} />
+                      <InfoField label="Employee EPF (C)" value={fmtCurrency(epf, currency)} />
+                      <InfoField label="Benevolent Fund (D)" value={fmtCurrency(ben, currency)} />
+                      <InfoField label="Net Payable (A-(C+D))" value={fmtCurrency(net, currency)} />
+                    </div>
+                  </div>
+                );
+              })()}
+
+              {editTab === "statutory" && (
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))", gap: 12 }}>
+                  {[
+                    ["PAN Number", "panNumber"],
+                    ["Aadhaar Number", "aadhaarNumber"],
+                    ["PF Number", "pfNumber"],
+                    ["UAN Number", "uanNumber"],
+                    ["ESIC Number", "esicNumber"],
+                  ].map(([lbl, key]) => (
+                    <div key={key}>
+                      <div style={{ fontSize: 11.5, fontWeight: 700, color: "#475569", marginBottom: 4 }}>{lbl}</div>
+                      <input value={editForm[key]} onChange={(e) => setEditForm((p) => ({ ...p, [key]: e.target.value }))} style={inputStyle} />
+                    </div>
+                  ))}
+                  {[
+                    ["Bank Name", "bankName"],
+                    ["Account Holder Name", "accountHolderName"],
+                    ["Account Number", "accountNumber"],
+                    ["IFSC Code", "ifscCode"],
+                    ["Branch Name", "branchName"],
+                  ].map(([lbl, key]) => (
+                    <div key={key}>
+                      <div style={{ fontSize: 11.5, fontWeight: 700, color: "#475569", marginBottom: 4 }}>{lbl}</div>
+                      <input
+                        value={editForm.bankDetails[key]}
+                        onChange={(e) => setEditForm((p) => ({ ...p, bankDetails: { ...p.bankDetails, [key]: e.target.value } }))}
+                        style={inputStyle}
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {editTab === "experience" && (
+                <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 14 }}>
+                    <div>
+                      <div style={{ fontSize: 11.5, fontWeight: 700, color: "#475569", marginBottom: 4 }}>Highest Qualification</div>
+                      <input
+                        value={editForm.highestQualification}
+                        onChange={(e) => setEditForm((p) => ({ ...p, highestQualification: e.target.value }))}
+                        placeholder="e.g. B.Tech, MBA"
+                        style={inputStyle}
+                      />
+                    </div>
+                    <div>
+                      <div style={{ fontSize: 11.5, fontWeight: 700, color: "#475569", marginBottom: 4 }}>Total Experience (Years)</div>
+                      <input
+                        type="number"
+                        step="0.5"
+                        min="0"
+                        value={editForm.totalExperienceYears}
+                        onChange={(e) => setEditForm((p) => ({ ...p, totalExperienceYears: e.target.value }))}
+                        style={inputStyle}
+                      />
+                    </div>
+                  </div>
+
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingTop: 6, borderTop: "1px solid #E2E8F0" }}>
+                    <div>
+                      <div style={{ fontSize: 13, fontWeight: 800, color: "#0F172A" }}>Previous Work Experience</div>
+                      <div style={{ fontSize: 11.5, color: "#64748B" }}>Optional — add, edit, or remove past roles.</div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setEditForm((p) => ({
+                          ...p,
+                          workExperience: [
+                            ...(p.workExperience || []),
+                            { companyName: "", designation: "", fromDate: "", toDate: "", location: "", description: "" },
+                          ],
+                        }))
+                      }
+                      style={{ ...btnPrimary, padding: "6px 12px", fontSize: 12, display: "inline-flex", alignItems: "center", gap: 5 }}
+                    >
+                      <Plus size={14} /> Add Experience
+                    </button>
+                  </div>
+
+                  {(!editForm.workExperience || editForm.workExperience.length === 0) ? (
+                    <div style={{ padding: 16, borderRadius: 10, background: "#F8FAFC", border: "1px dashed #CBD5E1", fontSize: 12.5, color: "#64748B", textAlign: "center" }}>
+                      No previous work experience added yet. Click "Add Experience" to add one.
+                    </div>
+                  ) : (
+                    editForm.workExperience.map((exp, idx) => (
+                      <div key={idx} style={{ padding: 14, borderRadius: 12, background: "#F8FAFC", border: "1px solid #E2E8F0", display: "flex", flexDirection: "column", gap: 12 }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                          <span style={{ fontSize: 12, fontWeight: 800, color: "#334155" }}>Experience #{idx + 1}</span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setEditForm((p) => ({
+                                ...p,
+                                workExperience: p.workExperience.filter((_, i) => i !== idx),
+                              }))
+                            }
+                            style={{ ...btnGhost, padding: "4px 8px", fontSize: 11.5, color: "#DC2626", display: "inline-flex", alignItems: "center", gap: 4 }}
+                          >
+                            <Trash2 size={13} /> Remove
+                          </button>
+                        </div>
+
+                        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12 }}>
+                          <div>
+                            <div style={{ fontSize: 11.5, fontWeight: 700, color: "#475569", marginBottom: 4 }}>Company Name</div>
+                            <input
+                              value={exp.companyName}
+                              onChange={(e) =>
+                                setEditForm((p) => ({
+                                  ...p,
+                                  workExperience: p.workExperience.map((item, i) => (i === idx ? { ...item, companyName: e.target.value } : item)),
+                                }))
+                              }
+                              placeholder="e.g. Acme Corp"
+                              style={inputStyle}
+                            />
+                          </div>
+                          <div>
+                            <div style={{ fontSize: 11.5, fontWeight: 700, color: "#475569", marginBottom: 4 }}>Designation / Role</div>
+                            <input
+                              value={exp.designation}
+                              onChange={(e) =>
+                                setEditForm((p) => ({
+                                  ...p,
+                                  workExperience: p.workExperience.map((item, i) => (i === idx ? { ...item, designation: e.target.value } : item)),
+                                }))
+                              }
+                              placeholder="e.g. Software Engineer"
+                              style={inputStyle}
+                            />
+                          </div>
+                          <div>
+                            <div style={{ fontSize: 11.5, fontWeight: 700, color: "#475569", marginBottom: 4 }}>From Date</div>
+                            <input
+                              type="date"
+                              value={exp.fromDate}
+                              onChange={(e) =>
+                                setEditForm((p) => ({
+                                  ...p,
+                                  workExperience: p.workExperience.map((item, i) => (i === idx ? { ...item, fromDate: e.target.value } : item)),
+                                }))
+                              }
+                              style={inputStyle}
+                            />
+                          </div>
+                          <div>
+                            <div style={{ fontSize: 11.5, fontWeight: 700, color: "#475569", marginBottom: 4 }}>To Date</div>
+                            <input
+                              type="date"
+                              value={exp.toDate}
+                              onChange={(e) =>
+                                setEditForm((p) => ({
+                                  ...p,
+                                  workExperience: p.workExperience.map((item, i) => (i === idx ? { ...item, toDate: e.target.value } : item)),
+                                }))
+                              }
+                              style={inputStyle}
+                            />
+                          </div>
+                          <div>
+                            <div style={{ fontSize: 11.5, fontWeight: 700, color: "#475569", marginBottom: 4 }}>Location</div>
+                            <input
+                              value={exp.location}
+                              onChange={(e) =>
+                                setEditForm((p) => ({
+                                  ...p,
+                                  workExperience: p.workExperience.map((item, i) => (i === idx ? { ...item, location: e.target.value } : item)),
+                                }))
+                              }
+                              placeholder="e.g. Bengaluru"
+                              style={inputStyle}
+                            />
+                          </div>
+                          <div style={{ gridColumn: "1 / -1" }}>
+                            <div style={{ fontSize: 11.5, fontWeight: 700, color: "#475569", marginBottom: 4 }}>Responsibilities / Notes</div>
+                            <input
+                              value={exp.description}
+                              onChange={(e) =>
+                                setEditForm((p) => ({
+                                  ...p,
+                                  workExperience: p.workExperience.map((item, i) => (i === idx ? { ...item, description: e.target.value } : item)),
+                                }))
+                              }
+                              placeholder="Key responsibilities or achievements"
+                              style={inputStyle}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div style={{ padding: "14px 22px", borderTop: "1px solid #E2E8F0", display: "flex", justifyContent: "flex-end", gap: 10, background: "#F8FAFC" }}>
+              <button onClick={() => setEditOpen(false)} disabled={savingEdit} style={btnGhost}>
+                Cancel
+              </button>
+              <button onClick={handleSaveEdit} disabled={savingEdit} style={{ ...btnPrimary, display: "inline-flex", alignItems: "center", gap: 6 }}>
+                <Save size={14} /> {savingEdit ? "Saving..." : "Save Changes"}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

@@ -34,7 +34,6 @@ const Icons = {
   location: ["M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0118 0z", "M12 13a3 3 0 100-6 3 3 0 000 6z"],
   search: "M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z",
   download: ["M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4", "M7 10l5 5 5-5", "M12 15V3"],
-  printer: ["M6 9V2h12v7", "M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2", "M6 14h12v8H6z"],
   trash: ["M3 6h18", "M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6", "M10 11v6M14 11v6"],
   arrowLeft: ["M19 12H5", "M12 19l-7-7 7-7"],
   arrowRight: ["M5 12h14", "M12 5l7 7-7 7"],
@@ -398,10 +397,6 @@ const AllDayAttendance = () => {
               })}
             </div>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <button className="ds-btn-ghost" style={{ ...btnGhost, height: 32, padding: "0 12px", fontSize: 12 }} onClick={() => window.print()}>
-                <Icon d={Icons.printer} size={13} /> Print
-              </button>
-
               {canExport && (
                 <button
                   className="ds-btn-primary"
@@ -534,29 +529,24 @@ const AllDayAttendance = () => {
         ) : (
           <Card style={{ padding: 0, overflow: "hidden" }}>
             <div style={{ overflowX: "auto" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 1500 }}>
+              <table style={{ width: "100%", borderCollapse: "collapse" }}>
                 <thead>
                   <tr style={{ background: "#fafafa" }}>
                     {[
-                      { label: "Employee", w: 240 },
-                      { label: "Role", w: 100 },
-                      { label: "Status", w: 110 },
-                      { label: "Check In", w: 100 },
-                      { label: "Check Out", w: 100 },
-                      { label: "Work Hours", w: 100 },
-                      { label: "Late By", w: 110 },
-                      { label: "Short By", w: 110 },
-                      { label: "Verify", w: 130 },
-                      { label: "Device", w: 150 },
-                      { label: "Location", w: 200 },
-                      { label: "Flags", w: 160 },
+                      { label: "Employee" },
+                      { label: "Status" },
+                      { label: "Punch In / Out" },
+                      { label: "Timing" },
+                      { label: "Verify & Device" },
+                      { label: "Punch Locations" },
+                      { label: "Flags" },
                     ].map((h) => (
                       <th key={h.label} style={{
-                        textAlign: "left", padding: "12px 16px",
+                        textAlign: "left", padding: "11px 12px",
                         fontSize: 10.5, fontWeight: 600, textTransform: "uppercase",
                         letterSpacing: "0.06em", color: "#9ca3af",
                         borderBottom: "0.5px solid #f3f4f6",
-                        whiteSpace: "nowrap", width: h.w,
+                        whiteSpace: "nowrap",
                       }}>{h.label}</th>
                     ))}
                   </tr>
@@ -587,12 +577,12 @@ const AllDayAttendance = () => {
                           onMouseLeave={(e) => (e.currentTarget.style.background = "transparent")}
                         >
                           {/* Employee */}
-                          <td style={{ padding: "14px 16px" }}>
-                            <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+                          <td style={{ padding: "12px" }}>
+                            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
                               <div style={{
-                                width: 38, height: 38, borderRadius: 10, background: dc,
+                                width: 34, height: 34, borderRadius: 9, background: dc,
                                 display: "flex", alignItems: "center", justifyContent: "center",
-                                color: "#fff", fontSize: 12, fontWeight: 700, flexShrink: 0,
+                                color: "#fff", fontSize: 11.5, fontWeight: 700, flexShrink: 0,
                               }}>
                                 {initials(record.employee?.fullName || record.employee?.name)}
                               </div>
@@ -609,15 +599,14 @@ const AllDayAttendance = () => {
                                 >
                                   {record.employee?.fullName || record.employee?.name || "—"}
                                 </div>
-                                <div style={{ fontSize: 11, color: "#9ca3af", fontFamily: mono }}>
-                                  {record.employee?.employeeId || "—"}
+                                <div style={{ fontSize: 11, color: "#9ca3af", fontFamily: mono, display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+                                  <span>{record.employee?.employeeId || "—"}</span>
+                                  {record.employee?.role && (
+                                    <Badge tone={roleTone(record.employee.role)}>
+                                      {record.employee.role}
+                                    </Badge>
+                                  )}
                                 </div>
-                                {record.employee?.email && (
-                                  <div style={{ fontSize: 10.5, color: "#9ca3af", display: "flex", alignItems: "center", gap: 4, marginTop: 2 }}>
-                                    <Icon d={Icons.mail} size={10} color="#9ca3af" />
-                                    {record.employee.email}
-                                  </div>
-                                )}
                                 {record.employee?.department && (
                                   <div style={{ fontSize: 10.5, color: "#9ca3af", display: "flex", alignItems: "center", gap: 4, marginTop: 2 }}>
                                     <Icon d={Icons.briefcase} size={10} color="#9ca3af" />
@@ -628,131 +617,132 @@ const AllDayAttendance = () => {
                             </div>
                           </td>
 
-                          {/* Role */}
-                          <td style={{ padding: "14px 16px" }}>
-                            {record.employee?.role ? (
-                              <Badge tone={roleTone(record.employee.role)}>
-                                <Icon d={Icons.shield} size={10} />
-                                {record.employee.role}
-                              </Badge>
-                            ) : "—"}
-                          </td>
-
                           {/* Status */}
-                          <td style={{ padding: "14px 16px" }}>
+                          <td style={{ padding: "12px", whiteSpace: "nowrap" }}>
                             <Badge tone={tone} dot>
                               {statusLabel(record.status)}
                             </Badge>
                           </td>
 
-                          {/* Check In */}
-                          <td style={{ padding: "14px 16px" }}>
-                            <div
-                              title={`Full: ${record.checkIn?.time || "—"}`}
-                              style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 600, color: "#1a1d29", fontFamily: mono }}
-                            >
-                              <Icon d={Icons.login} size={12} color={COLORS.green.text} />
-                              {fmtTime(record.checkIn?.time)}
+                          {/* Punch In / Out + Work Hours */}
+                          <td style={{ padding: "12px", whiteSpace: "nowrap" }}>
+                            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                              <div
+                                title={`In: ${record.checkIn?.time || "—"}`}
+                                style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 12.5, fontWeight: 600, color: "#1a1d29", fontFamily: mono }}
+                              >
+                                <Icon d={Icons.login} size={11} color={COLORS.green.text} />
+                                {fmtTime(record.checkIn?.time)}
+                              </div>
+                              <div
+                                title={`Out: ${record.checkOut?.time || "—"}`}
+                                style={{ display: "flex", alignItems: "center", gap: 5, fontSize: 12.5, fontWeight: 600, color: "#1a1d29", fontFamily: mono }}
+                              >
+                                <Icon d={Icons.logout} size={11} color={record.checkOut?.time ? COLORS.red.text : "#d1d5db"} />
+                                {fmtTime(record.checkOut?.time)}
+                              </div>
+                              <div style={{ fontSize: 11, fontWeight: 600, color: "#6b7280", fontFamily: mono }}>
+                                Hrs: {fmtWorkHours(record.workHours)}
+                              </div>
                             </div>
                           </td>
 
-                          {/* Check Out */}
-                          <td style={{ padding: "14px 16px" }}>
-                            <div
-                              title={`Full: ${record.checkOut?.time || "—"}`}
-                              style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 13, fontWeight: 600, color: "#1a1d29", fontFamily: mono }}
-                            >
-                              <Icon d={Icons.logout} size={12} color={record.checkOut?.time ? COLORS.red.text : "#d1d5db"} />
-                              {fmtTime(record.checkOut?.time)}
+                          {/* Timing (Late / Short) */}
+                          <td style={{ padding: "12px", whiteSpace: "nowrap" }}>
+                            <div style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: "flex-start" }}>
+                              {record.isLate ? (
+                                <Badge tone="amber">
+                                  <Icon d={Icons.warning} size={10} color={COLORS.amber.text} />
+                                  {record.lateBy ? `${record.lateBy}m late` : "Late"}
+                                </Badge>
+                              ) : (
+                                <Badge tone="green">
+                                  <Icon d={Icons.check} size={10} color={COLORS.green.text} />
+                                  On time
+                                </Badge>
+                              )}
+                              {record.isShortAttendance ? (
+                                <Badge tone="red">
+                                  <Icon d={Icons.warning} size={10} color={COLORS.red.text} />
+                                  {record.shortByMinutes ? `${record.shortByMinutes}m short` : "Short"}
+                                </Badge>
+                              ) : (
+                                <Badge tone="green">
+                                  <Icon d={Icons.check} size={10} color={COLORS.green.text} />
+                                  Full day
+                                </Badge>
+                              )}
                             </div>
                           </td>
 
-                          {/* Work Hours */}
-                          <td style={{ padding: "14px 16px" }}>
-                            <span style={{ fontSize: 13, fontWeight: 600, color: "#1a1d29", fontFamily: mono }}>
-                              {fmtWorkHours(record.workHours)}
-                            </span>
+                          {/* Verify & Device */}
+                          <td style={{ padding: "12px" }}>
+                            <div style={{ display: "flex", flexDirection: "column", gap: 4, alignItems: "flex-start" }}>
+                              <span style={{
+                                display: "inline-flex", alignItems: "center", gap: 5,
+                                background: "#f9fafb", padding: "3px 7px", borderRadius: 6,
+                                fontSize: 11, fontWeight: 500, color: "#6b7280",
+                                fontFamily: mono,
+                              }}>
+                                <Icon
+                                  d={record.checkIn?.verificationMethod === "GPS" ? Icons.location : Icons.shield}
+                                  size={10}
+                                  color="#9ca3af"
+                                />
+                                {record.checkIn?.verificationMethod === "REGULARIZED"
+                                  ? "Regularized"
+                                  : record.checkIn?.verificationMethod || "—"}
+                              </span>
+                              <span style={{
+                                display: "inline-flex", alignItems: "center", gap: 5,
+                                background: "#f9fafb", padding: "3px 7px", borderRadius: 6,
+                                fontSize: 10.5, fontWeight: 500, color: "#6b7280",
+                                maxWidth: 135, overflow: "hidden",
+                                textOverflow: "ellipsis", whiteSpace: "nowrap",
+                                fontFamily: mono,
+                              }}>
+                                <Icon
+                                  d={record.checkIn?.punchedFrom === "mobile" ? Icons.smartphone : Icons.monitor}
+                                  size={10}
+                                  color="#9ca3af"
+                                />
+                                {deviceLabel}
+                              </span>
+                            </div>
                           </td>
 
-                          {/* Late By */}
-                          <td style={{ padding: "14px 16px" }}>
-                            {record.isLate ? (
-                              <Badge tone="amber">
-                                <Icon d={Icons.warning} size={10} color={COLORS.amber.text} />
-                                {record.lateBy ? `${record.lateBy}m late` : "Late"}
-                              </Badge>
-                            ) : (
-                              <Badge tone="green">
-                                <Icon d={Icons.check} size={10} color={COLORS.green.text} />
-                                On time
-                              </Badge>
-                            )}
-                          </td>
-
-                          {/* Short By */}
-                          <td style={{ padding: "14px 16px" }}>
-                            {record.isShortAttendance ? (
-                              <Badge tone="red">
-                                <Icon d={Icons.warning} size={10} color={COLORS.red.text} />
-                                {record.shortByMinutes ? `${record.shortByMinutes}m short` : "Short"}
-                              </Badge>
-                            ) : (
-                              <Badge tone="green">
-                                <Icon d={Icons.check} size={10} color={COLORS.green.text} />
-                                Full day
-                              </Badge>
-                            )}
-                          </td>
-
-                          {/* Verification Method */}
-                          <td style={{ padding: "14px 16px" }}>
-                            <span style={{
-                              display: "inline-flex", alignItems: "center", gap: 6,
-                              background: "#f9fafb", padding: "5px 8px", borderRadius: 6,
-                              fontSize: 11, fontWeight: 500, color: "#6b7280",
-                              fontFamily: mono,
-                            }}>
-                              <Icon
-                                d={record.checkIn?.verificationMethod === "GPS" ? Icons.location : Icons.shield}
-                                size={10}
-                                color="#9ca3af"
-                              />
-                              {record.checkIn?.verificationMethod === "REGULARIZED"
-                                ? "Regularized"
-                                : record.checkIn?.verificationMethod || "—"}
-                            </span>
-                          </td>
-
-                          {/* Device */}
-                          <td style={{ padding: "14px 16px" }}>
-                            <span style={{
-                              display: "inline-flex", alignItems: "center", gap: 6,
-                              background: "#f9fafb", padding: "5px 8px", borderRadius: 6,
-                              fontSize: 11, fontWeight: 500, color: "#6b7280",
-                              maxWidth: 140, overflow: "hidden",
-                              textOverflow: "ellipsis", whiteSpace: "nowrap",
-                              fontFamily: mono,
-                            }}>
-                              <Icon
-                                d={record.checkIn?.punchedFrom === "mobile" ? Icons.smartphone : Icons.monitor}
-                                size={10}
-                                color="#9ca3af"
-                              />
-                              {deviceLabel}
-                            </span>
-                          </td>
-
-                          {/* Location */}
-                          <td style={{ padding: "14px 16px" }}>
-                            <LocationCell
-                              address={record.checkIn?.location?.address || "No location"}
-                              matchedLocationName={record.checkIn?.location?.matchedLocationName}
-                              distanceFromOffice={record.checkIn?.location?.distanceFromOffice}
-                            />
+                          {/* Punch In & Out Locations */}
+                          <td style={{ padding: "12px", maxWidth: 240 }}>
+                            <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+                              <div style={{ display: "flex", alignItems: "flex-start", gap: 6 }}>
+                                <span style={{ fontSize: 10, fontWeight: 700, color: COLORS.green.text, marginTop: 2, minWidth: 22 }}>IN:</span>
+                                {record.checkIn?.time ? (
+                                  <LocationCell
+                                    address={record.checkIn?.location?.address || "No location"}
+                                    matchedLocationName={record.checkIn?.location?.matchedLocationName}
+                                    distanceFromOffice={record.checkIn?.location?.distanceFromOffice}
+                                  />
+                                ) : (
+                                  <span style={{ fontSize: 11.5, color: "#9ca3af" }}>—</span>
+                                )}
+                              </div>
+                              <div style={{ display: "flex", alignItems: "flex-start", gap: 6 }}>
+                                <span style={{ fontSize: 10, fontWeight: 700, color: COLORS.red.text, marginTop: 2, minWidth: 22 }}>OUT:</span>
+                                {record.checkOut?.time ? (
+                                  <LocationCell
+                                    address={record.checkOut?.location?.address || "No location"}
+                                    matchedLocationName={record.checkOut?.location?.matchedLocationName}
+                                    distanceFromOffice={record.checkOut?.location?.distanceFromOffice}
+                                  />
+                                ) : (
+                                  <span style={{ fontSize: 11.5, color: "#9ca3af" }}>—</span>
+                                )}
+                              </div>
+                            </div>
                           </td>
 
                           {/* Flags */}
-                          <td style={{ padding: "14px 16px" }}>
+                          <td style={{ padding: "12px" }}>
                             <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                               {record.missedCheckout && (
                                 <Badge tone="red">
@@ -794,7 +784,7 @@ const AllDayAttendance = () => {
                     })
                   ) : (
                     <tr>
-                      <td colSpan={12} style={{ padding: "60px 20px", textAlign: "center" }}>
+                      <td colSpan={7} style={{ padding: "60px 20px", textAlign: "center" }}>
                         <IconChip tone="slate" size={48}>
                           <Icon d={Icons.search} size={22} color="#9ca3af" />
                         </IconChip>

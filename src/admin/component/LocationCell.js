@@ -1,5 +1,5 @@
 // src/component/LocationCell.js
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 const LocationCell = ({
@@ -8,6 +8,8 @@ const LocationCell = ({
   distanceFromOffice,
 }) => {
   const [showPopup, setShowPopup] = useState(false);
+  const [hoverPos, setHoverPos] = useState(null);
+  const triggerRef = useRef(null);
 
   // Determine distance color: green if within 100m, amber otherwise
   const distanceColor =
@@ -17,66 +19,74 @@ const LocationCell = ({
       ? "#22c55e"
       : "#f59e0b";
 
+  const handleMouseEnter = () => {
+    if (!triggerRef.current) return;
+    const rect = triggerRef.current.getBoundingClientRect();
+    setHoverPos({
+      top: rect.bottom + 6,
+      left: Math.min(Math.max(rect.left, 12), window.innerWidth - 290),
+    });
+  };
+
+  const handleMouseLeave = () => {
+    setHoverPos(null);
+  };
+
+  const displayLabel = matchedLocationName || address || "View Location";
+
   return (
     <>
-      <td
+      <div
         style={{
-          padding: "16px",
           fontSize: "12px",
           color: "#475569",
-          textAlign: "center",
-          verticalAlign: "middle",
+          display: "inline-flex",
+          flexDirection: "column",
+          alignItems: "flex-start",
+          gap: 2,
+          minWidth: 0,
+          maxWidth: "100%",
         }}
       >
         {address || matchedLocationName ? (
-          <div
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              gap: 4,
-            }}
-          >
-            {/* Matched location name (bold) */}
-            {matchedLocationName && (
-              <div
-                title={matchedLocationName}
+          <>
+            <span
+              ref={triggerRef}
+              onMouseEnter={handleMouseEnter}
+              onMouseLeave={handleMouseLeave}
+              onClick={(e) => {
+                e.stopPropagation();
+                setShowPopup(true);
+              }}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 4,
+                background: "#f1f5f9",
+                color: "#0f172a",
+                padding: "3px 8px",
+                borderRadius: "6px",
+                border: "1px solid #e2e8f0",
+                cursor: "pointer",
+                fontSize: "11.5px",
+                fontWeight: 600,
+                maxWidth: 195,
+              }}
+            >
+              <span>📍</span>
+              <span
                 style={{
-                  fontSize: "12px",
-                  fontWeight: 600,
-                  color: "#111827",
-                  maxWidth: 180,
-                  whiteSpace: "nowrap",
                   overflow: "hidden",
                   textOverflow: "ellipsis",
+                  whiteSpace: "nowrap",
                 }}
               >
-                {matchedLocationName}
-              </div>
-            )}
+                {displayLabel}
+              </span>
+            </span>
 
-            {/* View Location button */}
-            <button
-              onClick={() => setShowPopup(true)}
-              style={{
-                background: "#e2e8f0",
-                color: "#111827",
-                padding: "4px 8px",
-                borderRadius: "6px",
-                border: "none",
-                cursor: "pointer",
-                fontSize: "12px",
-                transition: "0.2s",
-              }}
-              onMouseEnter={(e) => (e.target.style.opacity = 0.8)}
-              onMouseLeave={(e) => (e.target.style.opacity = 1)}
-            >
-              📍 View Location
-            </button>
-
-            {/* Distance from office */}
             {distanceColor && (
-              <div
+              <span
                 style={{
                   fontSize: "10.5px",
                   fontWeight: 600,
@@ -84,14 +94,60 @@ const LocationCell = ({
                   fontFamily: "monospace",
                 }}
               >
-                {distanceFromOffice}m from office
-              </div>
+                {distanceFromOffice}m away
+              </span>
             )}
-          </div>
+          </>
         ) : (
           <span style={{ color: "#9ca3af" }}>—</span>
         )}
-      </td>
+      </div>
+
+      {/* Hover Tooltip */}
+      {hoverPos &&
+        (address || matchedLocationName) &&
+        createPortal(
+          <div
+            style={{
+              position: "fixed",
+              top: hoverPos.top,
+              left: hoverPos.left,
+              width: 270,
+              background: "#0f172a",
+              color: "#f8fafc",
+              borderRadius: "10px",
+              padding: "10px 12px",
+              boxShadow: "0 12px 28px rgba(15, 23, 42, 0.28)",
+              zIndex: 2000,
+              pointerEvents: "none",
+              fontSize: "12px",
+              lineHeight: 1.45,
+            }}
+          >
+            {matchedLocationName && (
+              <div style={{ fontWeight: 700, color: "#93c5fd", marginBottom: 4 }}>
+                {matchedLocationName}
+              </div>
+            )}
+            <div style={{ color: "#e2e8f0", wordBreak: "break-word" }}>
+              {address || "No address recorded"}
+            </div>
+            {distanceColor && (
+              <div
+                style={{
+                  marginTop: 6,
+                  fontSize: "11px",
+                  fontWeight: 600,
+                  color: distanceColor,
+                  fontFamily: "monospace",
+                }}
+              >
+                Distance: {distanceFromOffice}m
+              </div>
+            )}
+          </div>,
+          document.body
+        )}
 
       {/* Popup */}
       {showPopup &&

@@ -1,5 +1,6 @@
 // src/pages/EmployeeAttendanceDetail.js
 import React, { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate, useParams, useLocation } from "react-router-dom";
 import AttendanceReportApi from "../api/AttendanceReportApi";
 import {
@@ -375,6 +376,7 @@ const EmployeeAttendanceDetail = () => {
   const [error, setError] = useState("");
 
   // ── Export state ──────────────────────────────────────────────────────
+  const [hoveredCell, setHoveredCell] = useState(null); // { rec, day, top, left }
   const [exportOpen, setExportOpen] = useState(false);
   const [exportMode, setExportMode] = useState("monthly");
   const [exportMonth, setExportMonth] = useState(month);
@@ -690,14 +692,39 @@ const EmployeeAttendanceDetail = () => {
                     const c = COLORS[tone];
                     const isHoliday = rec && String(rec.status).toLowerCase() === "holiday";
                     const minHeight = isHoliday ? 150 : 96;
+                    const hasPunch = Boolean(rec && (rec.checkIn?.time || rec.checkOut?.time));
 
                     return (
-                      <div key={cell.key} className="cal-cell" style={{
-                        minHeight, borderRadius: 10, padding: 10,
-                        background: rec ? c.bg : "#fafafa",
-                        border: `0.5px solid ${rec ? c.border : "#f3f4f6"}`,
-                        display: "flex", flexDirection: "column", justifyContent: "space-between",
-                      }}>
+                      <div
+                        key={cell.key}
+                        className="cal-cell"
+                        onMouseEnter={(e) => {
+                          if (!hasPunch) return;
+                          const rect = e.currentTarget.getBoundingClientRect();
+                          const left = Math.min(
+                            Math.max(rect.left, 12),
+                            window.innerWidth - 312
+                          );
+                          const showAbove = rect.bottom + 180 > window.innerHeight;
+                          setHoveredCell({
+                            rec,
+                            day: cell.day,
+                            top: showAbove ? Math.max(12, rect.top - 10) : rect.bottom + 8,
+                            showAbove,
+                            left,
+                          });
+                        }}
+                        onMouseLeave={() => {
+                          if (hasPunch) setHoveredCell(null);
+                        }}
+                        style={{
+                          minHeight, borderRadius: 10, padding: 10,
+                          background: rec ? c.bg : "#fafafa",
+                          border: `0.5px solid ${rec ? c.border : "#f3f4f6"}`,
+                          display: "flex", flexDirection: "column", justifyContent: "space-between",
+                          cursor: hasPunch ? "pointer" : "default",
+                        }}
+                      >
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
                           <span style={{ fontSize: 12, fontWeight: 700, color: rec ? c.text : "#9ca3af", fontFamily: mono }}>
                             {cell.day}
@@ -743,6 +770,79 @@ const EmployeeAttendanceDetail = () => {
               </div>
             )}
           </div>
+
+          {hoveredCell &&
+            createPortal(
+              <div
+                style={{
+                  position: "fixed",
+                  top: hoveredCell.top,
+                  left: hoveredCell.left,
+                  transform: hoveredCell.showAbove ? "translateY(-100%)" : "none",
+                  width: 300,
+                  background: "#0f172a",
+                  color: "#f8fafc",
+                  borderRadius: 12,
+                  padding: "12px 14px",
+                  boxShadow: "0 14px 32px rgba(15, 23, 42, 0.3)",
+                  zIndex: 2500,
+                  pointerEvents: "none",
+                  fontSize: 12,
+                  lineHeight: 1.45,
+                  fontFamily: font,
+                }}
+              >
+                <div style={{ fontWeight: 700, fontSize: 12.5, marginBottom: 8, color: "#f8fafc", display: "flex", justifyContent: "space-between" }}>
+                  <span>{hoveredCell.day} {selectedMonthName} {year}</span>
+                  <span style={{ fontSize: 11, color: "#94a3b8", textTransform: "uppercase" }}>
+                    {hoveredCell.rec.status}
+                  </span>
+                </div>
+
+                {/* Punch In */}
+                <div style={{ marginBottom: 8, paddingBottom: 8, borderBottom: "1px solid rgba(148,163,184,0.2)" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 700, color: "#4ade80", fontSize: 11 }}>
+                    <span>IN · {formatTime(hoveredCell.rec.checkIn?.time)}</span>
+                    {hoveredCell.rec.checkIn?.location?.distanceFromOffice != null && (
+                      <span style={{ fontFamily: mono }}>{hoveredCell.rec.checkIn.location.distanceFromOffice}m</span>
+                    )}
+                  </div>
+                  {hoveredCell.rec.checkIn?.location?.matchedLocationName && (
+                    <div style={{ fontWeight: 600, color: "#93c5fd", marginTop: 2 }}>
+                      {hoveredCell.rec.checkIn.location.matchedLocationName}
+                    </div>
+                  )}
+                  <div style={{ color: "#cbd5e1", wordBreak: "break-word", marginTop: 1 }}>
+                    {hoveredCell.rec.checkIn?.location?.address || "No location recorded"}
+                  </div>
+                </div>
+
+                {/* Punch Out */}
+                <div>
+                  <div style={{ display: "flex", justifyContent: "space-between", fontWeight: 700, color: "#f87171", fontSize: 11 }}>
+                    <span>OUT · {formatTime(hoveredCell.rec.checkOut?.time)}</span>
+                    {hoveredCell.rec.checkOut?.location?.distanceFromOffice != null && (
+                      <span style={{ fontFamily: mono }}>{hoveredCell.rec.checkOut.location.distanceFromOffice}m</span>
+                    )}
+                  </div>
+                  {hoveredCell.rec.checkOut?.time ? (
+                    <>
+                      {hoveredCell.rec.checkOut?.location?.matchedLocationName && (
+                        <div style={{ fontWeight: 600, color: "#93c5fd", marginTop: 2 }}>
+                          {hoveredCell.rec.checkOut.location.matchedLocationName}
+                        </div>
+                      )}
+                      <div style={{ color: "#cbd5e1", wordBreak: "break-word", marginTop: 1 }}>
+                        {hoveredCell.rec.checkOut?.location?.address || "No location recorded"}
+                      </div>
+                    </>
+                  ) : (
+                    <div style={{ color: "#94a3b8", marginTop: 1 }}>Not punched out</div>
+                  )}
+                </div>
+              </div>,
+              document.body
+            )}
 
           {/* Timing analysis */}
           {!loading && attendance.length > 0 && (

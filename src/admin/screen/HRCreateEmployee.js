@@ -1,6 +1,7 @@
 // src/pages/HRCreateEmployee.js
 import React, { useState, useEffect, useCallback, useMemo, useContext } from "react";
 import Select from "react-select";
+import CreatableSelect from "react-select/creatable";
 import DepartmentsApi from "../api/DepartmentsApi";
 import AuthApi from "../api/AuthApi";
 import shiftApi from "../api/ShiftApi";
@@ -23,9 +24,9 @@ const ACCESS_ROLES = {
 };
 
 const ROLE_CREATION_MATRIX = {
-  superadmin: ["hr_admin", "manager", "team_lead", "employee"],
-  hr_admin:   ["manager", "team_lead", "employee"],
-  manager:    ["team_lead", "employee"],
+  superadmin: ["hr_admin", "employee"],
+  hr_admin:   ["employee"],
+  manager:    ["employee"],
   team_lead:  [],
   employee:   [],
 };
@@ -43,6 +44,146 @@ const roleOptionsFor = (currentRole) =>
     value,
     label: ROLE_LABELS[value],
   }));
+
+const DEFAULT_DESIGNATION_OPTIONS = [
+  // Management
+  "Managing Director",
+  "General Manager",
+  "Deputy General Manager",
+  "Assistant General Manager",
+  "Operations Manager",
+  "Project Manager",
+  "Project Coordinator",
+  "Assistant Manager",
+  "Team Leader",
+  "Department Head",
+
+  // Site Management & Operations
+  "Site Manager",
+  "Assistant Site Manager",
+  "Site In-Charge",
+  "Site Engineer",
+  "Site Engineer (Senior)",
+  "Site Engineer (Junior)",
+  "Site Supervisor",
+  "Assistant Site Supervisor",
+  "Shift In-Charge",
+  "Shift Supervisor",
+  "Operations Executive",
+  "Operations Supervisor",
+  "Toll Plaza Manager",
+  "Toll Operations Executive",
+  "Lane Supervisor",
+  "Control Room Operator",
+  "Field Officer",
+  "Site Coordinator",
+
+  // Engineering & Maintenance
+  "Chief Engineer",
+  "Engineering Manager",
+  "Maintenance Manager",
+  "Maintenance Engineer",
+  "Electrical Engineer",
+  "Mechanical Engineer",
+  "Civil Engineer",
+  "Site Maintenance Engineer",
+  "Assistant Engineer",
+  "Production Engineer",
+  "Quality Engineer",
+  "Quality Control Engineer",
+  "Safety Engineer",
+  "Safety Officer",
+  "Customer Support Engineer",
+  "Technical Support Engineer",
+
+  // IT & Software
+  "IT Manager",
+  "IT Administrator",
+  "System Administrator",
+  "Network Administrator",
+  "Network Engineer",
+  "Database Administrator",
+  "Database Developer",
+  "Software Engineer",
+  "Senior Software Engineer",
+  "Junior Software Engineer",
+  "Backend Developer",
+  "Frontend Developer",
+  "Full Stack Developer",
+  "Mobile App Developer",
+  "Android Developer",
+  "Flutter Developer",
+  "DevOps Engineer",
+  "Cloud Engineer",
+  "Cybersecurity Engineer",
+  "IT Support Executive",
+  "Technical Lead",
+  "Software Architect",
+  "QA Engineer",
+  "UI/UX Designer",
+
+  // HR & Administration
+  "HR Manager",
+  "Assistant HR Manager",
+  "HR Executive",
+  "HR Officer",
+  "HR Coordinator",
+  "Recruitment Executive",
+  "Admin Manager",
+  "Administrative Officer",
+  "Admin Executive",
+  "Office Administrator",
+  "Office Assistant",
+  "Receptionist",
+  "Facility Manager",
+  "Housekeeping Supervisor",
+
+  // Finance & Accounts
+  "Finance Manager",
+  "Accounts Manager",
+  "Accountant",
+  "Senior Accountant",
+  "Junior Accountant",
+  "Accounts Executive",
+  "Finance Executive",
+  "Billing Executive",
+  "Payroll Executive",
+  "Audit Executive",
+  "Cashier",
+
+  // Customer Support
+  "Customer Support Manager",
+  "Customer Support Executive",
+  "Customer Care Executive",
+  "Helpdesk Executive",
+  "Call Center Executive",
+  "Complaint Handling Executive",
+
+  // Security & Safety
+  "Security Manager",
+  "Security Officer",
+  "Security Supervisor",
+  "Security Guard",
+  "Safety Manager",
+  "Safety Supervisor",
+
+  // General Staff
+  "Data Entry Operator",
+  "MIS Executive",
+  "MIS Analyst",
+  "Documentation Executive",
+  "Store Manager",
+  "Store Keeper",
+  "Purchase Executive",
+  "Logistics Executive",
+  "Driver",
+  "Office Boy",
+  "Helper",
+  "Technician",
+  "Electrician",
+  "Plumber",
+  "Other",
+].map((d) => ({ value: d, label: d }));
 
 // Roles that carry personal / salary / bank / shift info
 const NON_ADMIN_ROLES = [
@@ -94,6 +235,7 @@ const HRCreateEmployee = () => {
     weekendType: "sunday",
     workMode: "on-site",
     workLocation: "",
+    client: "",
     probationPeriodMonths: 6,
     noticePeriodDays: 30,
 
@@ -109,7 +251,7 @@ const HRCreateEmployee = () => {
     phone: "",
     gender: "male",
     dateOfBirth: "",
-    maritalStatus: "single",
+    maritalStatus: "",
     marriageAnniversary: "",
     spouseDetails: { name: "", email: "", phone: "" },
     address: { street: "", city: "", state: "", country: "India", postalCode: "" },
@@ -122,6 +264,7 @@ const HRCreateEmployee = () => {
     esicNumber: "",
     highestQualification: "",
     totalExperienceYears: "",
+    workExperience: [],
     bloodGroup: "",
   });
 
@@ -286,6 +429,41 @@ const HRCreateEmployee = () => {
     setForm((prev) => ({ ...prev, reportingManager: selected ? selected.value : "NA" }));
   }, []);
 
+  const applySiteEngineerDefaults = useCallback(
+    (prev) => {
+      const engDept = departments.find(
+        (d) => String(d.name || "").trim().toUpperCase() === "ENGINEERING"
+      );
+      const siteShift = shifts.find((s) =>
+        String(s.name || "").toLowerCase().includes("site general shift")
+      );
+      return {
+        ...prev,
+        designation: "Site Engineer",
+        department: engDept ? engDept.name : prev.department,
+        role: ACCESS_ROLES.EMPLOYEE,
+        shift: siteShift ? siteShift._id : prev.shift,
+        workMode: "on-site",
+        noticePeriodDays: 60,
+        probationPeriodMonths: 6,
+        maritalStatus: "",
+      };
+    },
+    [departments, shifts]
+  );
+
+  const handleDesignationChange = useCallback(
+    (selected) => {
+      const val = selected ? selected.value : "";
+      if (val === "Site Engineer") {
+        setForm((prev) => applySiteEngineerDefaults(prev));
+      } else {
+        setForm((prev) => ({ ...prev, designation: val }));
+      }
+    },
+    [applySiteEngineerDefaults]
+  );
+
   const handleShiftChange = useCallback((selected) => {
     setForm((prev) => ({ ...prev, shift: selected ? selected.value : "" }));
   }, []);
@@ -304,7 +482,6 @@ const HRCreateEmployee = () => {
   const validateForm = useCallback(() => {
     const requiredFields = {
       employeeId: "Employee ID",
-      email: "Email",
       password: "Password",
       firstName: "First Name",
       lastName: "Last Name",
@@ -323,7 +500,9 @@ const HRCreateEmployee = () => {
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(form.email)) return "Please enter a valid email address";
+    if (form.email?.trim() && !emailRegex.test(form.email.trim())) {
+      return "Please enter a valid email address";
+    }
 
     const empIdRegex = /^[A-Z]{3,8}\d{3,4}$/;
     if (!empIdRegex.test(form.employeeId)) {
@@ -334,11 +513,11 @@ const HRCreateEmployee = () => {
       return "Aadhaar number must be exactly 12 digits";
     }
 
-    // Salary sanity — basic required for non-admin roles
-    if (roleCarriesEmployeeData) {
+    // Salary is optional at creation; if entered, basic must be non-negative
+    if (roleCarriesEmployeeData && form.salary.basic !== "" && form.salary.basic !== null && form.salary.basic !== undefined) {
       const basic = parseFloat(form.salary.basic);
-      if (!basic || basic <= 0) {
-        return "Basic salary is required for non-admin roles";
+      if (Number.isNaN(basic) || basic < 0) {
+        return "Basic salary cannot be negative";
       }
     }
 
@@ -359,7 +538,7 @@ const HRCreateEmployee = () => {
     setSuccess(null);
 
     try {
-      // Normalize salary payload — convert strings to numbers
+      // Normalize salary payload — convert strings to numbers and include statutory Annexure-1 components
       const salaryPayload = roleCarriesEmployeeData
         ? {
             basic:               Number(form.salary.basic) || 0,
@@ -367,11 +546,19 @@ const HRCreateEmployee = () => {
             medicalConveyance:   Number(form.salary.medicalConveyance) || 0,
             conveyanceAllowance: Number(form.salary.conveyanceAllowance) || 0,
             specialAllowance:    Number(form.salary.specialAllowance) || 0,
+            employerEPF:         salaryBreakdown.employerEPF,
+            employeeEPF:         salaryBreakdown.employeeEPF,
+            gratuity:            0,
+            benevolentFund:      salaryBreakdown.benevolentFund,
           }
         : undefined;
 
       const payload = {
         ...form,
+        email: form.email?.trim() ? form.email.trim() : undefined,
+        panNumber: form.panNumber?.trim() ? form.panNumber.trim().toUpperCase() : undefined,
+        pfNumber: form.pfNumber?.trim() ? form.pfNumber.trim() : undefined,
+        uanNumber: form.uanNumber?.trim() ? form.uanNumber.trim() : undefined,
         role: form.role,
         designation: form.designation.trim(),
         reportingManager: form.reportingManager || "NA",
@@ -384,7 +571,20 @@ const HRCreateEmployee = () => {
         esicNumber: form.esicNumber ? form.esicNumber.trim() : undefined,
         workMode: form.workMode || "on-site",
         workLocation: form.workLocation ? form.workLocation.trim() : undefined,
+        client: String(form.employeeId || "").trim().toUpperCase().startsWith("SCAIPLS") && form.client
+          ? form.client.trim()
+          : undefined,
         highestQualification: form.highestQualification ? form.highestQualification.trim() : undefined,
+        workExperience: (form.workExperience || [])
+          .filter((w) => w.companyName?.trim() || w.designation?.trim())
+          .map((w) => ({
+            companyName: w.companyName.trim(),
+            designation: w.designation.trim(),
+            fromDate: w.fromDate || undefined,
+            toDate: w.toDate || undefined,
+            location: w.location?.trim() || "",
+            description: w.description?.trim() || "",
+          })),
       };
 
       const response = await AuthApi.registerEmployee(payload);
@@ -409,7 +609,7 @@ const HRCreateEmployee = () => {
       shift: "",
       dateOfJoining: "", employmentType: "full-time",
       reportingManager: "NA", weekendType: "sunday",
-      workMode: "on-site", workLocation: "",
+      workMode: "on-site", workLocation: "", client: "",
       probationPeriodMonths: 6, noticePeriodDays: 30,
       salary: {
         basic: "",
@@ -418,13 +618,14 @@ const HRCreateEmployee = () => {
         conveyanceAllowance: "",
         specialAllowance: "",
       },
-      phone: "", gender: "male", dateOfBirth: "", maritalStatus: "single",
+      phone: "", gender: "male", dateOfBirth: "", maritalStatus: "",
       marriageAnniversary: "", spouseDetails: { name: "", email: "", phone: "" },
       address: { street: "", city: "", state: "", country: "India", postalCode: "" },
       emergencyContact: { name: "", relation: "", phone: "" },
       bankDetails: { bankName: "", accountNumber: "", ifscCode: "", accountHolderName: "", branchName: "" },
       panNumber: "", aadhaarNumber: "", pfNumber: "", uanNumber: "", esicNumber: "",
       highestQualification: "", totalExperienceYears: "",
+      workExperience: [],
       bloodGroup: "",
     });
     setError(null);
@@ -434,10 +635,18 @@ const HRCreateEmployee = () => {
   const managerOptions = useMemo(() => [
     { value: "NA", label: "No Reporting Manager" },
     ...(Array.isArray(managers) && managers.length > 0
-      ? managers.map((m) => ({
-          value: m.employeeId,
-          label: `${m.fullName || `${m.firstName || ""} ${m.lastName || ""}`.trim()} (${m.employeeId})${m.designation ? ` - ${m.designation}` : ""}`,
-        }))
+      ? managers.map((m) => {
+          const deptName = typeof m.department === "object" ? m.department?.name : m.department;
+          const fullName = m.fullName || `${m.firstName || ""} ${m.lastName || ""}`.trim();
+          return {
+            value: m.employeeId,
+            label: [
+              `${fullName} (${m.employeeId})`,
+              m.designation,
+              deptName,
+            ].filter(Boolean).join(" · "),
+          };
+        })
       : []),
   ], [managers]);
 
@@ -721,17 +930,20 @@ const HRCreateEmployee = () => {
                   <label style={label}>
                     Designation <span style={required}>*</span>
                   </label>
-                  <input
-                    style={inputStyle}
-                    type="text"
-                    name="designation"
-                    value={form.designation}
-                    onChange={handleChange}
-                    placeholder="E.g. Software Engineer"
-                    required
-                    disabled={formSubmitting}
+                  <CreatableSelect
+                    options={DEFAULT_DESIGNATION_OPTIONS}
+                    value={
+                      form.designation
+                        ? { value: form.designation, label: form.designation }
+                        : null
+                    }
+                    onChange={handleDesignationChange}
+                    placeholder="Select or type designation (e.g. Site Engineer)"
+                    styles={selectStyles}
+                    isDisabled={formSubmitting}
+                    isClearable
                   />
-                  <small style={help}>Actual job title (Finance Manager, Accountant…)</small>
+                  <small style={help}>Selecting &quot;Site Engineer&quot; applies Engineering / Site defaults</small>
                 </div>
               </div>
 
@@ -783,15 +995,21 @@ const HRCreateEmployee = () => {
                     onChange={(e) => {
                       const val = e.target.value;
                       const upper = val.trim().toUpperCase();
-                      setForm((prev) => ({
-                        ...prev,
-                        employeeId: val,
-                        weekendType: upper.startsWith("SCAIPLS")
-                          ? "none"
-                          : prev.weekendType === "none"
-                            ? "sunday"
-                            : prev.weekendType,
-                      }));
+                      setForm((prev) => {
+                        const base = {
+                          ...prev,
+                          employeeId: val,
+                          weekendType: upper.startsWith("SCAIPLS")
+                            ? "none"
+                            : prev.weekendType === "none"
+                              ? "sunday"
+                              : prev.weekendType,
+                        };
+                        if (upper.startsWith("SCAIPLS") && !prev.designation) {
+                          return applySiteEngineerDefaults(base);
+                        }
+                        return base;
+                      });
                     }}
                     placeholder="E.g. SCAIPLH274 or SCAIPLS112" required disabled={formSubmitting}
                   />
@@ -823,11 +1041,11 @@ const HRCreateEmployee = () => {
                   />
                 </div>
                 <div style={field}>
-                  <label style={label}>Email <span style={required}>*</span></label>
+                  <label style={label}>Email</label>
                   <input
                     style={inputStyle} type="email" name="email"
                     value={form.email} onChange={handleChange}
-                    placeholder="name@company.com" required disabled={formSubmitting}
+                    placeholder="name@company.com (optional)" disabled={formSubmitting}
                   />
                 </div>
               </div>
@@ -898,6 +1116,23 @@ const HRCreateEmployee = () => {
                 </div>
               </div>
 
+              {String(form.employeeId || "").trim().toUpperCase().startsWith("SCAIPLS") && (
+                <div style={grid(1)}>
+                  <div style={field}>
+                    <label style={label}>Client (Site Project / Client Name)</label>
+                    <input
+                      style={inputStyle}
+                      type="text"
+                      name="client"
+                      value={form.client}
+                      onChange={handleChange}
+                      placeholder="e.g., NHAI, IRB, Adani Road"
+                      disabled={formSubmitting}
+                    />
+                  </div>
+                </div>
+              )}
+
               <div style={grid(2)}>
                 <div style={field}>
                   <label style={label}>Work Mode</label>
@@ -961,7 +1196,7 @@ const HRCreateEmployee = () => {
               {roleCarriesEmployeeData && (
                 <div style={grid(1)}>
                   <div style={field}>
-                    <label style={label}>Reporting Manager</label>
+                    <label style={label}>Reporting Manager (Leave Reporting Manager)</label>
                     {managersLoading ? (
                       <div style={{ ...inputStyle, display: "flex", alignItems: "center", gap: 8, color: "#9ca3af" }}>
                         <Spinner size={13} /> Loading managers…
@@ -1012,6 +1247,7 @@ const HRCreateEmployee = () => {
                 <div style={field}>
                   <label style={label}>Marital Status</label>
                   <select style={inputStyle} name="maritalStatus" value={form.maritalStatus} onChange={handleMaritalStatusChange} disabled={formSubmitting}>
+                    <option value="">Select Marital Status</option>
                     <option value="single">Single</option>
                     <option value="married">Married</option>
                     <option value="other">Other</option>
@@ -1065,7 +1301,7 @@ const HRCreateEmployee = () => {
               </div>
               <div style={grid(3)}>
                 {[
-                  ["basic", "Basic", true],
+                  ["basic", "Basic", false],
                   ["hra", "HRA", false],
                   ["medicalConveyance", "Medical Conveyance", false],
                   ["conveyanceAllowance", "Conveyance Allowance", false],
@@ -1182,8 +1418,8 @@ const HRCreateEmployee = () => {
                   <input style={inputStyle} type="text" name="emergencyContact.relation" value={form.emergencyContact.relation} onChange={handleChange} placeholder="e.g., Spouse, Parent" disabled={formSubmitting} />
                 </div>
                 <div style={field}>
-                  <label style={label}>Phone <span style={required}>*</span></label>
-                  <input style={inputStyle} type="tel" name="emergencyContact.phone" value={form.emergencyContact.phone} onChange={handleChange} placeholder="+91 98765 43210" required disabled={formSubmitting} />
+                  <label style={label}>Phone</label>
+                  <input style={inputStyle} type="tel" name="emergencyContact.phone" value={form.emergencyContact.phone} onChange={handleChange} placeholder="+91 98765 43210" disabled={formSubmitting} />
                 </div>
               </div>
             </div>
@@ -1281,6 +1517,173 @@ const HRCreateEmployee = () => {
                   />
                   <small style={help}>Relevant previous experience in years</small>
                 </div>
+              </div>
+
+              {/* Previous Work Experience Entries */}
+              <div style={{ marginTop: 20, paddingTop: 16, borderTop: "1px dashed #e5e7eb" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+                  <div>
+                    <div style={{ fontSize: 13.5, fontWeight: 700, color: "#111827" }}>Previous Work Experience</div>
+                    <div style={{ fontSize: 12, color: "#6b7280" }}>Add past companies, roles, and tenure</div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={formSubmitting}
+                    onClick={() => setForm((prev) => ({
+                      ...prev,
+                      workExperience: [
+                        ...(prev.workExperience || []),
+                        { companyName: "", designation: "", fromDate: "", toDate: "", location: "", description: "" },
+                      ],
+                    }))}
+                    style={{
+                      padding: "7px 14px",
+                      borderRadius: 8,
+                      border: "1px solid #0F766E",
+                      background: "#F0FDFA",
+                      color: "#0F766E",
+                      fontSize: 12.5,
+                      fontWeight: 700,
+                      cursor: "pointer",
+                    }}
+                  >
+                    + Add Experience
+                  </button>
+                </div>
+
+                {(form.workExperience || []).length === 0 ? (
+                  <div style={{ padding: 14, borderRadius: 10, background: "#f9fafb", border: "1px solid #e5e7eb", fontSize: 12.5, color: "#6b7280" }}>
+                    No previous work experience added. Click &ldquo;+ Add Experience&rdquo; if the employee has prior work history.
+                  </div>
+                ) : (
+                  <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+                    {form.workExperience.map((exp, idx) => (
+                      <div key={idx} style={{ padding: 14, borderRadius: 12, background: "#f9fafb", border: "1px solid #e5e7eb" }}>
+                        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 10 }}>
+                          <span style={{ fontSize: 12, fontWeight: 700, color: "#374151" }}>Experience #{idx + 1}</span>
+                          <button
+                            type="button"
+                            onClick={() => setForm((prev) => ({
+                              ...prev,
+                              workExperience: prev.workExperience.filter((_, i) => i !== idx),
+                            }))}
+                            style={{ border: "none", background: "transparent", color: "#DC2626", fontSize: 12, fontWeight: 700, cursor: "pointer" }}
+                          >
+                            Remove
+                          </button>
+                        </div>
+                        <div style={grid(2)}>
+                          <div style={field}>
+                            <label style={label}>Company Name</label>
+                            <input
+                              style={inputStyle}
+                              type="text"
+                              value={exp.companyName}
+                              placeholder="E.g. Acme Technologies"
+                              disabled={formSubmitting}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setForm((prev) => {
+                                  const next = [...prev.workExperience];
+                                  next[idx] = { ...next[idx], companyName: val };
+                                  return { ...prev, workExperience: next };
+                                });
+                              }}
+                            />
+                          </div>
+                          <div style={field}>
+                            <label style={label}>Designation / Role</label>
+                            <input
+                              style={inputStyle}
+                              type="text"
+                              value={exp.designation}
+                              placeholder="E.g. Software Engineer"
+                              disabled={formSubmitting}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setForm((prev) => {
+                                  const next = [...prev.workExperience];
+                                  next[idx] = { ...next[idx], designation: val };
+                                  return { ...prev, workExperience: next };
+                                });
+                              }}
+                            />
+                          </div>
+                          <div style={field}>
+                            <label style={label}>From Date</label>
+                            <input
+                              style={inputStyle}
+                              type="date"
+                              value={exp.fromDate}
+                              disabled={formSubmitting}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setForm((prev) => {
+                                  const next = [...prev.workExperience];
+                                  next[idx] = { ...next[idx], fromDate: val };
+                                  return { ...prev, workExperience: next };
+                                });
+                              }}
+                            />
+                          </div>
+                          <div style={field}>
+                            <label style={label}>To Date</label>
+                            <input
+                              style={inputStyle}
+                              type="date"
+                              value={exp.toDate}
+                              disabled={formSubmitting}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setForm((prev) => {
+                                  const next = [...prev.workExperience];
+                                  next[idx] = { ...next[idx], toDate: val };
+                                  return { ...prev, workExperience: next };
+                                });
+                              }}
+                            />
+                          </div>
+                          <div style={field}>
+                            <label style={label}>Location</label>
+                            <input
+                              style={inputStyle}
+                              type="text"
+                              value={exp.location}
+                              placeholder="E.g. Bengaluru / Remote"
+                              disabled={formSubmitting}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setForm((prev) => {
+                                  const next = [...prev.workExperience];
+                                  next[idx] = { ...next[idx], location: val };
+                                  return { ...prev, workExperience: next };
+                                });
+                              }}
+                            />
+                          </div>
+                          <div style={field}>
+                            <label style={label}>Responsibilities / Notes</label>
+                            <input
+                              style={inputStyle}
+                              type="text"
+                              value={exp.description}
+                              placeholder="Brief summary of role"
+                              disabled={formSubmitting}
+                              onChange={(e) => {
+                                const val = e.target.value;
+                                setForm((prev) => {
+                                  const next = [...prev.workExperience];
+                                  next[idx] = { ...next[idx], description: val };
+                                  return { ...prev, workExperience: next };
+                                });
+                              }}
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
 

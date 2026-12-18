@@ -12,7 +12,7 @@ import {
   Groups as GroupsIcon, Code as CodeIcon, Description as DescriptionIcon,
   Refresh as RefreshIcon, Search as SearchIcon, CheckCircle as CheckCircleIcon,
   Cancel as CancelIcon, Person as PersonIcon, LocationOn as LocationOnIcon,
-  Email as EmailIcon, Phone as PhoneIcon, AttachMoney as AttachMoneyIcon,
+  Email as EmailIcon, Phone as PhoneIcon,
   Badge as BadgeIcon, CalendarMonth as CalendarMonthIcon,
 } from '@mui/icons-material';
 import { AdminContext } from '../context/AdminContext';
@@ -116,7 +116,6 @@ const DepartmentDetails = () => {
     head: '',
     location: '',
     contactEmail: '',
-    budget: 0,
   });
   const [saving, setSaving] = useState(false);
 
@@ -172,7 +171,6 @@ const DepartmentDetails = () => {
       head: department.head?._id || '',
       location: department.location || 'Main Office',
       contactEmail: department.contactEmail || '',
-      budget: department.budget || 0,
     });
     setEditModalOpen(true);
   };
@@ -417,17 +415,6 @@ const DepartmentDetails = () => {
                       </Box>
                     )}
 
-                    {department.budget > 0 && (
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                        <AttachMoneyIcon sx={{ fontSize: 16, color: T.textMuted }} />
-                        <Box>
-                          <Typography sx={{ fontSize: 11, color: T.textMuted, fontWeight: 500 }}>Annual Budget</Typography>
-                          <Typography sx={{ fontSize: 13, fontWeight: 600, color: T.textPrimary, fontFamily: mono }}>
-                            ${Number(department.budget).toLocaleString()}
-                          </Typography>
-                        </Box>
-                      </Box>
-                    )}
                   </Stack>
                 </Grid>
               </Grid>
@@ -765,16 +752,6 @@ const DepartmentDetails = () => {
                 />
               </Grid>
             </Grid>
-
-            <TextField
-              fullWidth
-              size="small"
-              type="number"
-              label="Annual Budget ($)"
-              value={editFormData.budget}
-              onChange={(e) => setEditFormData((prev) => ({ ...prev, budget: e.target.value }))}
-              sx={fieldSx}
-            />
           </Stack>
         </DialogContent>
 

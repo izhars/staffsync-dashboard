@@ -234,7 +234,7 @@ const PollScreen = () => {
     }
   };
 
-  const handleViewResults = (pollId) => navigate(`/poll-results/${pollId}`);
+  const handleViewResults = (pollId) => navigate(`/admin/poll-results/${pollId}`);
 
   // ─── Derived ──────────────────────────────────────────────────────────────
   const stats = useMemo(() => {

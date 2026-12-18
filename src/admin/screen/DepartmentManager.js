@@ -12,7 +12,7 @@ import {
   Groups as GroupsIcon, Code as CodeIcon, Description as DescriptionIcon,
   Refresh as RefreshIcon, Search as SearchIcon, CheckCircle as CheckCircleIcon,
   Cancel as CancelIcon, Visibility as VisibilityIcon, SwapHoriz as SwapHorizIcon,
-  LocationOn as LocationOnIcon, Email as EmailIcon, AttachMoney as AttachMoneyIcon,
+  LocationOn as LocationOnIcon, Email as EmailIcon,
 } from '@mui/icons-material';
 import { AdminContext } from '../context/AdminContext';
 import { DepartmentsApi, EmployeesApi } from '../api';
@@ -106,7 +106,6 @@ const DepartmentManager = () => {
     head: '',
     location: 'Main Office',
     contactEmail: '',
-    budget: 0,
   });
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all'); // 'all' | 'active' | 'inactive'
@@ -268,7 +267,6 @@ const DepartmentManager = () => {
       head: department.head?._id || '',
       location: department.location || 'Main Office',
       contactEmail: department.contactEmail || '',
-      budget: department.budget || 0,
     });
     setShowForm(true);
   };
@@ -281,7 +279,6 @@ const DepartmentManager = () => {
       head: '',
       location: 'Main Office',
       contactEmail: '',
-      budget: 0,
     });
     setEditingDepartment(null);
   };
@@ -840,18 +837,6 @@ const DepartmentManager = () => {
                 />
               </Grid>
             </Grid>
-
-            <TextField
-              fullWidth
-              size="small"
-              type="number"
-              label="Annual Budget ($)"
-              name="budget"
-              value={formData.budget}
-              onChange={handleInputChange}
-              InputProps={{ startAdornment: <AttachMoneyIcon sx={{ mr: 1, color: T.textMuted, fontSize: 17 }} /> }}
-              sx={fieldSx}
-            />
           </Stack>
         </DialogContent>
 

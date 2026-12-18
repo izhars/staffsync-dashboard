@@ -1,8 +1,8 @@
 // src/pages/AllEmployees.js
-import React, { useEffect, useState, useContext, useMemo } from 'react';
+import React, { useEffect, useState, useContext, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AdminContext } from '../context/AdminContext';
-import { EmployeesApi, AuthApi } from '../api';
+import { EmployeesApi, AuthApi, DepartmentsApi } from '../api';
 import {
   GlobalStyles, Card, Badge, IconChip, Spinner, Skeleton,
   PAGE_BG, CARD_BG, PRIMARY, COLORS, font, mono, btnGhost, btnPrimary, inputStyle, selectStyle,
@@ -18,29 +18,82 @@ const AllEmployees = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [filterDesignation, setFilterDesignation] = useState('');
+  const [debouncedDesignation, setDebouncedDesignation] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
   const [filterDepartment, setFilterDepartment] = useState('all');
+  const [departmentsList, setDepartmentsList] = useState([]);
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(20);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalEmployees, setTotalEmployees] = useState(0);
+  const [serverStats, setServerStats] = useState(null);
   const { admin, loading: adminLoading } = useContext(AdminContext) || {};
   const [selectedEmployee, setSelectedEmployee] = useState(null);
   const [showModal, setShowModal] = useState(false);
   const [actionLoading, setActionLoading] = useState(null);
   const [managers, setManagers] = useState([]);
   const [managersLoading, setManagersLoading] = useState(false);
+  const [showRequestsModal, setShowRequestsModal] = useState(false);
+  const [profileRequests, setProfileRequests] = useState([]);
+  const [requestsLoading, setRequestsLoading] = useState(false);
+  const [pendingRequestsCount, setPendingRequestsCount] = useState(0);
+  const [requestStatusFilter, setRequestStatusFilter] = useState('pending');
+  const [reviewingRequestId, setReviewingRequestId] = useState(null);
 
-  const fetchEmployees = async () => {
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setDebouncedSearch(searchTerm);
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(t);
+  }, [searchTerm]);
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setDebouncedDesignation(filterDesignation);
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(t);
+  }, [filterDesignation]);
+
+  useEffect(() => {
+    DepartmentsApi.fetchDepartments()
+      .then((res) => {
+        if (res?.success && Array.isArray(res.departments)) {
+          setDepartmentsList(res.departments);
+        } else if (Array.isArray(res?.data)) {
+          setDepartmentsList(res.data);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const fetchEmployees = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      const res = await EmployeesApi.getAllEmployees();
+      const res = await EmployeesApi.getAllEmployees({
+        page,
+        limit,
+        search: debouncedSearch,
+        designation: debouncedDesignation,
+        status: filterStatus,
+        department: filterDepartment,
+      });
       if (!res.success) throw new Error(res.message || 'Failed to fetch employees');
       setEmployees(res.employees || []);
+      setTotalPages(Math.max(1, res.totalPages || 1));
+      setTotalEmployees(res.totalEmployees ?? (res.employees?.length || 0));
+      if (res.stats) setServerStats(res.stats);
     } catch (err) {
       console.error('Error fetching employees:', err);
       setError(err.message || 'Failed to fetch employees');
     } finally {
       setLoading(false);
     }
-  };
+  }, [page, limit, debouncedSearch, debouncedDesignation, filterStatus, filterDepartment]);
 
   const fetchManagers = async () => {
     setManagersLoading(true);
@@ -77,7 +130,48 @@ const AllEmployees = () => {
     );
   };
 
-  useEffect(() => { fetchEmployees(); }, []);
+  useEffect(() => { fetchEmployees(); }, [fetchEmployees]);
+
+  const fetchProfileRequests = useCallback(async (statusOverride) => {
+    setRequestsLoading(true);
+    try {
+      const statusToFetch = statusOverride !== undefined ? statusOverride : requestStatusFilter;
+      const res = await EmployeesApi.getProfileUpdateRequests({ status: statusToFetch });
+      if (res?.success) {
+        setProfileRequests(res.requests || []);
+        if (typeof res.pendingCount === 'number') {
+          setPendingRequestsCount(res.pendingCount);
+        }
+      }
+    } catch (err) {
+      console.error('Error fetching profile update requests:', err);
+    } finally {
+      setRequestsLoading(false);
+    }
+  }, [requestStatusFilter]);
+
+  useEffect(() => {
+    fetchProfileRequests('pending');
+  }, [fetchProfileRequests]);
+
+  const handleReviewProfileRequest = async (requestId, action, remarks = '') => {
+    setReviewingRequestId(requestId);
+    try {
+      const res = await EmployeesApi.reviewProfileUpdateRequest(requestId, { action, remarks });
+      if (res?.success) {
+        await fetchProfileRequests(requestStatusFilter);
+        if (action === 'approve') {
+          fetchEmployees();
+        }
+      } else {
+        alert(res?.message || `Failed to ${action} request`);
+      }
+    } catch (err) {
+      alert(err.message || `Error trying to ${action} request`);
+    } finally {
+      setReviewingRequestId(null);
+    }
+  };
 
   const handleRowClick = (employee) => {
     if (!employee?._id) return;
@@ -187,6 +281,28 @@ const AllEmployees = () => {
     }
   };
 
+  const handleToggleWebAccess = async (employee) => {
+    const nextAllow = !employee.allowWebLogin;
+    setActionLoading(`web-${employee._id}`);
+    try {
+      const result = await AuthApi.toggleWebAccess(employee._id, nextAllow);
+      if (result.success) {
+        setEmployees((prev) =>
+          prev.map((emp) =>
+            emp._id === employee._id ? { ...emp, allowWebLogin: nextAllow } : emp
+          )
+        );
+      } else {
+        alert(`Failed to update Web/PWA access: ${result.message}`);
+      }
+    } catch (error) {
+      console.error('Error updating web access:', error);
+      alert('Error updating Web/PWA access');
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
   const getStatusTone = (status) => toneFor[status?.toLowerCase()] || 'slate';
   const getStatusText = (status) => {
     switch (status?.toLowerCase()) {
@@ -197,37 +313,20 @@ const AllEmployees = () => {
     }
   };
 
-  const departments = useMemo(() => {
-    const deptSet = new Set();
-    employees.forEach((emp) => { if (emp.department?.name) deptSet.add(emp.department.name); });
-    return Array.from(deptSet);
-  }, [employees]);
-
-  const filteredEmployees = useMemo(() => {
-    return employees.filter((emp) => {
-      const matchesSearch =
-        emp.fullName?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        emp.email?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        emp.employeeId?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        emp.designation?.toLowerCase().includes(searchTerm.toLowerCase());
-      const matchesStatus = filterStatus === 'all' || emp.status?.toLowerCase() === filterStatus;
-      const matchesDepartment = filterDepartment === 'all' || emp.department?.name === filterDepartment;
-      return matchesSearch && matchesStatus && matchesDepartment;
-    });
-  }, [employees, searchTerm, filterStatus, filterDepartment]);
+  const filteredEmployees = employees;
 
   const stats = useMemo(() => {
-    const total = employees.length;
-    const active = employees.filter((emp) => emp.status?.toLowerCase() === 'active').length;
-    const pending = employees.filter((emp) => emp.status?.toLowerCase() === 'pending').length;
-    const inactive = employees.filter((emp) => emp.status?.toLowerCase() === 'inactive').length;
-    const verified = employees.filter((emp) => emp.isVerified).length;
+    const total = serverStats?.total ?? totalEmployees ?? employees.length;
+    const active = serverStats?.active ?? employees.filter((emp) => emp.status?.toLowerCase() === 'active').length;
+    const pending = serverStats?.pending ?? employees.filter((emp) => emp.status?.toLowerCase() === 'pending').length;
+    const inactive = serverStats?.inactive ?? employees.filter((emp) => emp.status?.toLowerCase() === 'inactive').length;
+    const verified = serverStats?.verified ?? employees.filter((emp) => emp.isVerified).length;
     return {
       total, active, pending, inactive, verified,
       activePercentage: total > 0 ? Math.round((active / total) * 100) : 0,
       verifiedPercentage: total > 0 ? Math.round((verified / total) * 100) : 0,
     };
-  }, [employees]);
+  }, [serverStats, totalEmployees, employees]);
 
   if (adminLoading) {
     return (
@@ -251,8 +350,16 @@ const AllEmployees = () => {
     );
   }
 
-  const clearFilters = () => { setSearchTerm(''); setFilterStatus('all'); setFilterDepartment('all'); };
-  const hasActiveFilters = searchTerm || filterStatus !== 'all' || filterDepartment !== 'all';
+  const clearFilters = () => {
+    setSearchTerm('');
+    setDebouncedSearch('');
+    setFilterDesignation('');
+    setDebouncedDesignation('');
+    setFilterStatus('all');
+    setFilterDepartment('all');
+    setPage(1);
+  };
+  const hasActiveFilters = searchTerm || filterDesignation || filterStatus !== 'all' || filterDepartment !== 'all';
 
   const metrics = [
     { label: 'Total employees', value: stats.total, icon: '👥', tone: 'blue', trend: '+12%', description: 'Registered employees' },
@@ -260,7 +367,7 @@ const AllEmployees = () => {
     { label: 'Verified', value: stats.verified, icon: '🔒', tone: 'green', trend: `${stats.verifiedPercentage}%`, description: 'Verified accounts' },
     { label: 'Pending', value: stats.pending, icon: '⏳', tone: 'amber', trend: '-2%', description: 'Awaiting activation' },
     { label: 'Inactive', value: stats.inactive, icon: '❌', tone: 'red', trend: '+3%', description: 'Deactivated accounts' },
-    { label: 'Filtered', value: filteredEmployees.length, icon: '🔍', tone: 'purple', trend: `${stats.total > 0 ? Math.round((filteredEmployees.length / stats.total) * 100) : 0}%`, description: 'Matching filters' },
+    { label: 'Matching', value: totalEmployees, icon: '🔍', tone: 'purple', trend: `${stats.total > 0 ? Math.round((totalEmployees / stats.total) * 100) : 0}%`, description: 'Matching filters' },
   ];
 
   return (
@@ -294,7 +401,32 @@ const AllEmployees = () => {
                 <div style={{ fontSize: 12, color: '#9ca3af' }}>Manage and monitor employee records</div>
               </div>
             </div>
-            <button className="ds-btn-ghost" style={btnGhost} onClick={fetchEmployees}>Refresh</button>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <button
+                className="ds-btn-ghost"
+                style={{ ...btnGhost, display: 'inline-flex', alignItems: 'center', gap: 8 }}
+                onClick={() => {
+                  setShowRequestsModal(true);
+                  fetchProfileRequests(requestStatusFilter);
+                }}
+              >
+                <span>Profile Requests</span>
+                {pendingRequestsCount > 0 && (
+                  <span style={{
+                    background: '#f59e0b',
+                    color: '#fff',
+                    borderRadius: 999,
+                    padding: '1px 7px',
+                    fontSize: 11,
+                    fontWeight: 700,
+                    fontFamily: mono,
+                  }}>
+                    {pendingRequestsCount}
+                  </span>
+                )}
+              </button>
+              <button className="ds-btn-ghost" style={btnGhost} onClick={fetchEmployees}>Refresh</button>
+            </div>
           </div>
         </div>
       </div>
@@ -330,18 +462,32 @@ const AllEmployees = () => {
         <Card style={{ padding: 18, marginBottom: 16 }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14, alignItems: 'end' }}>
             <div>
-              <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#9ca3af', marginBottom: 6 }}>Search employees</label>
+              <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#9ca3af', marginBottom: 6 }}>Search by name / ID / email</label>
               <input
                 style={inputStyle}
                 type="text"
-                placeholder="Name, email, ID, or designation"
+                placeholder="Name, employee ID, or email"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
             </div>
             <div>
+              <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#9ca3af', marginBottom: 6 }}>Designation</label>
+              <input
+                style={inputStyle}
+                type="text"
+                placeholder="e.g. Site Engineer"
+                value={filterDesignation}
+                onChange={(e) => setFilterDesignation(e.target.value)}
+              />
+            </div>
+            <div>
               <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#9ca3af', marginBottom: 6 }}>Status</label>
-              <select style={{ ...inputStyle, cursor: 'pointer' }} value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}>
+              <select
+                style={{ ...inputStyle, cursor: 'pointer' }}
+                value={filterStatus}
+                onChange={(e) => { setFilterStatus(e.target.value); setPage(1); }}
+              >
                 <option value="all">All statuses</option>
                 <option value="active">Active</option>
                 <option value="inactive">Inactive</option>
@@ -350,9 +496,15 @@ const AllEmployees = () => {
             </div>
             <div>
               <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#9ca3af', marginBottom: 6 }}>Department</label>
-              <select style={{ ...inputStyle, cursor: 'pointer' }} value={filterDepartment} onChange={(e) => setFilterDepartment(e.target.value)}>
+              <select
+                style={{ ...inputStyle, cursor: 'pointer' }}
+                value={filterDepartment}
+                onChange={(e) => { setFilterDepartment(e.target.value); setPage(1); }}
+              >
                 <option value="all">All departments</option>
-                {departments.map((dept) => <option key={dept} value={dept}>{dept}</option>)}
+                {departmentsList.map((dept) => (
+                  <option key={dept._id} value={dept._id}>{dept.name}</option>
+                ))}
               </select>
             </div>
           </div>
@@ -365,10 +517,11 @@ const AllEmployees = () => {
         {/* Results summary */}
         {hasActiveFilters && (
           <div style={{ background: COLORS.blue.bg, border: `0.5px solid ${COLORS.blue.border}`, padding: '10px 16px', borderRadius: 8, marginBottom: 16, fontSize: 12.5, color: COLORS.blue.text }}>
-            Showing <strong>{filteredEmployees.length}</strong> of <strong>{employees.length}</strong> employees
+            Found <strong>{totalEmployees}</strong> matching employee{totalEmployees === 1 ? '' : 's'}
             {searchTerm && ` matching "${searchTerm}"`}
+            {filterDesignation && ` with designation "${filterDesignation}"`}
             {filterStatus !== 'all' && ` with status "${filterStatus}"`}
-            {filterDepartment !== 'all' && ` in department "${filterDepartment}"`}
+            {filterDepartment !== 'all' && ` in selected department`}
           </div>
         )}
 
@@ -458,12 +611,69 @@ const AllEmployees = () => {
                           >
                             {actionLoading === `verify-${emp._id}` ? <Spinner size={11} /> : (emp.isVerified ? 'Unverify' : 'Verify')}
                           </button>
+                          {emp.role === 'employee' && (
+                            <button
+                              onClick={(e) => { e.stopPropagation(); handleToggleWebAccess(emp); }}
+                              disabled={actionLoading === `web-${emp._id}`}
+                              title={emp.allowWebLogin ? 'Click to disable iPhone/Web PWA login' : 'Click to allow iPhone/Web PWA login'}
+                              style={{
+                                ...btnGhost,
+                                height: 28,
+                                padding: '0 10px',
+                                fontSize: 11.5,
+                                color: emp.allowWebLogin ? COLORS.green.text : '#4f46e5',
+                                background: emp.allowWebLogin ? COLORS.green.bg : '#eef2ff',
+                                borderColor: emp.allowWebLogin ? COLORS.green.border : '#c7d2fe',
+                              }}
+                            >
+                              {actionLoading === `web-${emp._id}` ? <Spinner size={11} /> : (emp.allowWebLogin ? 'PWA: On' : 'Allow PWA')}
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
+            </div>
+
+            {/* Pagination bar */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, padding: '14px 18px', borderTop: '0.5px solid #f3f4f6', background: '#fafafa' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 12.5, color: '#6b7280' }}>
+                <span>
+                  Showing <strong>{totalEmployees === 0 ? 0 : (page - 1) * limit + 1}</strong>–<strong>{Math.min(page * limit, totalEmployees)}</strong> of <strong>{totalEmployees}</strong>
+                </span>
+                <select
+                  style={{ ...inputStyle, width: 'auto', height: 30, padding: '0 8px', fontSize: 12, cursor: 'pointer' }}
+                  value={limit}
+                  onChange={(e) => { setLimit(Number(e.target.value)); setPage(1); }}
+                >
+                  {[10, 20, 50, 100].map((n) => (
+                    <option key={n} value={n}>{n} / page</option>
+                  ))}
+                </select>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <button
+                  className="ds-btn-ghost"
+                  style={{ ...btnGhost, height: 30, padding: '0 10px', fontSize: 12, opacity: page <= 1 ? 0.5 : 1 }}
+                  disabled={page <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                >
+                  Prev
+                </button>
+                <span style={{ fontSize: 12.5, fontWeight: 600, color: '#374151', padding: '0 8px', fontFamily: mono }}>
+                  Page {page} of {totalPages}
+                </span>
+                <button
+                  className="ds-btn-ghost"
+                  style={{ ...btnGhost, height: 30, padding: '0 10px', fontSize: 12, opacity: page >= totalPages ? 0.5 : 1 }}
+                  disabled={page >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                >
+                  Next
+                </button>
+              </div>
             </div>
           </Card>
         )}
@@ -479,6 +689,21 @@ const AllEmployees = () => {
           managersLoading={managersLoading}
           onAssignManager={handleAssignManager}
           actionLoading={actionLoading}
+        />
+      )}
+
+      {showRequestsModal && (
+        <ProfileRequestsModal
+          requests={profileRequests}
+          loading={requestsLoading}
+          statusFilter={requestStatusFilter}
+          onChangeFilter={(nextStatus) => {
+            setRequestStatusFilter(nextStatus);
+            fetchProfileRequests(nextStatus);
+          }}
+          onReview={handleReviewProfileRequest}
+          reviewingId={reviewingRequestId}
+          onClose={() => setShowRequestsModal(false)}
         />
       )}
     </div>
@@ -632,7 +857,9 @@ const EmployeeModal = ({
                   Current manager
                 </div>
                 <div style={{ color: '#1a1d29', fontSize: 13.5, fontWeight: 600 }}>
-                  {employee.reportingManager?.fullName || 'Not assigned'}
+                  {employee.reportingManager?.fullName ||
+                    [employee.reportingManager?.firstName, employee.reportingManager?.lastName].filter(Boolean).join(' ') ||
+                    'Not assigned'}
                   {employee.reportingManager?.designation && (
                     <span style={{ color: '#9ca3af', fontWeight: 500 }}> · {employee.reportingManager.designation}</span>
                   )}
@@ -660,11 +887,19 @@ const EmployeeModal = ({
                     </option>
                     {managers
                       .filter((m) => (m._id || m.id) !== employee._id) // can't report to self
-                      .map((m) => (
-                        <option key={m._id || m.id} value={m.employeeId || m.id}>
-                          {m.fullName} · {m.designation || m.role} ({m.employeeId})
-                        </option>
-                      ))}
+                      .map((m) => {
+                        const deptName = typeof m.department === 'object' ? m.department?.name : m.department;
+                        const labelParts = [
+                          `${m.fullName || `${m.firstName || ''} ${m.lastName || ''}`.trim()} (${m.employeeId || 'N/A'})`,
+                          m.designation || m.role,
+                          deptName,
+                        ].filter(Boolean);
+                        return (
+                          <option key={m._id || m.id} value={m.employeeId || m.id}>
+                            {labelParts.join(' · ')}
+                          </option>
+                        );
+                      })}
                   </select>
                 </div>
 
@@ -703,6 +938,199 @@ const EmployeeModal = ({
 
         <div style={{ padding: '18px 24px', borderTop: '0.5px solid #f3f4f6', display: 'flex', justifyContent: 'flex-end' }}>
           <button className="ds-btn-primary" style={btnPrimary} onClick={onClose}>Close details</button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const FIELD_LABELS = {
+  firstName: 'First Name',
+  lastName: 'Last Name',
+  email: 'Email Address',
+  phone: 'Phone Number',
+  gender: 'Gender',
+  dateOfBirth: 'Date of Birth',
+  maritalStatus: 'Marital Status',
+  marriageAnniversary: 'Marriage Anniversary',
+  spouseDetails: 'Spouse Details',
+  bloodGroup: 'Blood Group',
+  address: 'Address',
+  emergencyContact: 'Emergency Contact',
+};
+
+const formatDiffValue = (val) => {
+  if (val === null || val === undefined || val === '') return '—';
+  if (typeof val === 'object') {
+    const entries = Object.entries(val).filter(([, v]) => v !== null && v !== undefined && v !== '');
+    if (entries.length === 0) return '—';
+    return entries.map(([k, v]) => `${k}: ${v}`).join(', ');
+  }
+  return String(val);
+};
+
+const ProfileRequestsModal = ({
+  requests = [],
+  loading = false,
+  statusFilter = 'pending',
+  onChangeFilter,
+  onReview,
+  reviewingId,
+  onClose,
+}) => {
+  const [remarksById, setRemarksById] = React.useState({});
+
+  return (
+    <div style={{
+      position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.45)',
+      display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 20,
+    }}>
+      <div style={{
+        background: CARD_BG, borderRadius: 16, width: '100%', maxWidth: 860, maxHeight: '88vh',
+        display: 'flex', flexDirection: 'column', boxShadow: '0 24px 48px rgba(15,23,42,0.18)',
+        border: '0.5px solid #e5e7eb', overflow: 'hidden',
+      }}>
+        <div style={{
+          padding: '18px 24px', borderBottom: '0.5px solid #f3f4f6',
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
+        }}>
+          <div>
+            <div style={{ fontSize: 16, fontWeight: 700, color: '#1a1d29' }}>Profile Update Requests</div>
+            <div style={{ fontSize: 12, color: '#9ca3af', marginTop: 2 }}>Review and confirm employee basic profile changes</div>
+          </div>
+          <button className="ds-btn-ghost" style={btnGhost} onClick={onClose}>Close</button>
+        </div>
+
+        <div style={{ padding: '12px 24px', borderBottom: '0.5px solid #f3f4f6', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {['pending', 'approved', 'rejected', 'all'].map((st) => (
+            <button
+              key={st}
+              onClick={() => onChangeFilter(st)}
+              style={{
+                padding: '6px 14px',
+                borderRadius: 999,
+                fontSize: 12,
+                fontWeight: 600,
+                cursor: 'pointer',
+                border: statusFilter === st ? `1px solid ${PRIMARY}` : '1px solid #e5e7eb',
+                background: statusFilter === st ? PRIMARY : '#fff',
+                color: statusFilter === st ? '#fff' : '#4b5563',
+                textTransform: 'capitalize',
+              }}
+            >
+              {st}
+            </button>
+          ))}
+        </div>
+
+        <div style={{ padding: 24, overflowY: 'auto', flex: 1, display: 'flex', flexDirection: 'column', gap: 14 }}>
+          {loading ? (
+            <div style={{ display: 'flex', justifyContent: 'center', padding: 36 }}>
+              <Spinner size={24} />
+            </div>
+          ) : requests.length === 0 ? (
+            <div style={{ textAlign: 'center', padding: 36, color: '#9ca3af', fontSize: 13 }}>
+              No {statusFilter === 'all' ? '' : statusFilter} profile update requests found.
+            </div>
+          ) : (
+            requests.map((req) => {
+              const emp = req.employee || {};
+              const empName = [emp.firstName, emp.lastName].filter(Boolean).join(' ') || emp.employeeId || 'Employee';
+              const changes = req.requestedChanges || {};
+              const prev = req.previousValues || {};
+              const isBusy = reviewingId === req._id;
+
+              return (
+                <div
+                  key={req._id}
+                  style={{
+                    border: '1px solid #f3f4f6',
+                    borderRadius: 12,
+                    padding: 16,
+                    background: '#fafafa',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 12 }}>
+                    <div>
+                      <span style={{ fontWeight: 700, fontSize: 14, color: '#1a1d29' }}>{empName}</span>
+                      {emp.employeeId && (
+                        <span style={{ marginLeft: 8, fontSize: 12, color: '#6b7280', fontFamily: mono }}>
+                          {emp.employeeId}
+                        </span>
+                      )}
+                      <div style={{ fontSize: 11.5, color: '#9ca3af', marginTop: 2 }}>
+                        Submitted {req.createdAt ? new Date(req.createdAt).toLocaleString() : '—'}
+                      </div>
+                    </div>
+                    <Badge tone={req.status === 'approved' ? 'green' : req.status === 'rejected' ? 'red' : 'amber'}>
+                      {req.status}
+                    </Badge>
+                  </div>
+
+                  <div style={{ display: 'grid', gap: 8, marginBottom: req.status === 'pending' ? 12 : 0 }}>
+                    {Object.entries(changes).map(([field, newVal]) => (
+                      <div
+                        key={field}
+                        style={{
+                          background: '#fff',
+                          border: '0.5px solid #e5e7eb',
+                          borderRadius: 8,
+                          padding: '8px 12px',
+                          display: 'grid',
+                          gridTemplateColumns: '150px 1fr 1fr',
+                          gap: 10,
+                          alignItems: 'center',
+                          fontSize: 12.5,
+                        }}
+                      >
+                        <div style={{ fontWeight: 600, color: '#374151' }}>{FIELD_LABELS[field] || field}</div>
+                        <div style={{ color: '#6b7280' }}>
+                          <span style={{ fontSize: 10.5, textTransform: 'uppercase', color: '#9ca3af', display: 'block' }}>Current</span>
+                          {formatDiffValue(prev[field])}
+                        </div>
+                        <div style={{ color: '#111827', fontWeight: 600 }}>
+                          <span style={{ fontSize: 10.5, textTransform: 'uppercase', color: PRIMARY, display: 'block' }}>Requested</span>
+                          {formatDiffValue(newVal)}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {req.status === 'pending' ? (
+                    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 10 }}>
+                      <input
+                        type="text"
+                        placeholder="Optional HR remarks..."
+                        value={remarksById[req._id] || ''}
+                        onChange={(e) => setRemarksById((p) => ({ ...p, [req._id]: e.target.value }))}
+                        style={{ ...inputStyle, flex: 1, minWidth: 200, padding: '7px 10px', fontSize: 12.5 }}
+                      />
+                      <button
+                        className="ds-btn-primary"
+                        disabled={isBusy}
+                        onClick={() => onReview(req._id, 'approve', remarksById[req._id] || '')}
+                        style={{ ...btnPrimary, background: '#16a34a', padding: '7px 14px', fontSize: 12.5 }}
+                      >
+                        {isBusy ? 'Processing...' : 'Approve'}
+                      </button>
+                      <button
+                        className="ds-btn-ghost"
+                        disabled={isBusy}
+                        onClick={() => onReview(req._id, 'reject', remarksById[req._id] || '')}
+                        style={{ ...btnGhost, color: '#dc2626', borderColor: '#fecaca', padding: '7px 14px', fontSize: 12.5 }}
+                      >
+                        Reject
+                      </button>
+                    </div>
+                  ) : req.reviewRemarks ? (
+                    <div style={{ marginTop: 8, fontSize: 12, color: '#6b7280' }}>
+                      Remarks: {req.reviewRemarks}
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })
+          )}
         </div>
       </div>
     </div>

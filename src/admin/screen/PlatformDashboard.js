@@ -116,7 +116,7 @@ export default function PlatformDashboard() {
           <div>
             <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
               <h1 style={{ fontSize: 26, fontWeight: 700, margin: 0, color: "#111827" }}>
-                StaffSync SaaS Head Control Plane
+                SCAIL HRMS SaaS Head Control Plane
               </h1>
               <Badge tone="purple" dot>Platform Super Admin</Badge>
             </div>
@@ -454,7 +454,7 @@ export default function PlatformDashboard() {
                 Recently Registered Customer Organizations
               </h2>
               <span style={{ fontSize: 12.5, color: "#6b7280" }}>
-                Live companies provisioned on StaffSync cloud infrastructure
+                Live companies provisioned on SCAIL HRMS cloud infrastructure
               </span>
             </div>
             <Link

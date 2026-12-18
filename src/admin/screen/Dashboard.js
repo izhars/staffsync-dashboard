@@ -1,6 +1,5 @@
 import React, { useContext, useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import DayTimeWidget from "../component/DayTimeWidget";
 import TodayAttendanceCard from "../component/TodayAttendanceCard";
 import { AdminContext, normalizeRole, ROLE_LABELS } from "../context/AdminContext";
 import { DashboardApi, AttendanceApi, EmployeesApi } from "../api";
@@ -668,8 +667,71 @@ const buildPunchPayload = async () => {
 
 // ====== Small UI components ======
 
+const CompactDateTimePill = React.memo(() => {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  const timeStr = now.toLocaleTimeString([], {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  });
+  const dateStr = now.toLocaleDateString([], {
+    weekday: "short",
+    day: "2-digit",
+    month: "short",
+  });
+
+  return (
+    <div
+      title={now.toLocaleString()}
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: 8,
+        padding: "6px 12px",
+        borderRadius: 999,
+        background: "#F8FAFC",
+        border: "1px solid #E2E8F0",
+        fontSize: 12,
+        fontWeight: 600,
+        color: "#0F172A",
+        whiteSpace: "nowrap",
+      }}
+    >
+      <span
+        style={{
+          width: 7,
+          height: 7,
+          borderRadius: "50%",
+          background: "#10B981",
+          boxShadow: "0 0 0 3px rgba(16, 185, 129, 0.16)",
+          flexShrink: 0,
+        }}
+      />
+      <span style={{ color: "#64748B", fontWeight: 500 }}>{dateStr}</span>
+      <span style={{ color: "#CBD5E1" }}>·</span>
+      <span style={{ fontFamily: mono, fontWeight: 700, fontVariantNumeric: "tabular-nums" }}>
+        {timeStr}
+      </span>
+    </div>
+  );
+});
+
 const MetricCard = React.memo(({ stat, delay = 0 }) => (
-  <Card delay={delay} style={{ padding: 18 }}>
+  <Card
+    delay={delay}
+    style={{
+      padding: 20,
+      borderRadius: 14,
+      border: "1px solid #E2E8F0",
+      boxShadow: "0 1px 3px rgba(15,23,42,0.04), 0 6px 18px rgba(15,23,42,0.03)",
+      transition: "transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease",
+    }}
+  >
     <div
       style={{
         display: "flex",
@@ -678,7 +740,7 @@ const MetricCard = React.memo(({ stat, delay = 0 }) => (
         marginBottom: 14,
       }}
     >
-      <IconChip tone={stat.tone} size={36}>
+      <IconChip tone={stat.tone} size={38}>
         {stat.icon}
       </IconChip>
       {stat.trend && (
@@ -687,12 +749,13 @@ const MetricCard = React.memo(({ stat, delay = 0 }) => (
     </div>
     <div
       style={{
-        fontSize: 26,
-        fontWeight: 700,
-        color: "#1a1d29",
+        fontSize: 28,
+        fontWeight: 800,
+        color: "#0F172A",
         fontFamily: mono,
-        lineHeight: 1,
-        marginBottom: 4,
+        fontVariantNumeric: "tabular-nums",
+        lineHeight: 1.05,
+        marginBottom: 6,
       }}
     >
       {typeof stat.value === "number"
@@ -702,95 +765,196 @@ const MetricCard = React.memo(({ stat, delay = 0 }) => (
     <div
       style={{
         fontSize: 13,
-        fontWeight: 600,
-        color: "#374151",
+        fontWeight: 700,
+        color: "#334155",
         marginBottom: 2,
       }}
     >
       {stat.label}
     </div>
-    <div style={{ fontSize: 11.5, color: "#9ca3af" }}>{stat.description}</div>
+    <div style={{ fontSize: 11.5, color: "#94A3B8" }}>{stat.description}</div>
   </Card>
 ));
 
 const GoodMorningCard = React.memo(
-  ({ admin, getGreeting, punchError, successMessage }) => (
-    <Card
+  ({ admin, getGreeting, punchError, successMessage, roleLabel }) => {
+    const [quote, setQuote] = useState(null);
+    const [loadingQuote, setLoadingQuote] = useState(true);
+
+    const fetchQuote = useCallback(async () => {
+      setLoadingQuote(true);
+      try {
+        const response = await fetch("https://dummyjson.com/quotes/random");
+        const data = await response.json();
+        if (data?.quote) {
+          setQuote({ text: data.quote, author: data.author || "" });
+        }
+      } catch (err) {
+        console.error("Failed to fetch quote:", err);
+      } finally {
+        setLoadingQuote(false);
+      }
+    }, []);
+
+    useEffect(() => {
+      fetchQuote();
+    }, [fetchQuote]);
+
+    return (
+      <Card
       style={{
-        padding: 20,
+        padding: 22,
+        borderRadius: 16,
+        border: "1px solid #E2E8F0",
+        boxShadow: "0 1px 3px rgba(15,23,42,0.04), 0 10px 26px rgba(15,23,42,0.04)",
         display: "flex",
         flexDirection: "column",
         justifyContent: "space-between",
+        position: "relative",
+        overflow: "hidden",
       }}
     >
+      <div
+        style={{
+          position: "absolute",
+          top: 0,
+          left: 0,
+          right: 0,
+          height: 3,
+          background: `linear-gradient(90deg, ${PRIMARY} 0%, #6366F1 55%, #0EA5E9 100%)`,
+        }}
+      />
       <div>
         <div
           style={{
             display: "flex",
             alignItems: "center",
+            justifyContent: "space-between",
             gap: 12,
-            marginBottom: 16,
+            marginBottom: 18,
+            flexWrap: "wrap",
           }}
         >
-          <IconChip tone="blue" size={44}>
-            👋
-          </IconChip>
-          <div>
-            <h3
-              style={{
-                fontSize: 16,
-                fontWeight: 700,
-                color: "#1a1d29",
-                margin: "0 0 2px 0",
-              }}
-            >
-              {getGreeting()}
-            </h3>
-            <p style={{ fontSize: 12.5, color: "#6b7280", margin: 0 }}>
-              Welcome back,{" "}
-              {admin?.fullName || admin?.firstName || admin?.email}
-            </p>
+          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+            <IconChip tone="blue" size={44}>
+              👋
+            </IconChip>
+            <div>
+              <h3
+                style={{
+                  fontSize: 17,
+                  fontWeight: 800,
+                  color: "#0F172A",
+                  margin: "0 0 3px 0",
+                  letterSpacing: "-0.01em",
+                }}
+              >
+                {getGreeting()}
+              </h3>
+              <p style={{ fontSize: 13, color: "#64748B", margin: 0, fontWeight: 500 }}>
+                Welcome back,{" "}
+                <strong style={{ color: "#1E293B", fontWeight: 700 }}>
+                  {admin?.fullName || admin?.firstName || admin?.email}
+                </strong>
+              </p>
+            </div>
           </div>
+          {roleLabel && (
+            <Badge tone="blue">{roleLabel}</Badge>
+          )}
         </div>
 
         <div
           style={{
-            borderLeft: `2px solid ${PRIMARY}`,
-            padding: "2px 0 2px 12px",
-            marginBottom: 16,
+            borderLeft: `3px solid ${PRIMARY}`,
+            background: "#F8FAFC",
+            borderRadius: "0 10px 10px 0",
+            padding: "12px 14px",
+            marginBottom: punchError || successMessage ? 14 : 0,
           }}
         >
-          <p
+          <div
             style={{
-              fontSize: 11,
-              fontWeight: 600,
-              textTransform: "uppercase",
-              letterSpacing: "0.08em",
-              color: "#9ca3af",
-              margin: "0 0 5px 0",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              marginBottom: 4,
             }}
           >
-            Today's focus
-          </p>
-          <p
-            style={{
-              fontSize: 13,
-              color: "#374151",
-              margin: 0,
-              lineHeight: 1.5,
-            }}
-          >
-            Success is not final, failure is not fatal: it is the courage to
-            continue that counts.
-          </p>
+            <p
+              style={{
+                fontSize: 10.5,
+                fontWeight: 700,
+                textTransform: "uppercase",
+                letterSpacing: "0.08em",
+                color: "#64748B",
+                margin: 0,
+              }}
+            >
+              Today's focus
+            </p>
+            <button
+              type="button"
+              onClick={fetchQuote}
+              disabled={loadingQuote}
+              title="New quote"
+              style={{
+                border: "none",
+                background: "transparent",
+                color: "#64748B",
+                fontSize: 11,
+                fontWeight: 600,
+                cursor: loadingQuote ? "default" : "pointer",
+                padding: "2px 6px",
+                borderRadius: 6,
+              }}
+            >
+              {loadingQuote ? "Loading..." : "↻ Refresh"}
+            </button>
+          </div>
+          {loadingQuote && !quote ? (
+            <p style={{ fontSize: 12.5, color: "#94A3B8", margin: 0 }}>
+              Fetching today's quote...
+            </p>
+          ) : quote ? (
+            <>
+              <p
+                style={{
+                  fontSize: 13,
+                  color: "#334155",
+                  margin: 0,
+                  lineHeight: 1.55,
+                  fontWeight: 500,
+                }}
+              >
+                “{quote.text}”
+              </p>
+              {quote.author && (
+                <p
+                  style={{
+                    fontSize: 11.5,
+                    color: "#64748B",
+                    margin: "6px 0 0 0",
+                    fontWeight: 600,
+                  }}
+                >
+                  — {quote.author}
+                </p>
+              )}
+            </>
+          ) : (
+            <p style={{ fontSize: 12.5, color: "#94A3B8", margin: 0 }}>
+              Unable to load quote right now.
+            </p>
+          )}
         </div>
 
         {punchError && (
           <div
             style={{
-              borderRadius: 8,
-              padding: "9px 12px",
-              marginBottom: 12,
+              borderRadius: 10,
+              padding: "10px 12px",
+              marginBottom: 10,
               fontSize: 12.5,
               background: COLORS.red.bg,
               border: `0.5px solid ${COLORS.red.border}`,
@@ -803,9 +967,9 @@ const GoodMorningCard = React.memo(
         {successMessage && (
           <div
             style={{
-              borderRadius: 8,
-              padding: "9px 12px",
-              marginBottom: 12,
+              borderRadius: 10,
+              padding: "10px 12px",
+              marginBottom: 4,
               fontSize: 12.5,
               background: COLORS.green.bg,
               border: `0.5px solid ${COLORS.green.border}`,
@@ -816,10 +980,9 @@ const GoodMorningCard = React.memo(
           </div>
         )}
       </div>
-
-      <DayTimeWidget isDarkMode={false} />
     </Card>
-  )
+    );
+  }
 );
 
 // ====== Availability Status Modal ======
@@ -2514,8 +2677,9 @@ const DashboardPage = () => {
               </div>
             </div>
 
-            {/* Right side: messages & bell button */}
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            {/* Right side: compact live date/time pill + messages & bell */}
+            <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+              <CompactDateTimePill />
               <ChatMessagesBell onNavigate={navigate} />
               <NotificationBell onNavigate={navigate} />
             </div>
@@ -2633,9 +2797,9 @@ const DashboardPage = () => {
         <div
           style={{
             display: "grid",
-            gridTemplateColumns: "1fr 1fr",
+            gridTemplateColumns: "repeat(auto-fit, minmax(340px, 1fr))",
             gap: 16,
-            marginBottom: 28,
+            marginBottom: 24,
           }}
         >
           <GoodMorningCard
@@ -2643,6 +2807,7 @@ const DashboardPage = () => {
             getGreeting={getGreeting}
             punchError={punchError}
             successMessage={successMessage}
+            roleLabel={ROLE_LABELS[currentRole] || currentRole}
           />
           <TodayAttendanceCard
             attendance={myAttendance}

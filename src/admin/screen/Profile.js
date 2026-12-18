@@ -540,7 +540,14 @@ const Profile = () => {
                   <Row label="Employee ID" value={profile.employeeId} isMono copy />
                   <Row label="Employment type" value={profile.employmentType} />
                   <Row label="Date of joining" value={formatDate(profile.dateOfJoining)} />
-                  <Row label="Reporting manager" value={profile.reportingManager?.fullName || 'Not assigned'} />
+                  <Row
+                    label="Reporting manager"
+                    value={
+                      profile.reportingManager?.fullName ||
+                      [profile.reportingManager?.firstName, profile.reportingManager?.lastName].filter(Boolean).join(' ') ||
+                      'Not assigned'
+                    }
+                  />
                   <Row label="Team" value={profile.team?.name} />
                 </Panel>
               </div>
@@ -553,7 +560,14 @@ const Profile = () => {
                   <Row label="Department code" value={profile.department?.code} isMono />
                   <Row label="Designation" value={profile.designation} />
                   <Row label="Role" value={profile.role} />
-                  <Row label="Reporting manager" value={profile.reportingManager?.fullName || 'Not assigned'} />
+                  <Row
+                    label="Reporting manager"
+                    value={
+                      profile.reportingManager?.fullName ||
+                      [profile.reportingManager?.firstName, profile.reportingManager?.lastName].filter(Boolean).join(' ') ||
+                      'Not assigned'
+                    }
+                  />
                   <Row label="Team" value={profile.team?.name} />
                 </Panel>
                 <Panel title="Schedule & probation">

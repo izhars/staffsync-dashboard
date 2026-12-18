@@ -9,13 +9,12 @@ import CreateEmployee from './screen/HRCreateEmployee';
 import DepartmentManager from './screen/DepartmentManager';
 import DepartmentDetails from './screen/DepartmentDetails';
 import AllEmployee from './screen/AllEmployees';
+import ProfileRequestsScreen from './screen/ProfileRequestsScreen';
 import EmployeeDetailPage from './screen/EmployeeDetailPage';
 import ProtectedRoute from './component/ProtectedRoute';
 import AdminLayout from './component/AdminLayout';
 import HolidayScreen from './screen/HolidayScreen';
 import AdminLeavesScreen from './screen/AdminLeavesScreen';
-import BadgeManagement from './screen/BadgeManagement';
-import AttendancePage from './screen/AttendancePage';
 import AllDayAttendance from './screen/AlldayAttendance';
 import Announcements from './screen/Announcements';
 import EmployeeAttendanceDetail from './screen/EmployeeAttendanceDetail';
@@ -37,7 +36,6 @@ import TaskDetail from './screen/TaskDetail';
 import TaskForm from './screen/TaskForm';
 import HRPayroll from './screen/HRPayroll';
 import ExpenseManagementScreen from './screen/ExpenseManagementScreen';
-import CategoryManager from './screen/CategoryManager';
 import TokensDashboard from './screen/TokensDashboard';
 import GeoFenceScreen from './screen/GeoFenceScreen';
 import FaceEnrollmentScreen from './screen/FaceEnrollmentScreen';
@@ -46,7 +44,6 @@ import ShiftDashboard from './screen/ShiftDashboard';
 import EmailScreen from './screen/EmailManagement';
 import ProbationManagement from './screen/ProbationManagement';
 import ResignationManagement from './screen/ResignationManagement';
-import EmployeeResignationPortal from './screen/EmployeeResignationPortal';
 import PreOnboardingPage from './screen/PreOnboardingPage';
 import CandidateOnboardingPortal from './screen/CandidateOnboardingPortal';
 import RecruitmentATS from './screen/RecruitmentATS';
@@ -208,9 +205,8 @@ const AdminRoutes = () => {
               <Route path="recruitment" element={guard(<RecruitmentATS />, ALL_ROLES)} />
               <Route path="pre-onboarding" element={guard(<PreOnboardingPage />, ALL_ADMINS)} />
               <Route path="resignations" element={guard(<ResignationManagement />, REPORT_ROLES)} />
-              <Route path="my-resignation" element={guard(<EmployeeResignationPortal />, ALL_ROLES)} />
               <Route path="onboarding" element={<Navigate to="/admin/pre-onboarding" replace />} />
-              <Route path="token" element={guard(<TokensDashboard />, ALL_ADMINS)} />
+              {/* <Route path="token" element={guard(<TokensDashboard />, ALL_ADMINS)} /> */}
               <Route path="diagnostics" element={guard(<DeveloperDiagnostics />, SUPER_ONLY)} />
               <Route
                 path="attendance-report"
@@ -251,18 +247,22 @@ const AdminRoutes = () => {
                 element={guard(<AllEmployee />, DIRECTORY_ROLES)}
               />
               <Route
+                path="profile-requests"
+                element={guard(<ProfileRequestsScreen />, ALL_ADMINS)}
+              />
+              <Route
                 path="employee/:id"
                 element={guard(<EmployeeDetailPage />, DIRECTORY_ROLES)}
               />
               <Route
                 path="badges"
-                element={guard(<BadgeManagement />, WITH_MGR)}
+                element={<Navigate to="/admin/awards?tab=badges" replace />}
               />
 
               {/* ── Attendance & Leaves ──────────────────────── */}
               <Route
                 path="attendence-today"
-                element={guard(<AttendancePage />, WITH_STAFF)}
+                element={<Navigate to="/admin/attendence-all" replace />}
               />
               <Route
                 path="attendence-all"
@@ -296,7 +296,7 @@ const AdminRoutes = () => {
               {/* ── Finance ──────────────────────────────────── */}
               <Route path="payroll" element={guard(<HRPayroll />, FINANCE_AND_HR)} />
               <Route path="expenses" element={guard(<ExpenseManagementScreen />, FINANCE_AND_HR)} />
-              <Route path="category-expense" element={guard(<CategoryManager />, FINANCE_AND_HR)} />
+              <Route path="category-expense" element={<Navigate to="/admin/expenses?tab=categories" replace />} />
 
               {/* ── Projects ─────────────────────────────────── */}
               <Route path="projects" element={guard(<ProjectManagement />, WITH_STAFF)} />

@@ -425,7 +425,7 @@ const PreOnboardingPage = () => {
                   Pre-Onboarding
                 </h1>
                 <p style={{ margin: "2px 0 0", fontSize: 12, color: "#6b7280" }}>
-                  Verify candidate details & documents before creating StaffSync employee accounts
+                  Verify candidate details & documents before creating SCAIL HRMS employee accounts
                 </p>
               </div>
             </div>
@@ -860,7 +860,7 @@ const PreOnboardingPage = () => {
             <form onSubmit={handleCreateEmployee} onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: 440, background: "#fff", borderRadius: 16, padding: 22 }}>
               <h3 style={{ margin: "0 0 6px", fontSize: 16.5, fontWeight: 700 }}>Create Official Employee Account</h3>
               <p style={{ margin: "0 0 14px", fontSize: 12.5, color: "#64748b" }}>
-                All required documents are approved for {activateCandidate.firstName} {activateCandidate.lastName}. Confirm below to generate their StaffSync account.
+                All required documents are approved for {activateCandidate.firstName} {activateCandidate.lastName}. Confirm below to generate their SCAIL HRMS account.
               </p>
 
               <div style={{ marginBottom: 10 }}>

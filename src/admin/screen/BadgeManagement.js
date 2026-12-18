@@ -34,7 +34,7 @@ const Icons = {
 const FALLBACK_IMG = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="80" height="80" viewBox="0 0 24 24" fill="none" stroke="%239ca3af" stroke-width="1.5"%3E%3Crect x="3" y="3" width="18" height="18" rx="2"/%3E%3Ccircle cx="8.5" cy="8.5" r="1.5"/%3E%3Cpath d="M21 15l-5-5L5 21"/%3E%3C/svg%3E';
 
 // ─── Main Component ─────────────────────────────────────────────────────────
-const BadgeManagement = () => {
+const BadgeManagement = ({ embedded = false }) => {
   const { admin, loading: adminLoading } = useContext(AdminContext) || {};
 
   const [badges, setBadges] = useState([]);
@@ -214,64 +214,88 @@ const BadgeManagement = () => {
   ];
 
   return (
-    <div className="ds-root" style={{ minHeight: "100vh", background: PAGE_BG, fontFamily: font }}>
-      <GlobalStyles />
+    <div className={embedded ? undefined : "ds-root"} style={embedded ? { fontFamily: font } : { minHeight: "100vh", background: PAGE_BG, fontFamily: font }}>
+      {!embedded && <GlobalStyles />}
 
-      {/* ── Sticky wrapper — full-width, PAGE_BG so scrolled content is hidden ── */}
-      <div
-        style={{
-          position: 'sticky',
-          top: 0,
-          zIndex: 10,
-          background: PAGE_BG,
-          padding: '12px 12px 0',
-        }}
-      >
-        {/* Inner rounded card */}
+      {!embedded ? (
         <div
           style={{
-            background: CARD_BG,
-            border: '0.5px solid #f3f4f6',
-            borderRadius: 14,
-            boxShadow: '0 1px 3px rgba(15,23,42,0.04), 0 8px 24px rgba(15,23,42,0.04)',
+            position: 'sticky',
+            top: 0,
+            zIndex: 10,
+            background: PAGE_BG,
+            padding: '12px 12px 0',
           }}
         >
-          <div style={{ padding: '12px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <IconChip tone="blue" size={28}>
-                <Icon d={Icons.award} size={14} color={COLORS.blue.text} />
-              </IconChip>
-              <div>
-                <div style={{ fontSize: 15, fontWeight: 600, color: '#1a1d29' }}>Badge management</div>
-                <div style={{ fontSize: 12, color: '#9ca3af' }}>Create and manage achievement badges</div>
+          {/* Inner rounded card */}
+          <div
+            style={{
+              background: CARD_BG,
+              border: '0.5px solid #f3f4f6',
+              borderRadius: 14,
+              boxShadow: '0 1px 3px rgba(15,23,42,0.04), 0 8px 24px rgba(15,23,42,0.04)',
+            }}
+          >
+            <div style={{ padding: '12px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <IconChip tone="blue" size={28}>
+                  <Icon d={Icons.award} size={14} color={COLORS.blue.text} />
+                </IconChip>
+                <div>
+                  <div style={{ fontSize: 15, fontWeight: 600, color: '#1a1d29' }}>Badge management</div>
+                  <div style={{ fontSize: 12, color: '#9ca3af' }}>Create and manage achievement badges</div>
+                </div>
               </div>
-            </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              <Badge tone="blue" dot>{badges.length} badges</Badge>
-              <button
-                className="ds-btn-ghost"
-                style={{ ...btnGhost, height: 32, padding: '0 12px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6 }}
-                onClick={handleRefresh}
-                disabled={refreshing || loading}
-              >
-                {refreshing ? <Spinner size={12} /> : <Icon d={Icons.refresh} size={12} />}
-                {refreshing ? "Refreshing…" : "Refresh"}
-              </button>
-              <button
-                className="ds-btn-primary"
-                style={{ ...btnPrimary, height: 32, padding: '0 14px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6 }}
-                onClick={openCreateModal}
-              >
-                <Icon d={Icons.plus} size={12} color="#fff" />
-                Create badge
-              </button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <Badge tone="blue" dot>{badges.length} badges</Badge>
+                <button
+                  className="ds-btn-ghost"
+                  style={{ ...btnGhost, height: 32, padding: '0 12px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                  onClick={handleRefresh}
+                  disabled={refreshing || loading}
+                >
+                  {refreshing ? <Spinner size={12} /> : <Icon d={Icons.refresh} size={12} />}
+                  {refreshing ? "Refreshing…" : "Refresh"}
+                </button>
+                <button
+                  className="ds-btn-primary"
+                  style={{ ...btnPrimary, height: 32, padding: '0 14px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                  onClick={openCreateModal}
+                >
+                  <Icon d={Icons.plus} size={12} color="#fff" />
+                  Create badge
+                </button>
+              </div>
             </div>
           </div>
         </div>
-      </div>
+      ) : (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
+          <Badge tone="blue" dot>{badges.length} badges</Badge>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <button
+              className="ds-btn-ghost"
+              style={{ ...btnGhost, height: 32, padding: '0 12px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6 }}
+              onClick={handleRefresh}
+              disabled={refreshing || loading}
+            >
+              {refreshing ? <Spinner size={12} /> : <Icon d={Icons.refresh} size={12} />}
+              {refreshing ? "Refreshing…" : "Refresh"}
+            </button>
+            <button
+              className="ds-btn-primary"
+              style={{ ...btnPrimary, height: 32, padding: '0 14px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6 }}
+              onClick={openCreateModal}
+            >
+              <Icon d={Icons.plus} size={12} color="#fff" />
+              Create badge
+            </button>
+          </div>
+        </div>
+      )}
 
-      <main style={{ padding: '20px 12px 48px' }}>
+      <main style={{ padding: embedded ? 0 : '20px 12px 48px' }}>
 
         {/* ── Notifications ─────────────────────────────────────────────── */}
         {error && !showModal && (

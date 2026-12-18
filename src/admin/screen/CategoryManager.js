@@ -52,7 +52,7 @@ const fmtCurrency = (n) => {
 };
 
 // ─── Main Component ─────────────────────────────────────────────────────────
-const CategoryManager = () => {
+const CategoryManager = ({ embedded = false }) => {
   const { admin, loading: adminLoading } = useContext(AdminContext) || {};
   const navigate = useNavigate();
 
@@ -80,7 +80,7 @@ const CategoryManager = () => {
   const [isDeleting, setIsDeleting] = useState(false);
   const [error, setError] = useState(null);
 
-  const isAdminOrHR = admin && (admin.role === 'admin' || admin.role === 'hr_admin');
+  const isAdminOrHR = admin && ['admin', 'hr_admin', 'superadmin', 'finance'].includes(admin.role);
 
   // ─── Fetch ────────────────────────────────────────────────────────────────
   const fetchCategories = useCallback(async () => {
@@ -267,68 +267,94 @@ const CategoryManager = () => {
 
   // ─── Render ───────────────────────────────────────────────────────────────
   return (
-    <div className="ds-root" style={{ minHeight: "100vh", background: PAGE_BG, fontFamily: font }}>
-      <GlobalStyles />
+    <div className={embedded ? undefined : "ds-root"} style={embedded ? { fontFamily: font } : { minHeight: "100vh", background: PAGE_BG, fontFamily: font }}>
+      {!embedded && <GlobalStyles />}
 
-      {/* ── Sticky wrapper — full-width, PAGE_BG so scrolled content is hidden ── */}
-      <div
-        style={{
-          position: 'sticky',
-          top: 0,
-          zIndex: 10,
-          background: PAGE_BG,
-          padding: '12px 12px 0',
-        }}
-      >
-        {/* Inner rounded card */}
+      {!embedded ? (
         <div
           style={{
-            background: CARD_BG,
-            border: '0.5px solid #f3f4f6',
-            borderRadius: 14,
-            boxShadow: '0 1px 3px rgba(15,23,42,0.04), 0 8px 24px rgba(15,23,42,0.04)',
+            position: 'sticky',
+            top: 0,
+            zIndex: 10,
+            background: PAGE_BG,
+            padding: '12px 12px 0',
           }}
         >
-          <div style={{ padding: '12px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <IconChip tone="blue" size={28}>
-                <Icon d={Icons.folder} size={14} color={COLORS.blue.text} />
-              </IconChip>
-              <div>
-                <div style={{ fontSize: 15, fontWeight: 600, color: '#1a1d29' }}>Expense categories</div>
-                <div style={{ fontSize: 12, color: '#9ca3af' }}>
-                  Manage categories for employee expense claims
+          {/* Inner rounded card */}
+          <div
+            style={{
+              background: CARD_BG,
+              border: '0.5px solid #f3f4f6',
+              borderRadius: 14,
+              boxShadow: '0 1px 3px rgba(15,23,42,0.04), 0 8px 24px rgba(15,23,42,0.04)',
+            }}
+          >
+            <div style={{ padding: '12px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <IconChip tone="blue" size={28}>
+                  <Icon d={Icons.folder} size={14} color={COLORS.blue.text} />
+                </IconChip>
+                <div>
+                  <div style={{ fontSize: 15, fontWeight: 600, color: '#1a1d29' }}>Expense categories</div>
+                  <div style={{ fontSize: 12, color: '#9ca3af' }}>
+                    Manage categories for employee expense claims
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              <Badge tone="blue" dot>{totalItems} categories</Badge>
-              <button
-                className="ds-btn-ghost"
-                style={{ ...btnGhost, height: 32, padding: '0 12px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6 }}
-                onClick={handleRefresh}
-                disabled={refreshing || loading}
-              >
-                {refreshing ? <Spinner size={12} /> : <Icon d={Icons.refresh} size={12} />}
-                {refreshing ? "Refreshing…" : "Refresh"}
-              </button>
-              {isAdminOrHR && (
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <Badge tone="blue" dot>{totalItems} categories</Badge>
                 <button
-                  className="ds-btn-primary"
-                  style={{ ...btnPrimary, height: 32, padding: '0 14px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6 }}
-                  onClick={() => setShowModal(true)}
+                  className="ds-btn-ghost"
+                  style={{ ...btnGhost, height: 32, padding: '0 12px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                  onClick={handleRefresh}
+                  disabled={refreshing || loading}
                 >
-                  <Icon d={Icons.plus} size={12} color="#fff" />
-                  Add category
+                  {refreshing ? <Spinner size={12} /> : <Icon d={Icons.refresh} size={12} />}
+                  {refreshing ? "Refreshing…" : "Refresh"}
                 </button>
-              )}
+                {isAdminOrHR && (
+                  <button
+                    className="ds-btn-primary"
+                    style={{ ...btnPrimary, height: 32, padding: '0 14px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                    onClick={() => setShowModal(true)}
+                  >
+                    <Icon d={Icons.plus} size={12} color="#fff" />
+                    Add category
+                  </button>
+                )}
+              </div>
             </div>
           </div>
         </div>
-      </div>
+      ) : (
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 16 }}>
+          <Badge tone="blue" dot>{totalItems} categories</Badge>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <button
+              className="ds-btn-ghost"
+              style={{ ...btnGhost, height: 32, padding: '0 12px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6 }}
+              onClick={handleRefresh}
+              disabled={refreshing || loading}
+            >
+              {refreshing ? <Spinner size={12} /> : <Icon d={Icons.refresh} size={12} />}
+              {refreshing ? "Refreshing…" : "Refresh"}
+            </button>
+            {isAdminOrHR && (
+              <button
+                className="ds-btn-primary"
+                style={{ ...btnPrimary, height: 32, padding: '0 14px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                onClick={() => setShowModal(true)}
+              >
+                <Icon d={Icons.plus} size={12} color="#fff" />
+                Add category
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
-      <main style={{ padding: '20px 12px 48px' }}>
+      <main style={{ padding: embedded ? 0 : '20px 12px 48px' }}>
 
         {/* ── Stats Cards ───────────────────────────────────────────────── */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16, marginBottom: 24 }}>

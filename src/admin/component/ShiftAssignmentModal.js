@@ -27,6 +27,9 @@ const ShiftAssignmentModal = ({ isOpen, onClose, shift, onSuccess }) => {
   const [error, setError] = useState(null);
   const [message, setMessage] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [assignedSearch, setAssignedSearch] = useState('');
+  const [assignPage, setAssignPage] = useState(1);
+  const [assignedPage, setAssignedPage] = useState(1);
   const [activeTab, setActiveTab] = useState('assign'); // 'assign' | 'assigned'
 
   const t = getTheme();
@@ -115,7 +118,7 @@ const ShiftAssignmentModal = ({ isOpen, onClose, shift, onSuccess }) => {
     setMessage(null);
 
     try {
-      const result = await shiftApi.unassignShift({ userIds });
+      const result = await shiftApi.unassignShift({ userIds, shiftId: shift._id });
 
       if (result?.success) {
         setMessage({ type: 'success', text: result.message });
@@ -145,6 +148,24 @@ const ShiftAssignmentModal = ({ isOpen, onClose, shift, onSuccess }) => {
   const availableUsers = filteredUsers.filter(
     (u) => !assignedUsers.some((a) => a._id === u._id)
   );
+  const PAGE_SIZE = 20;
+  const assignTotalPages = Math.max(1, Math.ceil(availableUsers.length / PAGE_SIZE));
+  const safeAssignPage = Math.min(assignPage, assignTotalPages);
+  const pagedAvailableUsers = availableUsers.slice((safeAssignPage - 1) * PAGE_SIZE, safeAssignPage * PAGE_SIZE);
+
+  const filteredAssignedUsers = assignedUsers.filter((user) => {
+    const q = assignedSearch.trim().toLowerCase();
+    if (!q) return true;
+    const fullName = `${user.firstName || ''} ${user.lastName || ''}`.toLowerCase();
+    return (
+      fullName.includes(q) ||
+      user.employeeId?.toLowerCase().includes(q) ||
+      user.email?.toLowerCase().includes(q)
+    );
+  });
+  const assignedTotalPages = Math.max(1, Math.ceil(filteredAssignedUsers.length / PAGE_SIZE));
+  const safeAssignedPage = Math.min(assignedPage, assignedTotalPages);
+  const pagedAssignedUsers = filteredAssignedUsers.slice((safeAssignedPage - 1) * PAGE_SIZE, safeAssignedPage * PAGE_SIZE);
 
   if (!isOpen) return null;
 
@@ -259,7 +280,7 @@ const ShiftAssignmentModal = ({ isOpen, onClose, shift, onSuccess }) => {
                 type="text"
                 placeholder="Search users by name, ID, or email..."
                 value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
+                onChange={(e) => { setSearchTerm(e.target.value); setAssignPage(1); }}
                 style={{ ...inputStyleV2(), marginBottom: 12, width: '100%' }}
               />
 
@@ -312,7 +333,7 @@ const ShiftAssignmentModal = ({ isOpen, onClose, shift, onSuccess }) => {
                 </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  {availableUsers.map((user) => (
+                  {pagedAvailableUsers.map((user) => (
                     <label
                       key={user._id}
                       style={{
@@ -368,18 +389,50 @@ const ShiftAssignmentModal = ({ isOpen, onClose, shift, onSuccess }) => {
                   ))}
                 </div>
               )}
+              {assignTotalPages > 1 && (
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 12, paddingTop: 10, borderTop: `0.5px solid ${t.borderLight}` }}>
+                  <button
+                    type="button"
+                    disabled={safeAssignPage <= 1}
+                    onClick={() => setAssignPage((p) => Math.max(1, p - 1))}
+                    style={{ ...btnGhostV2(), padding: '5px 12px', fontSize: 12, opacity: safeAssignPage <= 1 ? 0.45 : 1 }}
+                  >
+                    Prev
+                  </button>
+                  <span style={{ fontSize: 12, color: t.textMuted }}>
+                    Page {safeAssignPage} of {assignTotalPages} ({availableUsers.length})
+                  </span>
+                  <button
+                    type="button"
+                    disabled={safeAssignPage >= assignTotalPages}
+                    onClick={() => setAssignPage((p) => Math.min(assignTotalPages, p + 1))}
+                    style={{ ...btnGhostV2(), padding: '5px 12px', fontSize: 12, opacity: safeAssignPage >= assignTotalPages ? 0.45 : 1 }}
+                  >
+                    Next
+                  </button>
+                </div>
+              )}
             </>
           ) : (
             // Assigned Users Tab
             <>
-              {assignedUsers.length === 0 ? (
+              <input
+                type="text"
+                placeholder="Search assigned users by name, ID, or email..."
+                value={assignedSearch}
+                onChange={(e) => { setAssignedSearch(e.target.value); setAssignedPage(1); }}
+                style={{ ...inputStyleV2(), marginBottom: 12, width: '100%' }}
+              />
+              {filteredAssignedUsers.length === 0 ? (
                 <div style={{ textAlign: 'center', padding: 40, color: t.textMuted }}>
                   <div style={{ fontSize: 24, marginBottom: 8 }}>📭</div>
-                  <div style={{ fontSize: 13 }}>No users assigned to this shift</div>
+                  <div style={{ fontSize: 13 }}>
+                    {assignedSearch ? 'No assigned users match your search' : 'No users assigned to this shift'}
+                  </div>
                 </div>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  {assignedUsers.map((user) => (
+                  {pagedAssignedUsers.map((user) => (
                     <div
                       key={user._id}
                       style={{
@@ -426,6 +479,29 @@ const ShiftAssignmentModal = ({ isOpen, onClose, shift, onSuccess }) => {
                       </button>
                     </div>
                   ))}
+                </div>
+              )}
+              {assignedTotalPages > 1 && (
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 12, paddingTop: 10, borderTop: `0.5px solid ${t.borderLight}` }}>
+                  <button
+                    type="button"
+                    disabled={safeAssignedPage <= 1}
+                    onClick={() => setAssignedPage((p) => Math.max(1, p - 1))}
+                    style={{ ...btnGhostV2(), padding: '5px 12px', fontSize: 12, opacity: safeAssignedPage <= 1 ? 0.45 : 1 }}
+                  >
+                    Prev
+                  </button>
+                  <span style={{ fontSize: 12, color: t.textMuted }}>
+                    Page {safeAssignedPage} of {assignedTotalPages} ({filteredAssignedUsers.length})
+                  </span>
+                  <button
+                    type="button"
+                    disabled={safeAssignedPage >= assignedTotalPages}
+                    onClick={() => setAssignedPage((p) => Math.min(assignedTotalPages, p + 1))}
+                    style={{ ...btnGhostV2(), padding: '5px 12px', fontSize: 12, opacity: safeAssignedPage >= assignedTotalPages ? 0.45 : 1 }}
+                  >
+                    Next
+                  </button>
                 </div>
               )}
             </>

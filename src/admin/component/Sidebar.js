@@ -333,7 +333,7 @@ const ICONS = {
 const PLATFORM_MENU_ITEMS = [
   { path: '/platform/overview', label: 'Platform Overview', icon: 'dashboard', description: 'Cross-tenant SaaS metrics, MRR, and renewal analytics', roles: ['platform_superadmin', 'platform_admin'], category: 'SaaS Control Plane' },
   { path: '/platform/organizations', label: 'Organization Directory', icon: 'department', description: 'Manage customer organizations, licenses, and limits', roles: ['platform_superadmin', 'platform_admin'], category: 'SaaS Control Plane' },
-  { path: '/platform/subscriptions', label: 'Subscription Manager', icon: 'token', description: 'Track active, trialing, and expired company subscriptions', roles: ['platform_superadmin', 'platform_admin'], category: 'SaaS Control Plane' },
+ //{ path: '/platform/subscriptions', label: 'Subscription Manager', icon: 'token', description: 'Track active, trialing, and expired company subscriptions', roles: ['platform_superadmin', 'platform_admin'], category: 'SaaS Control Plane' },
   { path: '/platform/plans', label: 'Pricing & Feature Gates', icon: 'finance', description: 'Configure tiers, pricing, limits, and feature access flags', roles: ['platform_superadmin', 'platform_admin'], category: 'SaaS Control Plane' },
   { path: '/platform/revenue', label: 'Revenue & Invoices', icon: 'reports', description: 'Track payments, invoice logs, and manual billing', roles: ['platform_superadmin', 'platform_admin'], category: 'SaaS Control Plane' },
   { path: '/platform/employee-analytics', label: 'Employee Analytics', icon: 'team', description: 'Aggregated cross-tenant workforce metrics and utilization', roles: ['platform_superadmin', 'platform_admin'], category: 'SaaS Control Plane' },
@@ -346,7 +346,7 @@ const PLATFORM_MENU_ITEMS = [
 const MENU_ITEMS = [
   // ── Overview ──
   { path: '/admin/dashboard', label: 'Dashboard', icon: 'dashboard', description: 'Key metrics and performance overview', roles: ['platform_admin', 'superadmin', 'hr_admin', 'finance', 'manager', 'team_lead', 'employee'], category: 'Overview' },
-  { path: '/admin/token', label: 'Token Management', icon: 'token', description: 'Issue and revoke API tokens and access keys', roles: ['superadmin', 'hr_admin'], category: 'Overview' },
+ // { path: '/admin/token', label: 'Token Management', icon: 'token', description: 'Issue and revoke API tokens and access keys', roles: ['superadmin', 'hr_admin'], category: 'Overview' },
   { path: '/admin/diagnostics', label: 'Developer Diagnostics', icon: 'diagnostics', description: 'API health, database telemetry, and request tester', roles: ['superadmin'], category: 'Developer Tools' },
   { path: '/admin/attendance-report', label: 'Reports & Analytics', icon: 'reports', description: 'Attendance trends and analytical reports', roles: ['superadmin', 'hr_admin', 'finance', 'manager', 'team_lead'], category: 'Overview' },
   { path: '/admin/recruitment', label: 'Recruitment & ATS', icon: 'recruitment', description: 'Job openings, candidate pipeline, interviews, and hiring', roles: ['superadmin', 'hr_admin', 'manager', 'team_lead', 'employee'], category: 'Overview' },
@@ -360,14 +360,12 @@ const MENU_ITEMS = [
   { path: '/admin/create-hr', label: 'Add HR Manager', icon: 'addHR', description: 'Create and configure new HR manager accounts', roles: ['superadmin'], category: 'User Management' },
   { path: '/admin/create-employee', label: 'Add Employee', icon: 'addEmp', description: 'Register a new team member', roles: ['superadmin', 'hr_admin'], category: 'User Management' },
   { path: '/admin/all-employee', label: 'Team Directory', icon: 'team', description: 'Browse and manage all employee records', roles: ['superadmin', 'hr_admin', 'finance', 'manager', 'team_lead'], category: 'User Management' },
+  { path: '/admin/profile-requests', label: 'Profile Requests', icon: 'user', description: 'Review and confirm employee profile update requests', roles: ['superadmin', 'hr_admin'], category: 'User Management' },
   { path: '/admin/probation', label: 'Probation Management', icon: 'onboarding', description: 'Monitor probation timelines, confirm, extend, or review employees', roles: ['superadmin', 'hr_admin'], category: 'User Management' },
   { path: '/admin/resignations', label: 'Resignation Management', icon: 'logout', description: 'Manage employee resignations, notice periods, clearances, F&F, and exit documents', roles: ['superadmin', 'hr_admin', 'finance', 'manager', 'team_lead'], category: 'User Management' },
-  { path: '/admin/my-resignation', label: 'My Resignation', icon: 'logout', description: 'Submit and track your resignation request and exit clearances', roles: ['superadmin', 'hr_admin', 'finance', 'manager', 'team_lead', 'employee'], category: 'User Management' },
-  { path: '/admin/awards', label: 'Awards', icon: 'awards', description: 'Assign and track employee awards', roles: ['superadmin', 'hr_admin', 'manager'], category: 'User Management' },
-  { path: '/admin/badges', label: 'Badge Management', icon: 'badges', description: 'Create and edit recognition badges', roles: ['superadmin', 'hr_admin', 'manager', 'team_lead'], category: 'User Management' },
+  { path: '/admin/awards', label: 'Awards & Badges', icon: 'awards', description: 'Assign awards and manage achievement badges', roles: ['superadmin', 'hr_admin', 'manager', 'team_lead'], category: 'User Management' },
   // ── Attendance ──
-  { path: '/admin/attendence-today', label: "Today's Attendance", icon: 'today', description: "View today's live attendance status", roles: ['superadmin', 'hr_admin', 'manager', 'team_lead', 'employee'], category: 'Attendance' },
-  { path: '/admin/attendence-all', label: 'All Attendance', icon: 'allAtt', description: 'Browse historical attendance records', roles: ['superadmin', 'hr_admin', 'manager', 'team_lead'], category: 'Attendance' },
+  { path: '/admin/attendence-all', label: 'Daily & All Attendance', icon: 'allAtt', description: "View today's live attendance and historical records", roles: ['superadmin', 'hr_admin', 'manager', 'team_lead'], category: 'Attendance' },
   { path: '/admin/leaves', label: 'Leave Management', icon: 'leave', description: 'Review and approve leave requests', roles: ['superadmin', 'hr_admin', 'manager', 'team_lead', 'employee'], category: 'Attendance' },
   { path: '/admin/regularization', label: 'Regularization', icon: 'regularization', description: 'Missed punch-out & attendance correction requests', roles: ['superadmin', 'hr_admin', 'manager', 'team_lead', 'employee'], category: 'Attendance' },
   { path: '/admin/combooff', label: 'Combo Review', icon: 'combo', description: 'Review and approve combo-off requests', roles: ['superadmin', 'hr_admin', 'manager', 'team_lead'], category: 'Attendance' },
@@ -377,8 +375,7 @@ const MENU_ITEMS = [
   { path: '/admin/celebrations', label: 'Celebrations', icon: 'celebration', description: 'Manage birthdays, anniversaries, and events', roles: ['superadmin', 'hr_admin', 'finance', 'manager', 'team_lead', 'employee'], category: 'Calendar' },
   // ── Finance ──
   { path: '/admin/payroll', label: 'Payroll & Disbursements', icon: 'payroll', description: 'Review, process, and disburse employee payroll', roles: ['superadmin', 'hr_admin', 'finance'], category: 'Finance' },
-  { path: '/admin/expenses', label: 'All Expenses', icon: 'expenses', description: 'Review expense reports and approval status', roles: ['superadmin', 'hr_admin', 'finance'], category: 'Finance' },
-  { path: '/admin/category-expense', label: 'Category-Expense Management', icon: 'category', description: 'Configure expense categories and rules', roles: ['superadmin', 'hr_admin', 'finance'], category: 'Finance' },
+  { path: '/admin/expenses', label: 'Expenses & Categories', icon: 'expenses', description: 'Review expense claims and configure expense categories', roles: ['superadmin', 'hr_admin', 'finance'], category: 'Finance' },
   { path: '/admin/reimbursement-batches', label: 'Reimbursement Batches', icon: 'reimbursement', description: 'Manage and review reimbursement batches', roles: ['superadmin', 'hr_admin', 'finance'], category: 'Finance' },
   // ── Tasks & Projects ──
   { path: '/admin/projects', label: 'Projects', icon: 'project', description: 'Manage projects, teams, deadlines & project chat', roles: ['superadmin', 'hr_admin', 'manager', 'team_lead', 'employee'], category: 'Tasks' },
@@ -905,18 +902,25 @@ const Sidebar = ({
 
         <div style={styles.header}>
           <div style={styles.logoWrapper}>
-            <h2 style={styles.logo}>
-              <span style={{ color: T.text }}>
-                {(currentRole === 'platform_superadmin' || currentRole === 'platform_admin')
-                  ? 'StaffSync'
-                  : organization?.name || 'StaffSync'}
-              </span>
-              {(currentRole === 'platform_superadmin' || currentRole === 'platform_admin') ? (
-                <span style={{ color: PRIMARY, marginLeft: 4 }}>SaaS</span>
-              ) : (
-                !organization?.name && <span style={{ color: PRIMARY }}>Cloud</span>
-              )}
-            </h2>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <img
+                src="/logo192.png"
+                alt="SCAIL HRMS"
+                style={{ width: 28, height: 28, borderRadius: 7, objectFit: 'cover', flexShrink: 0 }}
+              />
+              <h2 style={styles.logo}>
+                <span style={{ color: T.text }}>
+                  {(currentRole === 'platform_superadmin' || currentRole === 'platform_admin')
+                    ? 'SCAIL HRMS'
+                    : organization?.name || 'SCAIL HRMS'}
+                </span>
+                {(currentRole === 'platform_superadmin' || currentRole === 'platform_admin') ? (
+                  <span style={{ color: PRIMARY, marginLeft: 4 }}>SaaS</span>
+                ) : (
+                  !organization?.name && <span style={{ color: PRIMARY }}>Cloud</span>
+                )}
+              </h2>
+            </div>
             <div style={styles.subtitle}>
               {(currentRole === 'platform_superadmin' || currentRole === 'platform_admin')
                 ? 'SaaS Head Control Plane'

@@ -1,6 +1,5 @@
 // src/component/TodayAttendanceCard.js
 import React from "react";
-import PunchButton from "../component/PunchButton";
 import {
   Card, Badge, IconChip,
   CARD_BG, PRIMARY, COLORS, font, mono,
@@ -275,24 +274,14 @@ const TodayAttendanceCard = React.memo(({
           )}
         </div>
 
-        {/* Punch buttons row */}
-        <div style={{
-          gridColumn: "1 / -1",
-          display: "flex", justifyContent: "center", gap: 10,
-          padding: 12, background: "#f9fafb", borderRadius: 12,
-          border: "0.5px solid #f3f4f6",
-        }}>
-          <PunchButton type="in"  onClick={onPunchIn}  disabled={!canPunchIn}  loading={punchLoading} />
-          <PunchButton type="out" onClick={onPunchOut} disabled={!canPunchOut} loading={punchLoading} />
-        </div>
-
-        {/* Status message row */}
+        {/* Mobile-only punch notice */}
         <div style={{
           gridColumn: "1 / -1",
           fontSize: 12, color: "#6b7280", textAlign: "center",
-          padding: 6, background: "#f9fafb", borderRadius: 8,
+          padding: "8px 10px", background: "#f9fafb", borderRadius: 8,
+          border: "0.5px solid #f3f4f6",
         }}>
-          {punchMsg}
+          {punchMsg} · Punch In/Out is available on the SCAIL HRMS mobile app.
         </div>
 
         {/* ── Info tiles ──────────────────────────────────────────────── */}

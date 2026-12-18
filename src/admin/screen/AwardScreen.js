@@ -1,9 +1,11 @@
 // src/pages/AwardScreen.js
 import React, { useEffect, useState, useContext, useMemo } from "react";
+import { useSearchParams } from "react-router-dom";
 import AwardApi from "../api/AwardApi";
 import EmployeesApi from "../api/EmployeesApi";
 import { AdminContext } from '../context/AdminContext';
 import BadgeSelector from '../component/BadgeSelector';
+import BadgeManagement from './BadgeManagement';
 import {
   GlobalStyles, Card, Badge, IconChip, Spinner,
   PAGE_BG, CARD_BG, PRIMARY, COLORS, font, mono,
@@ -75,6 +77,12 @@ const getAvatarColor = (name) => {
 // ─── Main Component ─────────────────────────────────────────────────────────
 const AwardScreen = () => {
   const { admin, loading: adminLoading } = useContext(AdminContext) || {};
+  const [searchParams, setSearchParams] = useSearchParams();
+  const canManageBadges = ['superadmin', 'hr_admin', 'manager', 'team_lead'].includes(admin?.role);
+  const activeSection = canManageBadges && searchParams.get('tab') === 'badges' ? 'badges' : 'awards';
+  const setActiveSection = (tab) => {
+    setSearchParams(tab === 'badges' ? { tab: 'badges' } : {});
+  };
 
   const [awards, setAwards] = useState([]);
   const [employees, setEmployees] = useState([]);
@@ -356,25 +364,59 @@ const AwardScreen = () => {
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              <Badge tone="blue" dot>{stats.total} awards</Badge>
-              <button
-                className="ds-btn-ghost"
-                style={{ ...btnGhost, height: 32, padding: '0 12px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6 }}
-                onClick={handleRefresh}
-                disabled={refreshing || loading}
-              >
-                {refreshing ? <Spinner size={12} /> : <Icon d={Icons.refresh} size={12} />}
-                {refreshing ? "Refreshing…" : "Refresh"}
-              </button>
-              {isHRorAbove && (
-                <button
-                  className="ds-btn-primary"
-                  style={{ ...btnPrimary, height: 32, padding: '0 14px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6 }}
-                  onClick={() => setShowCreateForm(true)}
-                >
-                  <Icon d={Icons.plus} size={12} color="#fff" />
-                  New award
-                </button>
+              {canManageBadges && (
+                <div style={{ display: 'inline-flex', background: '#f1f5f9', padding: 3, borderRadius: 10, border: '1px solid #e2e8f0' }}>
+                  {[
+                    { id: 'awards', label: 'Awards' },
+                    { id: 'badges', label: 'Badges' },
+                  ].map((sec) => {
+                    const isActive = activeSection === sec.id;
+                    return (
+                      <button
+                        key={sec.id}
+                        type="button"
+                        onClick={() => setActiveSection(sec.id)}
+                        style={{
+                          border: 'none',
+                          background: isActive ? '#ffffff' : 'transparent',
+                          color: isActive ? '#0f172a' : '#64748b',
+                          fontWeight: isActive ? 700 : 500,
+                          fontSize: 12,
+                          padding: '6px 12px',
+                          borderRadius: 7,
+                          cursor: 'pointer',
+                          boxShadow: isActive ? '0 1px 2px rgba(15,23,42,0.08)' : 'none',
+                        }}
+                      >
+                        {sec.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              {activeSection === 'awards' && (
+                <>
+                  <Badge tone="blue" dot>{stats.total} awards</Badge>
+                  <button
+                    className="ds-btn-ghost"
+                    style={{ ...btnGhost, height: 32, padding: '0 12px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                    onClick={handleRefresh}
+                    disabled={refreshing || loading}
+                  >
+                    {refreshing ? <Spinner size={12} /> : <Icon d={Icons.refresh} size={12} />}
+                    {refreshing ? "Refreshing…" : "Refresh"}
+                  </button>
+                  {isHRorAbove && (
+                    <button
+                      className="ds-btn-primary"
+                      style={{ ...btnPrimary, height: 32, padding: '0 14px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                      onClick={() => setShowCreateForm(true)}
+                    >
+                      <Icon d={Icons.plus} size={12} color="#fff" />
+                      New award
+                    </button>
+                  )}
+                </>
               )}
             </div>
           </div>
@@ -382,6 +424,10 @@ const AwardScreen = () => {
       </div>
 
       <main style={{ padding: '20px 12px 48px' }}>
+        {activeSection === 'badges' ? (
+          <BadgeManagement embedded />
+        ) : (
+          <>
 
         {/* ── Notifications ─────────────────────────────────────────────── */}
         {error && (
@@ -526,6 +572,8 @@ const AwardScreen = () => {
               <AwardCard key={award._id} award={award} isHRorAbove={isHRorAbove} />
             ))}
           </div>
+        )}
+          </>
         )}
       </main>
 

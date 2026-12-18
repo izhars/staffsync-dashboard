@@ -1,7 +1,9 @@
 // src/components/ExpenseManagementScreen.js
 import React, { useEffect, useState, useContext, useMemo, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { AdminContext } from '../context/AdminContext';
 import ExpenseApiService from '../api/ExpenseApiService';
+import CategoryManager from './CategoryManager';
 import {
   GlobalStyles, Card, Badge, IconChip, Spinner,
   PAGE_BG, CARD_BG, PRIMARY, COLORS, font, mono,
@@ -114,6 +116,11 @@ const ExpenseDetailModal = ({ expense, onClose }) => {
 // ─── Main Component ─────────────────────────────────────────────────────────
 const ExpenseManagementScreen = () => {
   const { admin, loading: adminLoading } = useContext(AdminContext) || {};
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeSection = searchParams.get('tab') === 'categories' ? 'categories' : 'expenses';
+  const setActiveSection = (tab) => {
+    setSearchParams(tab === 'categories' ? { tab: 'categories' } : {});
+  };
 
   const [expenses, setExpenses] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -291,22 +298,58 @@ const ExpenseManagementScreen = () => {
             </div>
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-              <Badge tone={statusTone(statusFilter)} dot>{statusLabel(statusFilter)}: {stats.total}</Badge>
-              <button
-                className="ds-btn-ghost"
-                style={{ ...btnGhost, height: 32, padding: '0 12px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6 }}
-                onClick={handleRefresh}
-                disabled={refreshing || loading}
-              >
-                {refreshing ? <Spinner size={12} /> : <Icon d={Icons.refresh} size={12} />}
-                {refreshing ? "Refreshing…" : "Refresh"}
-              </button>
+              <div style={{ display: 'inline-flex', background: '#f1f5f9', padding: 3, borderRadius: 10, border: '1px solid #e2e8f0' }}>
+                {[
+                  { id: 'expenses', label: 'Expense Claims' },
+                  { id: 'categories', label: 'Categories' },
+                ].map((sec) => {
+                  const isActive = activeSection === sec.id;
+                  return (
+                    <button
+                      key={sec.id}
+                      type="button"
+                      onClick={() => setActiveSection(sec.id)}
+                      style={{
+                        border: 'none',
+                        background: isActive ? '#ffffff' : 'transparent',
+                        color: isActive ? '#0f172a' : '#64748b',
+                        fontWeight: isActive ? 700 : 500,
+                        fontSize: 12,
+                        padding: '6px 12px',
+                        borderRadius: 7,
+                        cursor: 'pointer',
+                        boxShadow: isActive ? '0 1px 2px rgba(15,23,42,0.08)' : 'none',
+                      }}
+                    >
+                      {sec.label}
+                    </button>
+                  );
+                })}
+              </div>
+              {activeSection === 'expenses' && (
+                <>
+                  <Badge tone={statusTone(statusFilter)} dot>{statusLabel(statusFilter)}: {stats.total}</Badge>
+                  <button
+                    className="ds-btn-ghost"
+                    style={{ ...btnGhost, height: 32, padding: '0 12px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                    onClick={handleRefresh}
+                    disabled={refreshing || loading}
+                  >
+                    {refreshing ? <Spinner size={12} /> : <Icon d={Icons.refresh} size={12} />}
+                    {refreshing ? "Refreshing…" : "Refresh"}
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </div>
       </div>
 
       <main style={{ padding: '20px 12px 48px' }}>
+        {activeSection === 'categories' ? (
+          <CategoryManager embedded />
+        ) : (
+          <>
 
         {/* ── Stats Cards ───────────────────────────────────────────────── */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16, marginBottom: 24 }}>
@@ -536,6 +579,8 @@ const ExpenseManagementScreen = () => {
               </table>
             </div>
           </Card>
+        )}
+          </>
         )}
       </main>
 
