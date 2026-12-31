@@ -716,27 +716,27 @@ const AttendanceReport = () => {
       } else if (code === "H") {
         doc.setFillColor(254, 243, 199);
         doc.roundedRect(bx, curY, boxW, boxH, 2.5, 2.5, "F");
-        doc.setTextColor(180, 83, 9);
+        doc.setTextColor(0, 0, 0);
       } else if (code === "L") {
         doc.setFillColor(219, 234, 254);
         doc.roundedRect(bx, curY, boxW, boxH, 2.5, 2.5, "F");
-        doc.setTextColor(29, 78, 216);
+        doc.setTextColor(0, 0, 0);
       } else if (code === "PH") {
         doc.setFillColor(243, 232, 255);
         doc.roundedRect(bx, curY, boxW, boxH, 2.5, 2.5, "F");
-        doc.setTextColor(126, 34, 206);
+        doc.setTextColor(0, 0, 0);
       } else if (code === "C") {
         doc.setFillColor(204, 251, 241);
         doc.roundedRect(bx, curY, boxW, boxH, 2.5, 2.5, "F");
-        doc.setTextColor(15, 118, 110);
+        doc.setTextColor(0, 0, 0);
       } else if (code === "W") {
+        doc.setFillColor(226, 232, 240);
+        doc.roundedRect(bx, curY, boxW, boxH, 2.5, 2.5, "F");
+        doc.setTextColor(0, 0, 0);
+      } else {
         doc.setFillColor(241, 245, 249);
         doc.roundedRect(bx, curY, boxW, boxH, 2.5, 2.5, "F");
-        doc.setTextColor(100, 116, 139);
-      } else {
-        doc.setFillColor(248, 250, 252);
-        doc.roundedRect(bx, curY, boxW, boxH, 2.5, 2.5, "F");
-        doc.setTextColor(148, 163, 184);
+        doc.setTextColor(0, 0, 0);
       }
 
       doc.setFont("helvetica", "bold");
