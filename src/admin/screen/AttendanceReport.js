@@ -624,7 +624,7 @@ const AttendanceReport = () => {
           const rows = report.map((item) => {
             const emp = item.employee || {};
             const stats = item.stats || {};
-            return {
+            const row = {
               "Employee ID": emp.employeeId || "—",
               "Employee Name": emp.name || "—",
               Department: emp.department || "—",
@@ -641,6 +641,11 @@ const AttendanceReport = () => {
               "Total Work Hours": stats.totalWorkHours ?? 0,
               "Attendance %": `${stats.attendancePercentage ?? 0}%`,
             };
+            (item.dateWise || []).forEach((d, idx) => {
+              const dk = d.dateStr ? String(d.dateStr).slice(-2) : String(idx + 1).padStart(2, "0");
+              row[dk] = getDayCode(d.status);
+            });
+            return row;
           });
 
           const ws = XLSX.utils.json_to_sheet(rows);
@@ -657,8 +662,93 @@ const AttendanceReport = () => {
     }
   };
 
+  const getDayCode = (status) => {
+    const s = String(status || "").toLowerCase();
+    if (s === "present") return "P";
+    if (s === "absent") return "A";
+    if (s === "half-day") return "H";
+    if (s === "on-leave") return "L";
+    if (s === "weekly-off") return "W";
+    if (s === "public-holiday") return "PH";
+    if (s === "combo-off") return "C";
+    return "-";
+  };
+
+  const drawDayBoxesStrip = (doc, dateWise, startX, startY, availWidth, { showDayHeader = true, boxH = 14 } = {}) => {
+    const days = Array.isArray(dateWise) ? dateWise : [];
+    const count = days.length || new Date(year, month, 0).getDate();
+    const gap = 2;
+    const boxW = Math.min(24, (availWidth - (count - 1) * gap) / count);
+    let curY = startY;
+
+    if (showDayHeader) {
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(6.5);
+      doc.setTextColor(100, 116, 139);
+      for (let i = 0; i < count; i++) {
+        const bx = startX + i * (boxW + gap);
+        const dayNum = days[i]?.dateStr
+          ? String(days[i].dateStr).slice(-2)
+          : String(i + 1).padStart(2, "0");
+        doc.text(dayNum, bx + boxW / 2, curY + 7, { align: "center" });
+      }
+      curY += 10;
+    }
+
+    for (let i = 0; i < count; i++) {
+      const bx = startX + i * (boxW + gap);
+      const code = days[i] ? getDayCode(days[i].status) : "-";
+
+      if (code === "P") {
+        // Green gradient (top lighter -> bottom deeper) inside rounded rect
+        doc.setFillColor(34, 197, 94);
+        doc.roundedRect(bx, curY, boxW, boxH, 2.5, 2.5, "F");
+        doc.setFillColor(21, 128, 61);
+        doc.roundedRect(bx, curY + boxH * 0.45, boxW, boxH * 0.55, 2, 2, "F");
+        doc.setTextColor(255, 255, 255);
+      } else if (code === "A") {
+        // Red gradient (top lighter -> bottom deeper) inside rounded rect
+        doc.setFillColor(239, 68, 68);
+        doc.roundedRect(bx, curY, boxW, boxH, 2.5, 2.5, "F");
+        doc.setFillColor(185, 28, 28);
+        doc.roundedRect(bx, curY + boxH * 0.45, boxW, boxH * 0.55, 2, 2, "F");
+        doc.setTextColor(255, 255, 255);
+      } else if (code === "H") {
+        doc.setFillColor(254, 243, 199);
+        doc.roundedRect(bx, curY, boxW, boxH, 2.5, 2.5, "F");
+        doc.setTextColor(180, 83, 9);
+      } else if (code === "L") {
+        doc.setFillColor(219, 234, 254);
+        doc.roundedRect(bx, curY, boxW, boxH, 2.5, 2.5, "F");
+        doc.setTextColor(29, 78, 216);
+      } else if (code === "PH") {
+        doc.setFillColor(243, 232, 255);
+        doc.roundedRect(bx, curY, boxW, boxH, 2.5, 2.5, "F");
+        doc.setTextColor(126, 34, 206);
+      } else if (code === "C") {
+        doc.setFillColor(204, 251, 241);
+        doc.roundedRect(bx, curY, boxW, boxH, 2.5, 2.5, "F");
+        doc.setTextColor(15, 118, 110);
+      } else if (code === "W") {
+        doc.setFillColor(241, 245, 249);
+        doc.roundedRect(bx, curY, boxW, boxH, 2.5, 2.5, "F");
+        doc.setTextColor(100, 116, 139);
+      } else {
+        doc.setFillColor(248, 250, 252);
+        doc.roundedRect(bx, curY, boxW, boxH, 2.5, 2.5, "F");
+        doc.setTextColor(148, 163, 184);
+      }
+
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(code.length > 1 ? 5.8 : 7);
+      doc.text(code, bx + boxW / 2, curY + boxH * 0.68, { align: "center" });
+    }
+
+    return curY + boxH;
+  };
+
   // ─── PDF Export Handler ───────────────────────────────────────────────────
-  const handleExportPdf = () => {
+  const handleExportPdf = async () => {
     try {
       setExportingPdf(true);
       setError("");
@@ -747,6 +837,20 @@ const AttendanceReport = () => {
         });
 
         y += 50;
+
+        // Compact Day-Wise Visualization Strip (1–31)
+        if (dateWise.length > 0) {
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(9.5);
+          doc.setTextColor(26, 29, 41);
+          doc.text("Day-Wise Attendance Strip (P=Present, A=Absent, H=Half, L=Leave, W=Off, PH=Holiday)", 36, y);
+          y += 8;
+          y = drawDayBoxesStrip(doc, dateWise, 36, y, pageWidth - 72, {
+            showDayHeader: true,
+            boxH: 13,
+          });
+          y += 14;
+        }
 
         // Date-wise Table
         doc.setFont("helvetica", "bold");
@@ -857,7 +961,29 @@ const AttendanceReport = () => {
 
         doc.save(`SCAIL_HRMS_Attendance_${emp.employeeId || emp.name}_${month}_${year}.pdf`);
       } else {
-        // ── Bulk PDF (Landscape) ────────────────────────────────────────
+        // ── Bulk PDF (Landscape — all employees together with day-wise boxes) ──
+        let bulkReport = report;
+        if (bulkReport.length > 0 && !Array.isArray(bulkReport[0]?.dateWise)) {
+          try {
+            const params = { includeDateWise: "true" };
+            if (filterMode === "monthly") {
+              params.month = month;
+              params.year = year;
+            } else {
+              params.startDate = startDate;
+              params.endDate = endDate;
+            }
+            if (department.trim()) params.department = department.trim();
+            if (employeeId.trim()) params.employeeId = employeeId.trim();
+            const fullRes = await AttendanceReportApi.getAttendanceReport(params);
+            if (fullRes?.success && Array.isArray(fullRes.report)) {
+              bulkReport = fullRes.report;
+            }
+          } catch (e) {
+            console.warn("Could not hydrate dateWise for bulk PDF:", e);
+          }
+        }
+
         const doc = new jsPDF({
           orientation: "landscape",
           unit: "pt",
@@ -866,36 +992,46 @@ const AttendanceReport = () => {
 
         const pageWidth = doc.internal.pageSize.getWidth();
         const pageHeight = doc.internal.pageSize.getHeight();
-        let y = 36;
+        let y = 30;
 
         // Title Header
         doc.setFillColor(37, 99, 235);
-        doc.rect(36, y, pageWidth - 72, 44, "F");
+        doc.rect(36, y, pageWidth - 72, 42, "F");
         doc.setFont("helvetica", "bold");
-        doc.setFontSize(16);
+        doc.setFontSize(15);
         doc.setTextColor(255, 255, 255);
-        doc.text("SCAIL HRMS - Monthly Attendance Report", 48, y + 26);
+        doc.text("SCAIL HRMS - Monthly Attendance Report", 48, y + 23);
 
         doc.setFont("helvetica", "normal");
         doc.setFontSize(9.5);
         doc.text(
-          `Period: ${periodLabel}  |  Department: ${department ? (departments.find((d) => d._id === department)?.name || department) : "All Departments"}  |  Total Employees: ${report.length}`,
+          `Period: ${periodLabel}  |  Department: ${department ? (departments.find((d) => d._id === department)?.name || department) : "All Departments"}  |  Total Employees: ${bulkReport.length}`,
           48,
-          y + 38
+          y + 36
         );
 
-        y += 54;
+        y += 48;
 
-        // Summary Metric Strip
+        // Summary Metric Strip + Legend
         doc.setFillColor(248, 250, 252);
-        doc.roundedRect(36, y, pageWidth - 72, 36, 4, 4, "F");
+        doc.roundedRect(36, y, pageWidth - 72, 34, 4, 4, "F");
         doc.setFont("helvetica", "bold");
-        doc.setFontSize(9);
+        doc.setFontSize(8.5);
         doc.setTextColor(37, 99, 235);
 
         const summaryText = `Working Days: ${summary.workingDays ?? 0}   |   Present: ${summary.present ?? 0}   |   Absent: ${summary.absent ?? 0}   |   Half Day: ${summary.halfDay ?? 0}   |   On Leave: ${summary.onLeave ?? 0}   |   Weekly Off: ${summary.weeklyOff ?? 0}   |   Late: ${summary.lateCount ?? 0}   |   Hours: ${formatHours(summary.totalWorkHours)}`;
-        doc.text(summaryText, pageWidth / 2, y + 22, { align: "center" });
-        y += 44;
+        doc.text(summaryText, pageWidth / 2, y + 14, { align: "center" });
+
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(7.5);
+        doc.setTextColor(71, 85, 105);
+        doc.text(
+          "Day Boxes: P = Present (Green)   |   A = Absent (Red)   |   H = Half Day   |   L = On Leave   |   W = Weekly Off   |   PH = Holiday   |   C = Combo Off   |   - = Future / Pre-Joining",
+          pageWidth / 2,
+          y + 27,
+          { align: "center" }
+        );
+        y += 40;
 
         // Bulk Columns
         const bCols = [
@@ -924,7 +1060,25 @@ const AttendanceReport = () => {
             doc.text(col.name, cx, currY + 13);
             cx += col.w;
           });
-          return currY + 20;
+          // Day numbers header row (01..31) right under summary header
+          const headerDays = bulkReport[0]?.dateWise || [];
+          const count = headerDays.length || new Date(year, month, 0).getDate();
+          const avail = pageWidth - 72;
+          const gap = 2;
+          const boxW = Math.min(24, (avail - (count - 1) * gap) / count);
+          doc.setFillColor(241, 245, 249);
+          doc.rect(36, currY + 20, avail, 12, "F");
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(6.5);
+          doc.setTextColor(71, 85, 105);
+          for (let i = 0; i < count; i++) {
+            const bx = 36 + i * (boxW + gap);
+            const dayNum = headerDays[i]?.dateStr
+              ? String(headerDays[i].dateStr).slice(-2)
+              : String(i + 1).padStart(2, "0");
+            doc.text(dayNum, bx + boxW / 2, currY + 28, { align: "center" });
+          }
+          return currY + 34;
         };
 
         y = drawBulkHeader(y);
@@ -932,16 +1086,18 @@ const AttendanceReport = () => {
         doc.setFont("helvetica", "normal");
         doc.setFontSize(8);
 
-        report.forEach((item, idx) => {
-          if (y + 18 > pageHeight - 36) {
+        bulkReport.forEach((item, idx) => {
+          const hasDays = Array.isArray(item.dateWise) && item.dateWise.length > 0;
+          const rowHeight = hasDays ? 36 : 18;
+          if (y + rowHeight > pageHeight - 28) {
             doc.addPage();
-            y = 36;
+            y = 30;
             y = drawBulkHeader(y);
           }
 
           if (idx % 2 === 1) {
             doc.setFillColor(248, 250, 252);
-            doc.rect(36, y, pageWidth - 72, 18, "F");
+            doc.rect(36, y, pageWidth - 72, rowHeight - 2, "F");
           }
 
           doc.setTextColor(26, 29, 41);
@@ -1008,7 +1164,14 @@ const AttendanceReport = () => {
           doc.text(`${stats.attendancePercentage ?? 0}%`, cx, y + 12);
           doc.setFont("helvetica", "normal");
 
-          y += 18;
+          if (hasDays) {
+            drawDayBoxesStrip(doc, item.dateWise, 36, y + 16, pageWidth - 72, {
+              showDayHeader: false,
+              boxH: 13,
+            });
+          }
+
+          y += rowHeight;
         });
 
         doc.setFontSize(7.5);
@@ -1016,7 +1179,7 @@ const AttendanceReport = () => {
         doc.text(
           `Generated by SCAIL HRMS on ${new Date().toLocaleString()}`,
           36,
-          pageHeight - 20
+          pageHeight - 16
         );
 
         doc.save(`SCAIL_HRMS_Attendance_Report_${month}_${year}.pdf`);
