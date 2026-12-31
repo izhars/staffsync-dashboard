@@ -648,7 +648,16 @@ const AttendanceReport = () => {
             return row;
           });
 
-          const ws = XLSX.utils.json_to_sheet(rows);
+          const baseCols = [
+            "Employee ID", "Employee Name", "Department", "Designation",
+            "Working Days", "Present", "Absent", "Half Day", "On Leave",
+            "Weekly Off", "Public Holiday", "Combo Off", "Late Count",
+            "Total Work Hours", "Attendance %",
+          ];
+          const dayCols = (report[0]?.dateWise || []).map((d, idx) =>
+            d.dateStr ? String(d.dateStr).slice(-2) : String(idx + 1).padStart(2, "0")
+          );
+          const ws = XLSX.utils.json_to_sheet(rows, { header: [...baseCols, ...dayCols] });
           const wb = XLSX.utils.book_new();
           XLSX.utils.book_append_sheet(wb, ws, "Attendance Report");
           XLSX.writeFile(wb, `Attendance_Report_${month}_${year}.xlsx`);
