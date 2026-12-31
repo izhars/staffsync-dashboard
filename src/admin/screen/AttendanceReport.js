@@ -700,18 +700,16 @@ const AttendanceReport = () => {
       const code = days[i] ? getDayCode(days[i].status) : "-";
 
       if (code === "P") {
-        // Green gradient (top lighter -> bottom deeper) inside rounded rect
-        doc.setFillColor(34, 197, 94);
-        doc.roundedRect(bx, curY, boxW, boxH, 2.5, 2.5, "F");
-        doc.setFillColor(21, 128, 61);
-        doc.roundedRect(bx, curY + boxH * 0.45, boxW, boxH * 0.55, 2, 2, "F");
+        // Smooth green rounded box (no harsh half-half split)
+        doc.setFillColor(22, 163, 74);
+        doc.setDrawColor(21, 128, 61);
+        doc.roundedRect(bx, curY, boxW, boxH, 2.5, 2.5, "FD");
         doc.setTextColor(255, 255, 255);
       } else if (code === "A") {
-        // Red gradient (top lighter -> bottom deeper) inside rounded rect
-        doc.setFillColor(239, 68, 68);
-        doc.roundedRect(bx, curY, boxW, boxH, 2.5, 2.5, "F");
-        doc.setFillColor(185, 28, 28);
-        doc.roundedRect(bx, curY + boxH * 0.45, boxW, boxH * 0.55, 2, 2, "F");
+        // Smooth red rounded box (no harsh half-half split)
+        doc.setFillColor(220, 38, 38);
+        doc.setDrawColor(185, 28, 28);
+        doc.roundedRect(bx, curY, boxW, boxH, 2.5, 2.5, "FD");
         doc.setTextColor(255, 255, 255);
       } else if (code === "H") {
         doc.setFillColor(254, 243, 199);
