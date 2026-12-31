@@ -58,7 +58,7 @@ const MetricCard = React.memo(({ stat, delay = 0 }) => (
 
 // ====== Version row (table-like but card-styled) ======
 
-const VersionRow = React.memo(({ v, onPublish, publishing }) => (
+const VersionRow = React.memo(({ v, onPublish, publishing, onDelete, deleting }) => (
   <div style={{
     display: 'flex', alignItems: 'center', gap: 14,
     padding: '14px 16px',
@@ -95,17 +95,34 @@ const VersionRow = React.memo(({ v, onPublish, publishing }) => (
       {formatDate(v.createdAt)}
     </div>
 
-    <div style={{ minWidth: 90, textAlign: 'right' }}>
+    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 8, minWidth: 160 }}>
       {!v.isPublished && (
         <button
           className="ds-btn-primary"
           style={{ ...btnPrimary, height: 30, padding: '0 12px', fontSize: 12 }}
           onClick={() => onPublish(v._id)}
-          disabled={publishing === v._id}
+          disabled={publishing === v._id || deleting === v._id}
         >
           {publishing === v._id ? 'Publishing…' : 'Publish'}
         </button>
       )}
+      <button
+        type="button"
+        className="ds-btn-ghost"
+        style={{
+          ...btnGhost,
+          height: 30,
+          padding: '0 12px',
+          fontSize: 12,
+          color: COLORS.red.text,
+          borderColor: COLORS.red.border,
+          background: COLORS.red.bg,
+        }}
+        onClick={() => onDelete(v)}
+        disabled={deleting === v._id || publishing === v._id}
+      >
+        {deleting === v._id ? 'Deleting…' : 'Delete'}
+      </button>
     </div>
   </div>
 ));
@@ -184,6 +201,28 @@ const ApkUploadPage = () => {
       });
     } finally {
       setPublishingId(null);
+    }
+  };
+
+  const [deletingId, setDeletingId] = useState(null);
+
+  const handleDelete = async (v) => {
+    const label = `v${v.versionName} (Code ${v.versionCode})${v.isPublished ? ' [CURRENTLY PUBLISHED]' : ''}`;
+    if (!window.confirm(`Delete APK ${label}? This cannot be undone.`)) return;
+
+    setDeletingId(v._id);
+    setMessage(null);
+    try {
+      await apkApi.deleteVersion(v._id);
+      setMessage({ type: 'success', text: `Deleted ${label}.` });
+      fetchVersions();
+    } catch (err) {
+      setMessage({
+        type: 'error',
+        text: err?.message || err.response?.data?.message || 'Delete failed.',
+      });
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -476,6 +515,8 @@ const ApkUploadPage = () => {
                     v={v}
                     onPublish={handlePublish}
                     publishing={publishingId}
+                    onDelete={handleDelete}
+                    deleting={deletingId}
                   />
                 ))}
               </div>

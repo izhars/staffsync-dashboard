@@ -58,6 +58,16 @@ class GeoFenceApi extends ApiBase {
     );
   }
 
+  async bulkAssignGroup(payload) {
+    return this.fetchWithErrorHandling(
+      `${BASE_URL}/geo-fence/assign-group`,
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }
+    );
+  }
+
   // ─────────────────────────────────────────────
   // Route via backend proxy
   // ─────────────────────────────────────────────

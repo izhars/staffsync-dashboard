@@ -163,6 +163,39 @@ const GeoFenceScreen = () => {
   const [assigneeSearch, setAssigneeSearch] = useState("");
   const [showAssigneePicker, setShowAssigneePicker] = useState(false);
 
+  // ---------- Bulk Group Assign Modal ----------
+  const [showBulkModal, setShowBulkModal] = useState(false);
+  const [bulkGroup, setBulkGroup] = useState("IHMCL");
+  const [bulkMode, setBulkMode] = useState("add");
+  const [bulkEmpIds, setBulkEmpIds] = useState([]);
+  const [bulkSearch, setBulkSearch] = useState("");
+  const [bulkSubmitting, setBulkSubmitting] = useState(false);
+
+  const handleBulkAssignGroup = async () => {
+    if (bulkEmpIds.length === 0) {
+      setError("Please select at least one employee to bulk assign.");
+      return;
+    }
+    setBulkSubmitting(true);
+    setError(null);
+    try {
+      const res = await GeoFenceApi.bulkAssignGroup({
+        employeeIds: bulkEmpIds,
+        group: bulkGroup,
+        mode: bulkMode,
+      });
+      setShowBulkModal(false);
+      setBulkEmpIds([]);
+      setBulkSearch("");
+      await fetchLocations();
+      alert(res?.message || "Employees assigned to location group successfully.");
+    } catch (err) {
+      setError(err?.message || "Failed to bulk assign employees.");
+    } finally {
+      setBulkSubmitting(false);
+    }
+  };
+
   const form = shapeTab === "circle" ? circleForm : polyForm;
   const setForm = shapeTab === "circle" ? setCircleForm : setPolyForm;
 
@@ -971,6 +1004,14 @@ const GeoFenceScreen = () => {
               </div>
             </div>
             <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              <button
+                type="button"
+                className="ds-btn-ghost"
+                style={btnGhost}
+                onClick={() => setShowBulkModal(true)}
+              >
+                <Users size={14} /> Bulk Assign Group
+              </button>
               {!showForm && (
                 <button
                   type="button"
@@ -2435,6 +2476,155 @@ const GeoFenceScreen = () => {
           )}
         </div>
       </div>
+
+      {showBulkModal && (
+        <div
+          style={{
+            position: "fixed",
+            inset: 0,
+            background: "rgba(15, 23, 42, 0.45)",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            zIndex: 9999,
+            padding: 16,
+          }}
+        >
+          <div
+            style={{
+              background: "#fff",
+              borderRadius: 14,
+              width: "100%",
+              maxWidth: 520,
+              padding: 20,
+              boxShadow: "0 20px 50px rgba(0,0,0,0.2)",
+              display: "flex",
+              flexDirection: "column",
+              gap: 14,
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <h3 style={{ margin: 0, fontSize: 16, fontWeight: 700, color: "#0f172a" }}>
+                Bulk Assign Employees to Location Group
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowBulkModal(false)}
+                style={{ border: "none", background: "transparent", cursor: "pointer", padding: 4 }}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
+              <div>
+                <label style={{ fontSize: 12, fontWeight: 600, color: "#475569", display: "block", marginBottom: 4 }}>
+                  Location Group
+                </label>
+                <select
+                  value={bulkGroup}
+                  onChange={(e) => setBulkGroup(e.target.value)}
+                  style={{ width: "100%", padding: "8px 10px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: 13 }}
+                >
+                  <option value="IHMCL">All IHMCL Plazas</option>
+                  <option value="NON_IHMCL">All Non-IHMCL Sites</option>
+                  <option value="OFFICE">Office (Spaze Palazo)</option>
+                </select>
+              </div>
+              <div>
+                <label style={{ fontSize: 12, fontWeight: 600, color: "#475569", display: "block", marginBottom: 4 }}>
+                  Assignment Mode
+                </label>
+                <select
+                  value={bulkMode}
+                  onChange={(e) => setBulkMode(e.target.value)}
+                  style={{ width: "100%", padding: "8px 10px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: 13 }}
+                >
+                  <option value="add">Add to existing</option>
+                  <option value="replace">Replace other groups</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label style={{ fontSize: 12, fontWeight: 600, color: "#475569", display: "block", marginBottom: 4 }}>
+                Select Employees ({bulkEmpIds.length} selected)
+              </label>
+              <input
+                type="text"
+                value={bulkSearch}
+                onChange={(e) => setBulkSearch(e.target.value)}
+                placeholder="Search by name or employee ID..."
+                style={{ width: "100%", padding: "8px 10px", borderRadius: 8, border: "1px solid #cbd5e1", fontSize: 13, marginBottom: 8, boxSizing: "border-box" }}
+              />
+              <div style={{ maxHeight: 220, overflowY: "auto", border: "1px solid #e2e8f0", borderRadius: 8, padding: 6 }}>
+                {(assignableUsers.employees || [])
+                  .filter((u) => {
+                    const q = bulkSearch.trim().toLowerCase();
+                    if (!q) return true;
+                    const name = `${u.firstName || ""} ${u.lastName || ""} ${u.name || ""}`.toLowerCase();
+                    return name.includes(q) || String(u.employeeId || "").toLowerCase().includes(q);
+                  })
+                  .slice(0, 80)
+                  .map((u) => {
+                    const uid = String(u._id);
+                    const checked = bulkEmpIds.includes(uid);
+                    return (
+                      <label
+                        key={uid}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 8,
+                          padding: "6px 8px",
+                          borderRadius: 6,
+                          cursor: "pointer",
+                          background: checked ? "#f0fdfa" : "transparent",
+                          fontSize: 13,
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() =>
+                            setBulkEmpIds((prev) =>
+                              prev.includes(uid) ? prev.filter((id) => id !== uid) : [...prev, uid]
+                            )
+                          }
+                        />
+                        <span style={{ fontWeight: 600 }}>{u.employeeId || "—"}</span>
+                        <span style={{ color: "#475569" }}>
+                          {u.firstName || u.name || ""} {u.lastName || ""}
+                        </span>
+                      </label>
+                    );
+                  })}
+              </div>
+            </div>
+
+            <div style={{ display: "flex", justifyContent: "flex-end", gap: 8 }}>
+              <button
+                type="button"
+                className="ds-btn-ghost"
+                style={btnGhost}
+                onClick={() => setShowBulkModal(false)}
+                disabled={bulkSubmitting}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="ds-btn-primary"
+                style={btnPrimary}
+                onClick={handleBulkAssignGroup}
+                disabled={bulkSubmitting || bulkEmpIds.length === 0}
+              >
+                {bulkSubmitting ? "Assigning..." : `Assign ${bulkEmpIds.length || ""} Employee(s)`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

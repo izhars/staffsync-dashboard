@@ -236,6 +236,7 @@ const HRCreateEmployee = () => {
     workMode: "on-site",
     workLocation: "",
     client: "",
+    geoFenceGroup: "",
     probationPeriodMonths: 6,
     noticePeriodDays: 30,
 
@@ -574,6 +575,7 @@ const HRCreateEmployee = () => {
         client: String(form.employeeId || "").trim().toUpperCase().startsWith("SCAIPLS") && form.client
           ? form.client.trim()
           : undefined,
+        geoFenceGroup: form.geoFenceGroup || undefined,
         highestQualification: form.highestQualification ? form.highestQualification.trim() : undefined,
         workExperience: (form.workExperience || [])
           .filter((w) => w.companyName?.trim() || w.designation?.trim())
@@ -609,7 +611,7 @@ const HRCreateEmployee = () => {
       shift: "",
       dateOfJoining: "", employmentType: "full-time",
       reportingManager: "NA", weekendType: "sunday",
-      workMode: "on-site", workLocation: "", client: "",
+      workMode: "on-site", workLocation: "", client: "", geoFenceGroup: "",
       probationPeriodMonths: 6, noticePeriodDays: 30,
       salary: {
         basic: "",
@@ -1117,7 +1119,7 @@ const HRCreateEmployee = () => {
               </div>
 
               {String(form.employeeId || "").trim().toUpperCase().startsWith("SCAIPLS") && (
-                <div style={grid(1)}>
+                <div style={grid(2)}>
                   <div style={field}>
                     <label style={label}>Client (Site Project / Client Name)</label>
                     <input
@@ -1129,6 +1131,22 @@ const HRCreateEmployee = () => {
                       placeholder="e.g., NHAI, IRB, Adani Road"
                       disabled={formSubmitting}
                     />
+                  </div>
+                  <div style={field}>
+                    <label style={label}>Geo-Fence Location Group</label>
+                    <select
+                      style={inputStyle}
+                      name="geoFenceGroup"
+                      value={form.geoFenceGroup}
+                      onChange={handleChange}
+                      disabled={formSubmitting}
+                    >
+                      <option value="">-- Select Geo-Fence Group (Optional) --</option>
+                      <option value="IHMCL">All IHMCL Plazas</option>
+                      <option value="NON_IHMCL">All Non-IHMCL Sites</option>
+                      <option value="NONE">None (Assign manually later)</option>
+                    </select>
+                    <small style={help}>Automatically assigns all plazas in this group at once</small>
                   </div>
                 </div>
               )}

@@ -27,6 +27,12 @@ class EmailServiceApi extends ApiBase {
     });
   }
 
+  async getRecipients() {
+    return this.fetchWithErrorHandling(`${this.endpoint}/recipients`, {
+      method: "GET",
+    });
+  }
+
   /* ============================================================
    * POST /email/test  (HR_ADMIN, SUPER_ADMIN)
    * Send test email to given address

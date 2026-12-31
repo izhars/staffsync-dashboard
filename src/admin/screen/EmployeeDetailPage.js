@@ -222,6 +222,8 @@ export default function EmployeeDetailPage() {
       department: employee.department?._id || employee.department || "",
       reportingManager: employee.reportingManager?._id || employee.reportingManager?.id || (typeof employee.reportingManager === "string" ? employee.reportingManager : "") || "",
       employmentType: employee.employmentType || "full-time",
+      employeeType: employee.employeeType || (String(employee.employeeId || "").toUpperCase().startsWith("SCAIPLS") ? "site" : "office"),
+      geoFenceGroup: "",
       dateOfJoining: toDateInput(employee.dateOfJoining),
       weekendType: employee.weekendType || "sunday",
       workMode: employee.workMode || "on-site",
@@ -308,6 +310,8 @@ export default function EmployeeDetailPage() {
         department: editForm.department || undefined,
         reportingManager: editForm.reportingManager || null,
         employmentType: editForm.employmentType,
+        employeeType: editForm.employeeType,
+        geoFenceGroup: editForm.geoFenceGroup || undefined,
         dateOfJoining: editForm.dateOfJoining || undefined,
         weekendType: editForm.weekendType,
         workMode: editForm.workMode,
@@ -1352,6 +1356,38 @@ export default function EmployeeDetailPage() {
                     </select>
                   </div>
                   <div>
+                    <div style={{ fontSize: 11.5, fontWeight: 700, color: "#475569", marginBottom: 4 }}>Employee Category (Migrate Office ↔ Site)</div>
+                    <select
+                      value={editForm.employeeType}
+                      onChange={(e) => {
+                        const nextType = e.target.value;
+                        setEditForm((p) => ({
+                          ...p,
+                          employeeType: nextType,
+                          weekendType: nextType === "site" ? "none" : (p.weekendType === "none" ? "sunday" : p.weekendType),
+                          geoFenceGroup: nextType === "office" ? "OFFICE" : p.geoFenceGroup,
+                        }));
+                      }}
+                      style={inputStyle}
+                    >
+                      <option value="office">Office Employee</option>
+                      <option value="site">Site Employee</option>
+                    </select>
+                  </div>
+                  <div>
+                    <div style={{ fontSize: 11.5, fontWeight: 700, color: "#475569", marginBottom: 4 }}>Geo-Fence Group (Optional Reassign)</div>
+                    <select
+                      value={editForm.geoFenceGroup}
+                      onChange={(e) => setEditForm((p) => ({ ...p, geoFenceGroup: e.target.value }))}
+                      style={inputStyle}
+                    >
+                      <option value="">-- Keep Existing Locations --</option>
+                      <option value="OFFICE">Office (Spaze Palazo)</option>
+                      <option value="IHMCL">All IHMCL Plazas</option>
+                      <option value="NON_IHMCL">All Non-IHMCL Sites</option>
+                    </select>
+                  </div>
+                  <div>
                     <div style={{ fontSize: 11.5, fontWeight: 700, color: "#475569", marginBottom: 4 }}>Work Mode</div>
                     <select value={editForm.workMode} onChange={(e) => setEditForm((p) => ({ ...p, workMode: e.target.value }))} style={inputStyle}>
                       <option value="on-site">On-site</option>
@@ -1363,8 +1399,8 @@ export default function EmployeeDetailPage() {
                     <div style={{ fontSize: 11.5, fontWeight: 700, color: "#475569", marginBottom: 4 }}>Work Location</div>
                     <input value={editForm.workLocation} onChange={(e) => setEditForm((p) => ({ ...p, workLocation: e.target.value }))} style={inputStyle} />
                   </div>
-                  {(employee.employeeType === "site" ||
-                    String(employee.employeeId || "").toUpperCase().startsWith("SCAIPLS") ||
+                  {(editForm.employeeType === "site" ||
+                    employee.employeeType === "site" ||
                     employee.client) && (
                     <div>
                       <div style={{ fontSize: 11.5, fontWeight: 700, color: "#475569", marginBottom: 4 }}>Client</div>

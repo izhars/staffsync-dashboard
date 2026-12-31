@@ -1,6 +1,7 @@
 // src/pages/EmailManagement.jsx
-import React, { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import React, { useState, useEffect, useCallback, useRef, useMemo, useContext } from "react";
 import emailApi from "../api/EmailServiceApi";
+import { AdminContext } from "../context/AdminContext";
 import {
   GlobalStyles,
   Card,
@@ -263,6 +264,162 @@ const EmailChips = ({
     </div>
   );
 };
+
+/** Quick recipient picker for Office / Site / Department / Individual Employees */
+function RecipientQuickPicker({ recipientData, selectedEmails, onAddEmails, onClear }) {
+  const { employees = [], departments = [] } = recipientData || {};
+  const [selectedDept, setSelectedDept] = useState("");
+  const [empSearch, setEmpSearch] = useState("");
+
+  if (!employees.length) return null;
+
+  const addGroup = (filterFn) => {
+    const matched = employees.filter(filterFn).map((e) => e.email);
+    onAddEmails(matched);
+  };
+
+  const filteredEmps = empSearch.trim()
+    ? employees.filter((e) => {
+        const q = empSearch.trim().toLowerCase();
+        return (
+          e.name.toLowerCase().includes(q) ||
+          e.employeeId.toLowerCase().includes(q) ||
+          e.email.toLowerCase().includes(q)
+        );
+      })
+    : [];
+
+  return (
+    <div
+      style={{
+        marginBottom: 10,
+        padding: 10,
+        borderRadius: 10,
+        background: "#f8fafc",
+        border: "0.5px solid #e2e8f0",
+        display: "grid",
+        gap: 8,
+      }}
+    >
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
+        <span style={{ fontSize: 11, fontWeight: 600, color: "#64748b", marginRight: 4 }}>
+          Quick Add:
+        </span>
+        <button
+          type="button"
+          className="ds-btn-ghost"
+          style={{ ...btnGhost, height: 28, padding: "0 10px", fontSize: 11.5 }}
+          onClick={() => addGroup((e) => e.employeeType === "office")}
+        >
+          + All Office ({employees.filter((e) => e.employeeType === "office").length})
+        </button>
+        <button
+          type="button"
+          className="ds-btn-ghost"
+          style={{ ...btnGhost, height: 28, padding: "0 10px", fontSize: 11.5 }}
+          onClick={() => addGroup((e) => e.employeeType === "site")}
+        >
+          + All Site ({employees.filter((e) => e.employeeType === "site").length})
+        </button>
+        <button
+          type="button"
+          className="ds-btn-ghost"
+          style={{ ...btnGhost, height: 28, padding: "0 10px", fontSize: 11.5 }}
+          onClick={() => addGroup(() => true)}
+        >
+          + All Employees ({employees.length})
+        </button>
+
+        {departments.length > 0 && (
+          <select
+            value={selectedDept}
+            onChange={(e) => {
+              const deptId = e.target.value;
+              setSelectedDept("");
+              if (deptId) addGroup((emp) => emp.departmentId === deptId);
+            }}
+            style={{ ...selectStyle, height: 28, fontSize: 11.5, padding: "0 8px", width: "auto" }}
+          >
+            <option value="">+ Add Department...</option>
+            {departments.map((d) => (
+              <option key={d._id} value={d._id}>
+                {d.name}
+              </option>
+            ))}
+          </select>
+        )}
+
+        {selectedEmails.length > 0 && (
+          <button
+            type="button"
+            className="ds-btn-ghost"
+            style={{
+              ...btnGhost,
+              height: 28,
+              padding: "0 10px",
+              fontSize: 11.5,
+              color: COLORS.red.text,
+              marginLeft: "auto",
+            }}
+            onClick={onClear}
+          >
+            Clear ({selectedEmails.length})
+          </button>
+        )}
+      </div>
+
+      <div>
+        <input
+          type="text"
+          value={empSearch}
+          onChange={(e) => setEmpSearch(e.target.value)}
+          placeholder="Search employee by name, ID, or email to add..."
+          style={{ ...inputStyle, height: 32, fontSize: 12 }}
+        />
+        {filteredEmps.length > 0 && (
+          <div
+            style={{
+              marginTop: 4,
+              maxHeight: 140,
+              overflowY: "auto",
+              background: "#fff",
+              border: "0.5px solid #e2e8f0",
+              borderRadius: 8,
+            }}
+          >
+            {filteredEmps.slice(0, 12).map((emp) => (
+              <button
+                key={emp._id}
+                type="button"
+                onClick={() => {
+                  onAddEmails([emp.email]);
+                  setEmpSearch("");
+                }}
+                style={{
+                  width: "100%",
+                  textAlign: "left",
+                  padding: "6px 10px",
+                  border: "none",
+                  borderBottom: "0.5px solid #f1f5f9",
+                  background: selectedEmails.includes(emp.email) ? "#f0fdf4" : "#fff",
+                  cursor: "pointer",
+                  fontSize: 12,
+                  display: "flex",
+                  justifyContent: "space-between",
+                }}
+              >
+                <span>
+                  <strong>{emp.name}</strong> ({emp.employeeId})
+                </span>
+                <span style={{ color: "#64748b", fontFamily: mono }}>{emp.email}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 /* ============================================================
  * TAB COMPONENTS
@@ -563,7 +720,7 @@ function TestTab({ toast }) {
 }
 
 /* ---- Announcement ---- */
-function AnnouncementTab({ toast }) {
+function AnnouncementTab({ toast, recipientData }) {
   const [recipients, setRecipients] = useState([]);
   const [draft, setDraft] = useState("");
   const [title, setTitle] = useState("");
@@ -621,6 +778,14 @@ function AnnouncementTab({ toast }) {
     <Card style={{ padding: 20 }}>
       <form onSubmit={submit}>
         <SubHeading>Recipients</SubHeading>
+        <RecipientQuickPicker
+          recipientData={recipientData}
+          selectedEmails={recipients}
+          onAddEmails={(list) =>
+            setRecipients((prev) => Array.from(new Set([...prev, ...list])))
+          }
+          onClear={() => setRecipients([])}
+        />
         <EmailChips
           values={recipients}
           draft={draft}
@@ -743,7 +908,7 @@ function AnnouncementTab({ toast }) {
 }
 
 /* ---- Bulk Email ---- */
-function BulkTab({ toast }) {
+function BulkTab({ toast, recipientData }) {
   const [emails, setEmails] = useState([]);
   const [draft, setDraft] = useState("");
   const [subject, setSubject] = useState("");
@@ -820,6 +985,14 @@ function BulkTab({ toast }) {
     <Card style={{ padding: 20 }}>
       <form onSubmit={submit}>
         <SubHeading>Recipients</SubHeading>
+        <RecipientQuickPicker
+          recipientData={recipientData}
+          selectedEmails={emails}
+          onAddEmails={(list) =>
+            setEmails((prev) => Array.from(new Set([...prev, ...list])))
+          }
+          onClear={() => setEmails([])}
+        />
         <EmailChips
           values={emails}
           draft={draft}
@@ -1419,17 +1592,42 @@ function CacheTab({ toast }) {
  * MAIN PAGE
  * ============================================================ */
 const TABS = [
-  { id: "stats", label: "Stats", icon: "📊" },
-  { id: "test", label: "Test", icon: "🧪" },
-  { id: "announcement", label: "Announcement", icon: "📢" },
-  { id: "bulk", label: "Bulk", icon: "📨" },
-  { id: "custom", label: "Custom", icon: "✉️" },
-  { id: "cache", label: "Cache", icon: "🧹" },
+  { id: "stats", label: "Stats", icon: "📊", superAdminOnly: true },
+  { id: "test", label: "Test", icon: "🧪", superAdminOnly: true },
+  { id: "announcement", label: "Announcement", icon: "📢", superAdminOnly: false },
+  { id: "bulk", label: "Bulk", icon: "📨", superAdminOnly: false },
+  { id: "custom", label: "Custom", icon: "✉️", superAdminOnly: false },
+  { id: "cache", label: "Cache", icon: "🧹", superAdminOnly: true },
 ];
 
 export default function EmailManagement() {
-  const [tab, setTab] = useState("stats");
+  const { admin } = useContext(AdminContext) || {};
+  const isSuperAdmin = admin?.role === "superadmin";
+  const visibleTabs = useMemo(
+    () => TABS.filter((t) => !t.superAdminOnly || isSuperAdmin),
+    [isSuperAdmin]
+  );
+  const [tab, setTab] = useState(isSuperAdmin ? "stats" : "announcement");
+  const [recipientData, setRecipientData] = useState({ employees: [], departments: [] });
   const toast = useToast();
+
+  useEffect(() => {
+    if (!visibleTabs.some((t) => t.id === tab)) {
+      setTab(visibleTabs[0]?.id || "announcement");
+    }
+  }, [visibleTabs, tab]);
+
+  useEffect(() => {
+    emailApi
+      .getRecipients()
+      .then((res) => {
+        setRecipientData({
+          employees: res?.employees || [],
+          departments: res?.departments || [],
+        });
+      })
+      .catch(() => {});
+  }, []);
 
   return (
     <div
@@ -1497,7 +1695,7 @@ export default function EmailManagement() {
             overflowX: "auto",
           }}
         >
-          {TABS.map((t) => {
+          {visibleTabs.map((t) => {
             const active = tab === t.id;
             return (
               <button
@@ -1532,14 +1730,14 @@ export default function EmailManagement() {
 
       {/* Tab content */}
       <main style={{ padding: "16px 12px 48px", maxWidth: 1000, margin: "0 auto" }}>
-        <SectionLabel>{TABS.find((t) => t.id === tab)?.label} settings</SectionLabel>
+        <SectionLabel>{visibleTabs.find((t) => t.id === tab)?.label} settings</SectionLabel>
 
-        {tab === "stats" && <StatsTab toast={toast} />}
-        {tab === "test" && <TestTab toast={toast} />}
-        {tab === "announcement" && <AnnouncementTab toast={toast} />}
-        {tab === "bulk" && <BulkTab toast={toast} />}
+        {isSuperAdmin && tab === "stats" && <StatsTab toast={toast} />}
+        {isSuperAdmin && tab === "test" && <TestTab toast={toast} />}
+        {tab === "announcement" && <AnnouncementTab toast={toast} recipientData={recipientData} />}
+        {tab === "bulk" && <BulkTab toast={toast} recipientData={recipientData} />}
         {tab === "custom" && <CustomTab toast={toast} />}
-        {tab === "cache" && <CacheTab toast={toast} />}
+        {isSuperAdmin && tab === "cache" && <CacheTab toast={toast} />}
       </main>
     </div>
   );

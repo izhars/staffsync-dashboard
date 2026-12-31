@@ -1,5 +1,6 @@
 // src/component/DayTimeWidget.js
 import React, { useState, useEffect, useRef } from 'react';
+import { BASE_URL } from '../api/config';
 import { Card, IconChip, Spinner, COLORS, font, mono } from '../designSystem';
 
 // ─── Inline SVG Icons ────────────────────────────────────────────────────────
@@ -83,15 +84,16 @@ const DayTimeWidget = () => {
     return () => clearInterval(timer);
   }, []);
 
-  useEffect(() => { fetchQuote(); }, []);
+  useEffect(() => { fetchQuote(false); }, []);
 
-  const fetchQuote = async () => {
+  const fetchQuote = async (useRandom = true) => {
     setIsLoadingQuote(true);
     try {
-      const response = await fetch('https://dummyjson.com/quotes/random');
+      const url = useRandom ? `${BASE_URL}/quotes/qotd?random=1` : `${BASE_URL}/quotes/qotd`;
+      const response = await fetch(url);
       const data = await response.json();
-      if (data?.quote && data?.author) {
-        setQuote({ text: data.quote, author: data.author });
+      if (data?.quote?.text) {
+        setQuote({ text: data.quote.text, author: data.quote.author || 'Unknown' });
       } else {
         throw new Error('Invalid quote data');
       }

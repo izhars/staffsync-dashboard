@@ -784,10 +784,10 @@ const GoodMorningCard = React.memo(
     const fetchQuote = useCallback(async () => {
       setLoadingQuote(true);
       try {
-        const response = await fetch("https://dummyjson.com/quotes/random");
+        const response = await fetch(`${BASE_URL}/quotes/qotd`);
         const data = await response.json();
-        if (data?.quote) {
-          setQuote({ text: data.quote, author: data.author || "" });
+        if (data?.quote?.text) {
+          setQuote({ text: data.quote.text, author: data.quote.author || "" });
         }
       } catch (err) {
         console.error("Failed to fetch quote:", err);
