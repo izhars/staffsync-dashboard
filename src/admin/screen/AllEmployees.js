@@ -462,11 +462,11 @@ const AllEmployees = () => {
         <Card style={{ padding: 18, marginBottom: 16 }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14, alignItems: 'end' }}>
             <div>
-              <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#9ca3af', marginBottom: 6 }}>Search by name / ID / email</label>
+              <label style={{ display: 'block', fontSize: 11.5, fontWeight: 600, color: '#9ca3af', marginBottom: 6 }}>Search by name / ID / email / phone</label>
               <input
                 style={inputStyle}
                 type="text"
-                placeholder="Name, employee ID, or email"
+                placeholder="Name, employee ID, email, or phone"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
