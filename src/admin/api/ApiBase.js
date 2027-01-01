@@ -1,22 +1,15 @@
 // src/api/common/ApiBase.js
+import { getCsrfToken } from "./csrf";
+
 class ApiBase {
   constructor(endpoint) {
     this.endpoint = endpoint;
     this.defaultHeaders = { "Content-Type": "application/json" };
   }
 
-  getAuthToken() {
-    const token = localStorage.getItem("token");
-    if (!token) throw new Error("Authentication token not found. Please log in again.");
-    if (!token.includes(".")) {
-      this.clearAuth();
-      throw new Error("Invalid token format. Please log in again.");
-    }
-    return token;
-  }
-
   clearAuth() {
     localStorage.removeItem("token");
+    localStorage.removeItem("isAuthenticated");
     localStorage.removeItem("user");
     localStorage.removeItem("organizationCode");
     localStorage.removeItem("organization");
@@ -24,7 +17,6 @@ class ApiBase {
 
   async fetchWithErrorHandling(url, options = {}) {
     try {
-      // 🔹 Skip token for login, register, forgot-password, reset-password, dev unlock
       const isAuthFreeRoute =
         url.includes("/login") ||
         url.includes("/register") ||
@@ -33,28 +25,25 @@ class ApiBase {
         url.includes("/dev/unlock");
 
       let headers = { ...this.defaultHeaders };
-      let token = null;
 
-      if (!isAuthFreeRoute) {
-        try {
-          token = this.getAuthToken();
-        } catch (err) {
-          throw err;
-        }
-      }
-
-      // 🔹 Handle FormData
+      // Handle FormData
       if (options.body instanceof FormData) headers = {};
 
       const orgCode = localStorage.getItem("organizationCode");
+      const csrfToken = getCsrfToken();
+      const method = String(options.method || "GET").toUpperCase();
       headers = {
         ...headers,
-        ...(token && { Authorization: `Bearer ${token}` }),
         ...(orgCode && { "x-organization-code": orgCode }),
+        ...(csrfToken && method !== "GET" && method !== "HEAD" && { "X-CSRF-Token": csrfToken }),
         ...options.headers,
       };
 
-      const response = await fetch(url, { ...options, headers });
+      const response = await fetch(url, {
+        ...options,
+        credentials: "include",
+        headers,
+      });
 
       if (!response.ok) {
         let errorData;
@@ -84,7 +73,6 @@ class ApiBase {
 
       const data = await response.json();
       return { success: true, data };
-
     } catch (error) {
       if (error.name === "TypeError" && error.message.includes("fetch"))
         throw new Error("Network error. Check connection.");
@@ -94,8 +82,7 @@ class ApiBase {
   }
 
   isAuthenticated() {
-    const token = localStorage.getItem("token");
-    return !!token && token.includes(".");
+    return localStorage.getItem("isAuthenticated") === "1" && !!localStorage.getItem("user");
   }
 
   getCurrentUser() {

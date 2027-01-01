@@ -1,22 +1,23 @@
 // src/api/UploadApi.js
 import axios from 'axios';
 import { BASE_URL } from './config';
+import { getCsrfToken } from './csrf';
 
 const UploadApi = {
   upload: async (endpoint, formData, onProgress = null) => {
-    const token = localStorage.getItem('token');
-
+    const csrf = getCsrfToken();
     const config = {
+      withCredentials: true,
       headers: {
         'Content-Type': 'multipart/form-data',
-        'Authorization': `Bearer ${token}`
+        ...(csrf ? { 'X-CSRF-Token': csrf } : {}),
       },
       onUploadProgress: (e) => {
         if (onProgress && e.total) {
           const percent = Math.round((e.loaded * 100) / e.total);
           onProgress(percent);
         }
-      }
+      },
     };
 
     try {
@@ -29,12 +30,12 @@ const UploadApi = {
   },
 
   delete: async (endpoint) => {
-    const token = localStorage.getItem('token');
-    
+    const csrf = getCsrfToken();
     const config = {
+      withCredentials: true,
       headers: {
-        'Authorization': `Bearer ${token}`
-      }
+        ...(csrf ? { 'X-CSRF-Token': csrf } : {}),
+      },
     };
 
     try {
@@ -47,12 +48,8 @@ const UploadApi = {
   },
 
   get: async (endpoint) => {
-    const token = localStorage.getItem('token');
-    
     const config = {
-      headers: {
-        'Authorization': `Bearer ${token}`
-      }
+      withCredentials: true,
     };
 
     try {
@@ -65,13 +62,13 @@ const UploadApi = {
   },
 
   post: async (endpoint, data) => {
-    const token = localStorage.getItem('token');
-    
+    const csrf = getCsrfToken();
     const config = {
+      withCredentials: true,
       headers: {
-        'Authorization': `Bearer ${token}`,
-        'Content-Type': 'application/json'
-      }
+        'Content-Type': 'application/json',
+        ...(csrf ? { 'X-CSRF-Token': csrf } : {}),
+      },
     };
 
     try {
@@ -81,7 +78,7 @@ const UploadApi = {
       console.error("Post API Error:", error);
       throw error.response?.data || error;
     }
-  }
+  },
 };
 
 export default UploadApi;

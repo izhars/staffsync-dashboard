@@ -1,14 +1,13 @@
 // src/api/ChatApi.js
 import axios from 'axios';
 import { BASE_URL } from './config';
+import { getCsrfToken } from './csrf';
 
-/* ------------------------------------------------------------------ *
- * Helpers
- * ------------------------------------------------------------------ */
+axios.defaults.withCredentials = true;
 
 const authHeaders = () => {
-  const token = localStorage.getItem('token');
-  return token ? { Authorization: `Bearer ${token}` } : {};
+  const csrf = getCsrfToken();
+  return csrf ? { 'X-CSRF-Token': csrf } : {};
 };
 
 /**

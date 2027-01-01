@@ -1,5 +1,6 @@
 // src/pages/AboutScreen.js
 import React, { useState, useEffect, useContext, useMemo, useCallback } from "react";
+import DOMPurify from "dompurify";
 import { AdminContext } from "../context/AdminContext";
 import AboutApi from "../api/AboutApi";
 import {
@@ -467,7 +468,11 @@ const AboutScreen = () => {
               >
                 <div
                   style={{ fontSize: 13.5, color: '#6b7280', lineHeight: 1.65 }}
-                  dangerouslySetInnerHTML={{ __html: aboutData?.description || 'No description available' }}
+                  dangerouslySetInnerHTML={{
+                    __html: DOMPurify.sanitize(
+                      aboutData?.description || 'No description available'
+                    ),
+                  }}
                 />
               </SectionCard>
 

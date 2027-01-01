@@ -33,8 +33,9 @@ class AuthApi extends ApiBase {
         body: JSON.stringify(body),
       });
 
-      if (result.success && result.data?.token && result.data?.user) {
-        localStorage.setItem("token", result.data.token);
+      if (result.success && result.data?.user) {
+        localStorage.removeItem("token");
+        localStorage.setItem("isAuthenticated", "1");
         localStorage.setItem("user", JSON.stringify(result.data.user));
         if (result.data.organization) {
           localStorage.setItem("organization", JSON.stringify(result.data.organization));

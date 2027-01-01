@@ -44,13 +44,11 @@ class AttendanceReportApi extends ApiBase {
     if (employeeId) params.set("employeeId", employeeId);
     params.set("format", format);
 
-    const token = localStorage.getItem("token");
-
     const res = await fetch(
       `${this.endpoint}/export-monthly?${params.toString()}`,
       {
         method: "GET",
-        headers: { Authorization: `Bearer ${token}` },
+        credentials: "include",
       }
     );
 
@@ -117,13 +115,11 @@ class AttendanceReportApi extends ApiBase {
     if (year) params.set("year", year);
     params.set("format", format);
 
-    const token = localStorage.getItem("token"); // use your existing token key
-
     const res = await fetch(
       `${this.endpoint}/export-employee/${employeeId}?${params.toString()}`,
       {
         method: "GET",
-        headers: { Authorization: `Bearer ${token}` },
+        credentials: "include",
       }
     );
 

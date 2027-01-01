@@ -106,7 +106,7 @@ export const AdminProvider = ({ children }) => {
   //    (in-flight login). Only `booting` hides the app tree so the
   //    Login form doesn't unmount mid-submit and lose its error state.
   const [booting, setBooting] = useState(() =>
-    Boolean(localStorage.getItem("token"))
+    localStorage.getItem("isAuthenticated") === "1" && Boolean(localStorage.getItem("user"))
   );
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
@@ -114,9 +114,9 @@ export const AdminProvider = ({ children }) => {
   // ── Restore session on mount ────────────────────────────────
   useEffect(() => {
     const storedUser = localStorage.getItem("user");
-    const token = localStorage.getItem("token");
+    const hasSession = localStorage.getItem("isAuthenticated") === "1";
 
-    if (storedUser && token && isTokenValid(token)) {
+    if (storedUser && hasSession) {
       try {
         const parsed = JSON.parse(storedUser);
         const normRole = normalizeRole(parsed.role);
@@ -129,18 +129,21 @@ export const AdminProvider = ({ children }) => {
         } else {
           localStorage.removeItem("user");
           localStorage.removeItem("token");
+          localStorage.removeItem("isAuthenticated");
           localStorage.removeItem("organization");
           localStorage.removeItem("organizationCode");
         }
       } catch {
         localStorage.removeItem("user");
         localStorage.removeItem("token");
+        localStorage.removeItem("isAuthenticated");
         localStorage.removeItem("organization");
         localStorage.removeItem("organizationCode");
       }
-    } else if (storedUser || token) {
+    } else if (storedUser || hasSession) {
       localStorage.removeItem("user");
       localStorage.removeItem("token");
+      localStorage.removeItem("isAuthenticated");
       localStorage.removeItem("organization");
       localStorage.removeItem("organizationCode");
     }
@@ -181,8 +184,9 @@ export const AdminProvider = ({ children }) => {
           role: userRole,
         };
 
+        localStorage.removeItem("token");
+        localStorage.setItem("isAuthenticated", "1");
         localStorage.setItem("user", JSON.stringify(normalizedUser));
-        localStorage.setItem("token", data.token);
         setAdmin(normalizedUser);
 
         if (data.organization) {
@@ -250,8 +254,9 @@ export const AdminProvider = ({ children }) => {
 
         localStorage.removeItem("organization");
         localStorage.removeItem("organizationCode");
+        localStorage.removeItem("token");
+        localStorage.setItem("isAuthenticated", "1");
         localStorage.setItem("user", JSON.stringify(normalizedUser));
-        localStorage.setItem("token", data.token);
 
         setOrganization(null);
         setAdmin(normalizedUser);
@@ -271,11 +276,13 @@ export const AdminProvider = ({ children }) => {
 
   // ── Logout ──────────────────────────────────────────────────
   const handleLogout = useCallback(() => {
+    AuthApi.logout?.().catch(() => {});
     setAdmin(null);
     setOrganization(null);
     setError("");
     localStorage.removeItem("user");
     localStorage.removeItem("token");
+    localStorage.removeItem("isAuthenticated");
     localStorage.removeItem("organization");
     localStorage.removeItem("organizationCode");
     navigate("/", { replace: true });

@@ -1,6 +1,6 @@
 import React from 'react';
 import axios from 'axios';
-import * as XLSX from 'xlsx';
+import ExcelJS from 'exceljs';
 import jsPDF from 'jspdf';
 
 class NumberPlateApiCall extends React.Component {
@@ -273,13 +273,27 @@ class NumberPlateApiCall extends React.Component {
   parseCSV = (file) => {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
-      reader.onload = (e) => {
+      reader.onload = async (e) => {
         try {
-          const data = e.target.result;
-          const workbook = XLSX.read(data, { type: 'binary' });
-          const firstSheet = workbook.SheetNames[0];
-          const worksheet = workbook.Sheets[firstSheet];
-          const json = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+          const buffer = e.target.result;
+          let json = [];
+          if (file.name && file.name.toLowerCase().endsWith('.csv')) {
+            const text = new TextDecoder().decode(buffer);
+            json = text.split(/\r?\n/).map((line) => line.split(',').map((c) => c.trim()));
+          } else {
+            const workbook = new ExcelJS.Workbook();
+            await workbook.xlsx.load(buffer);
+            const worksheet = workbook.worksheets[0];
+            if (worksheet) {
+              worksheet.eachRow((row) => {
+                const rowArr = [];
+                row.eachCell({ includeEmpty: true }, (cell, colNumber) => {
+                  rowArr[colNumber - 1] = cell.value ?? '';
+                });
+                json.push(rowArr);
+              });
+            }
+          }
 
           const ids = [];
           
@@ -319,7 +333,7 @@ class NumberPlateApiCall extends React.Component {
         }
       };
       reader.onerror = reject;
-      reader.readAsBinaryString(file);
+      reader.readAsArrayBuffer(file);
     });
   };
 

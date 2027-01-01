@@ -647,12 +647,30 @@ const GeoFenceScreen = () => {
           fillOpacity: 1,
         }).addTo(map);
 
-        const popup = `<div style="font-family:Inter,sans-serif;min-width:170px">
-          <div style="font-weight:600;font-size:13px;margin-bottom:4px">${loc.name || "—"}</div>
-          <div style="font-size:11.5px;color:#6b7280;margin-bottom:4px">${loc.address || ""}</div>
-          <div style="font-size:11px;color:#9ca3af">Route • ${loc.polylinePoints.length} pts • Corridor ${loc.corridorWidthMeters || 0} m</div>
+        const escHtml = (v) =>
+          String(v ?? "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+        const assigneeCount = Array.isArray(loc.assignedTo) ? loc.assignedTo.length : 0;
+        const statusLabel = loc.isActive === false ? "Inactive" : "Active";
+        const statusColor = loc.isActive === false ? "#ef4444" : "#10b981";
+        const popup = `<div style="font-family:Inter,sans-serif;min-width:190px;max-width:260px">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px">
+            <span style="font-weight:600;font-size:13px;color:#111827">${escHtml(loc.name || "—")}</span>
+            <span style="font-size:10px;font-weight:600;color:${statusColor}">${statusLabel}</span>
+          </div>
+          ${loc.address ? `<div style="font-size:11.5px;color:#4b5563;margin-bottom:4px;white-space:normal">${escHtml(loc.address)}</div>` : ""}
+          <div style="font-size:11px;color:#6b7280">Route • ${loc.polylinePoints.length} pts • Corridor ${loc.corridorWidthMeters || 0} m</div>
+          <div style="font-size:11px;color:#6b7280;margin-top:2px">Assigned: ${assigneeCount} ${assigneeCount === 1 ? "employee" : "employees"}</div>
         </div>`;
+        const tipOpts = { sticky: true, direction: "top", offset: [0, -8], opacity: 0.96 };
         line.bindPopup(popup);
+        line.bindTooltip(popup, tipOpts);
+        corridor.bindTooltip(popup, tipOpts);
+        startMarker.bindTooltip(popup, tipOpts);
+        endMarker.bindTooltip(popup, tipOpts);
         line.on("click", () => setSelectedId(loc._id));
 
         layers.push(corridor, line, startMarker, endMarker);
@@ -661,6 +679,26 @@ const GeoFenceScreen = () => {
         const latlng = [loc.latitude, loc.longitude];
         bounds.push(latlng);
 
+        const escHtml = (v) =>
+          String(v ?? "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;");
+        const assigneeCount = Array.isArray(loc.assignedTo) ? loc.assignedTo.length : 0;
+        const statusLabel = loc.isActive === false ? "Inactive" : "Active";
+        const statusColor = loc.isActive === false ? "#ef4444" : "#10b981";
+        const detailsHtml = `<div style="font-family:Inter,sans-serif;min-width:190px;max-width:260px">
+             <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px">
+               <span style="font-weight:600;font-size:13px;color:#111827">${escHtml(loc.name || "—")}</span>
+               <span style="font-size:10px;font-weight:600;color:${statusColor}">${statusLabel}</span>
+             </div>
+             ${loc.address ? `<div style="font-size:11.5px;color:#4b5563;margin-bottom:4px;white-space:normal">${escHtml(loc.address)}</div>` : ""}
+             <div style="font-size:11px;color:#6b7280">Radius: ${loc.radiusMeters || 0} m • ${loc.latitude.toFixed(4)}, ${loc.longitude.toFixed(4)}</div>
+             <div style="font-size:11px;color:#6b7280;margin-top:2px">Assigned: ${assigneeCount} ${assigneeCount === 1 ? "employee" : "employees"}</div>
+           </div>`;
+        const tipOpts = { sticky: true, direction: "top", offset: [0, -8], opacity: 0.96 };
+
         const marker = L.circleMarker(latlng, {
           radius: 8,
           color: "#fff",
@@ -668,13 +706,8 @@ const GeoFenceScreen = () => {
           fillColor: color,
           fillOpacity: 1,
         }).addTo(map);
-        marker.bindPopup(
-          `<div style="font-family:Inter,sans-serif;min-width:150px">
-             <div style="font-weight:600;font-size:13px;margin-bottom:4px">${loc.name || "—"}</div>
-             <div style="font-size:11.5px;color:#6b7280;margin-bottom:4px">${loc.address || ""}</div>
-             <div style="font-size:11px;color:#9ca3af">Radius: ${loc.radiusMeters || 0} m</div>
-           </div>`
-        );
+        marker.bindPopup(detailsHtml);
+        marker.bindTooltip(detailsHtml, tipOpts);
         marker.on("click", () => setSelectedId(loc._id));
 
         let circle = null;
@@ -686,6 +719,8 @@ const GeoFenceScreen = () => {
             fillColor: color,
             fillOpacity: 0.08,
           }).addTo(map);
+          circle.bindTooltip(detailsHtml, tipOpts);
+          circle.on("click", () => setSelectedId(loc._id));
         }
         layers.push(marker);
         if (circle) layers.push(circle);

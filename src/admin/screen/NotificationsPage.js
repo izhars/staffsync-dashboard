@@ -239,13 +239,12 @@ export default function AdminNotifications() {
 
   /* ---------- socket ---------- */
   useEffect(() => {
-    const token = localStorage.getItem("token");
-    if (!token) return;
+    if (localStorage.getItem("isAuthenticated") !== "1") return;
 
-    // Connect to the /notifications namespace with auth token
+    // Connect to the /notifications namespace with HttpOnly cookie auth
     socketRef.current = io(`${BASE_URL}/notifications`, {
       transports: ["websocket", "polling"],
-      auth: { token },
+      withCredentials: true,
       reconnection: true,
       reconnectionDelay: 1000,
       reconnectionAttempts: 5,

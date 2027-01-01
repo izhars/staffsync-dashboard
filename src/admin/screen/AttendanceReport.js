@@ -2,7 +2,7 @@
 import React, { useEffect, useMemo, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { jsPDF } from "jspdf";
-import * as XLSX from "xlsx";
+import ExcelJS from "exceljs";
 import AttendanceReportApi from "../api/AttendanceReportApi";
 import DepartmentsApi from "../api/DepartmentsApi";
 import EmployeesApi from "../api/EmployeesApi";
@@ -592,14 +592,26 @@ const AttendanceReport = () => {
             Notes: d.notes || "",
           }));
 
-          const ws = XLSX.utils.json_to_sheet(rows);
-          const wb = XLSX.utils.book_new();
-          XLSX.utils.book_append_sheet(wb, ws, "Attendance");
+          const wb = new ExcelJS.Workbook();
+          const ws = wb.addWorksheet("Attendance");
+          const headers = rows.length > 0 ? Object.keys(rows[0]) : [];
+          if (headers.length > 0) {
+            ws.addRow(headers);
+            rows.forEach((r) => ws.addRow(headers.map((h) => r[h] ?? "")));
+          }
+          const buffer = await wb.xlsx.writeBuffer();
+          const blob = new Blob([buffer], {
+            type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
           const safeEmpId = emp.employeeId || emp.name || "Employee";
-          XLSX.writeFile(
-            wb,
-            `Attendance_${safeEmpId}_${month}_${year}.xlsx`
-          );
+          a.href = url;
+          a.download = `Attendance_${safeEmpId}_${month}_${year}.xlsx`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
         } else {
           // Fallback to API export
           await AttendanceReportApi.exportMonthlyAttendance({
@@ -657,10 +669,23 @@ const AttendanceReport = () => {
           const dayCols = (report[0]?.dateWise || []).map((d, idx) =>
             d.dateStr ? String(d.dateStr).slice(-2) : String(idx + 1).padStart(2, "0")
           );
-          const ws = XLSX.utils.json_to_sheet(rows, { header: [...baseCols, ...dayCols] });
-          const wb = XLSX.utils.book_new();
-          XLSX.utils.book_append_sheet(wb, ws, "Attendance Report");
-          XLSX.writeFile(wb, `Attendance_Report_${month}_${year}.xlsx`);
+          const allHeaders = [...baseCols, ...dayCols];
+          const wb = new ExcelJS.Workbook();
+          const ws = wb.addWorksheet("Attendance Report");
+          ws.addRow(allHeaders);
+          rows.forEach((r) => ws.addRow(allHeaders.map((h) => r[h] ?? "")));
+          const buffer = await wb.xlsx.writeBuffer();
+          const blob = new Blob([buffer], {
+            type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+          });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = `Attendance_Report_${month}_${year}.xlsx`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
         }
       }
     } catch (err) {
